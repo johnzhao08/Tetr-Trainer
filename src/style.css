@@ -5,13 +5,32 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #d9dce1;
-  background: #101216;
+  color: var(--text);
+  background: var(--bg);
   color-scheme: dark;
   font-synthesis: none;
-  --muted: #929aa6;
+  -webkit-text-size-adjust: 100%;
+  /* Surfaces step up in lightness; the lime accent is the only loud colour. */
+  --bg: #101216;
+  --surface: #161a20;
+  --surface-2: #1c2128;
+  --surface-hover: #232931;
+  --well: #0c1014;
+  --text: #d9dce1;
+  --text-strong: #f1f3f5;
+  --muted: #959daa;
   --accent: #c5f28c;
+  --accent-ink: #172010;
+  --accent-tint: #c5f28c12;
+  --danger: #ef7184;
+  --warn: #efcf54;
   --border: #ffffff16;
+  --border-strong: #ffffff30;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow: 0 12px 32px -12px #000c;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  scrollbar-color: #ffffff2a transparent;
 }
 * {
   box-sizing: border-box;
@@ -1314,3 +1333,138 @@ kbd {
 .pace-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .pace-chart figcaption { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; margin-top: 4px; }
 .setting-row input[type="range"] { width: 140px; }
+
+/* Shared surfaces: browser defaults themed from the palette. */
+body {
+  background: var(--bg);
+  min-height: 100dvh;
+}
+::selection {
+  background: #c5f28c40;
+  color: var(--text-strong);
+}
+input,
+textarea,
+select {
+  caret-color: var(--accent);
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+:where(button, a, summary, select, textarea, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+summary {
+  border-radius: 4px;
+}
+.icon {
+  flex-shrink: 0;
+}
+.button {
+  min-height: 36px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+.button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: #ffffff48;
+}
+.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.button.primary:hover:not(:disabled) {
+  background: #d4f7a8;
+  border-color: #d4f7a8;
+}
+.button:disabled:hover {
+  background: var(--surface-2);
+}
+.button.large {
+  min-height: 44px;
+  padding: 10px 20px;
+  font-size: 14px;
+}
+.button kbd {
+  margin-left: 2px;
+  border-color: #ffffff22;
+}
+.button.primary kbd {
+  color: var(--accent-ink);
+  border-color: #17201040;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: var(--radius);
+}
+.icon-button:hover {
+  color: var(--text-strong);
+  background: var(--surface-2);
+}
+.site-header {
+  gap: 12px;
+}
+.header-navigation {
+  min-width: 0;
+}
+.header-navigation .brand {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-actions {
+  flex-shrink: 0;
+}
+.stat-value,
+.hud-stats dd,
+.drill-stats dd,
+.headline strong,
+.hud-objective strong,
+.level-rank,
+.gate-head strong,
+time {
+  font-variant-numeric: tabular-nums;
+}
+.lesson-steps .button .icon {
+  color: var(--muted);
+}
+.lesson-steps .button.current .icon {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .button,
+  .icon-button,
+  .binding-button {
+    min-height: 44px;
+  }
+  .button {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 560px) {
+  .site-header .settings-button,
+  .site-header .header-navigation .button {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+  }
+}
