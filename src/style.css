@@ -1674,3 +1674,107 @@ time {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.home-panel {
+  padding-top: 28px;
+  border-radius: 2px;
+}
+.home-panel:focus-visible {
+  outline-offset: 6px;
+}
+.home-panel > :first-child,
+.home-panel > :first-child .level-heading {
+  margin-top: 0;
+}
+.home-layout .level-heading h2 {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.level-heading p {
+  max-width: 70ch;
+  line-height: 1.5;
+}
+.level-card {
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 20px;
+}
+.level-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.module-card,
+.drill-card {
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+.module-card:hover,
+.drill-card:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+.module-card > strong,
+.drill-card > strong {
+  color: var(--text-strong);
+}
+.stage {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+}
+.stage summary {
+  min-height: 48px;
+  padding: 12px 2px;
+}
+.stage.recommended {
+  border-color: #c5f28c66;
+  background: var(--surface);
+}
+.drill-gates .gate-head {
+  font-size: 13px;
+}
+.review-card {
+  margin: 0 0 36px;
+}
+.data-section {
+  margin-top: 8px;
+}
+@media (max-width: 860px) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-side {
+    grid-template-rows: auto;
+  }
+}
+@media (max-width: 560px) {
+  .home-layout {
+    padding-top: 16px;
+  }
+  .home-hero {
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .next-session {
+    padding: 20px;
+  }
+  .freeplay-panel {
+    padding: 20px;
+  }
+  .hero-actions .button.primary {
+    flex: 1 1 100%;
+  }
+  .home-tabs {
+    margin-inline: -16px;
+    padding-inline: 12px;
+  }
+  .home-tabs [role="tab"] {
+    padding: 0 10px;
+  }
+  .home-panel {
+    padding-top: 20px;
+  }
+}

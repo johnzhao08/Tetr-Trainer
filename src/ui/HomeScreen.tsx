@@ -1,14 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { REFERENCE, SIDE_TRACK } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
 import { recommendedStage } from "../core/curriculum";
 import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
 import type { Progress } from "../core/progress";
+import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { DataSection } from "./DataSection";
 import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
+import { HomeHero } from "./HomeHero";
+import { HomeTabs, tabId } from "./HomeTabs";
+import type { HomeTab } from "./HomeTabs";
 import { LevelCard } from "./LevelCard";
 import { ModuleCard } from "./ModuleCard";
 import { readProgress, readPuzzles, readTraining } from "./progressStorage";
@@ -19,6 +23,9 @@ import { TrendsSection } from "./TrendsSection";
 import { useNow } from "./useNow";
 
 export function HomeScreen({
+  tab,
+  onTab,
+  freeplayActive,
   onFreeplay,
   onOpen,
   instantSoftDrop,
@@ -32,6 +39,9 @@ export function HomeScreen({
   onHandling,
   onDecision,
 }: {
+  tab: HomeTab;
+  onTab: (tab: HomeTab) => void;
+  freeplayActive: boolean;
   onFreeplay: () => void;
   onOpen: (id: string) => void;
   instantSoftDrop: boolean;
@@ -48,56 +58,105 @@ export function HomeScreen({
   const [progress, setProgress] = useState(readProgress);
   const [training, setTraining] = useState(readTraining);
   const now = useNow(training.review);
+  const due = dueItems({ items: training.review }, now).length;
+  const tabs = useRef<HTMLDivElement>(null);
+  // Switch section and bring the tab strip into view for the hero links.
+  const jump = (next: HomeTab) => {
+    onTab(next);
+    tabs.current?.scrollIntoView({ block: "start" });
+    tabs.current?.querySelector<HTMLElement>(`#${tabId(next)}`)?.focus();
+  };
   return (
     <>
       <header className="site-header">
         <h1 className="brand">Tetr Trainer</h1>
-        <nav className="header-actions" aria-label="Modes">
-          <button className="button" onClick={onFreeplay}>
-            Freeplay
-          </button>
+        <nav className="header-actions" aria-label="App">
           <SettingsButton onClick={onSettings} />
         </nav>
       </header>
       <main className="home-layout">
-        <LevelCard progress={progress} onDrill={onDrill} />
-        <StageList
+        <HomeHero
           progress={progress}
-          recommendedId={recommendedStage(progress).id}
+          freeplayActive={freeplayActive}
+          due={due}
           onDrill={onDrill}
-          onVision={onVision}
-          onLesson={onLesson}
-          onHandling={onHandling}
-          onDecision={onDecision}
+          onFreeplay={onFreeplay}
+          onAllStages={() => jump("curriculum")}
+          onReview={() => jump("progress")}
         />
-        <PuzzleGroups onPuzzle={onPuzzle} />
-        <YourPuzzles progress={progress} onSet={onPuzzleSet} />
-
-        <TrendsSection progress={progress} />
-        <ModuleGroup
-          id="side-track"
-          title="Side track: openers"
-          blurb="Openers are optional and matter less than midgame play. Learn them after the stages above feel comfortable."
-          modules={SIDE_TRACK}
-          onOpen={onOpen}
-        />
-        <ModuleGroup
-          id="reference"
-          title="Reference"
-          blurb="Kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
-          modules={REFERENCE}
-          onOpen={onOpen}
-        />
-        <ReviewCard training={training} now={now} instantSoftDrop={instantSoftDrop} onReviewOpener={onReviewOpener} />
-        <GlossarySection />
-        <DataSection
-          progress={progress}
-          training={training}
-          onChange={(p, t) => {
-            setProgress(p);
-            setTraining(t);
-          }}
-        />
+        <div ref={tabs} className="tabs-anchor">
+          <HomeTabs tab={tab} onTab={onTab} badges={{ progress: due }}>
+            {tab === "curriculum" && (
+              <StageList
+                progress={progress}
+                recommendedId={recommendedStage(progress).id}
+                onDrill={onDrill}
+                onVision={onVision}
+                onLesson={onLesson}
+                onHandling={onHandling}
+                onDecision={onDecision}
+              />
+            )}
+            {tab === "puzzles" && (
+              <>
+                <YourPuzzles progress={progress} onSet={onPuzzleSet} />
+                <PuzzleGroups onPuzzle={onPuzzle} />
+              </>
+            )}
+            {tab === "progress" && (
+              <>
+                <ReviewCard
+                  training={training}
+                  now={now}
+                  instantSoftDrop={instantSoftDrop}
+                  onReviewOpener={onReviewOpener}
+                />
+                <LevelCard progress={progress} />
+                <TrendsSection progress={progress} />
+              </>
+            )}
+            {tab === "library" && (
+              <>
+                <ModuleGroup
+                  id="side-track"
+                  title="Side track: openers"
+                  blurb="Openers are optional and matter less than midgame play. Learn them after the stages feel comfortable."
+                  modules={SIDE_TRACK}
+                  onOpen={onOpen}
+                />
+                <ModuleGroup
+                  id="reference"
+                  title="Reference"
+                  blurb="Kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
+                  modules={REFERENCE}
+                  onOpen={onOpen}
+                />
+                <GlossarySection />
+              </>
+            )}
+            {tab === "tools" && (
+              <>
+                <section className="level-section" aria-labelledby="handling-tool">
+                  <div className="level-heading">
+                    <h2 id="handling-tool">Handling setup</h2>
+                    <p>Set ARR 0, then find the lowest DAS where your finesse holds. Six short runs.</p>
+                  </div>
+                  <button className="button" onClick={onHandling}>
+                    Find my DAS
+                  </button>
+                </section>
+                <DataSection
+                  progress={progress}
+                  training={training}
+                  onChange={(p, t) => {
+                    setProgress(p);
+                    setTraining(t);
+                  }}
+                />
+              </>
+            )}
+          </HomeTabs>
+        </div>
       </main>
     </>
   );
