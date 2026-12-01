@@ -1980,3 +1980,22 @@ time {
     width: min(100%, 460px);
   }
 }
+
+/* Puzzle verdicts share the drill colours */
+.puzzle-result {
+  display: grid;
+  gap: 8px;
+}
+.puzzle-result .verdict {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.puzzle-result .verdict.done {
+  color: var(--accent);
+}
+.puzzle-result .verdict.failed {
+  color: var(--danger);
+}
+.puzzle-result .board-actions {
+  justify-content: flex-start;
+}

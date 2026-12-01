@@ -26,9 +26,9 @@ export function VisionResults({
   const score = m.score ?? 0;
   return (
     <main className="drill-results">
-      <p className="eyebrow">{title}</p>
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1} className="verdict">
         {exhausted ? "Ended early" : "Run complete"}
+        <span className="visually-hidden">: {title}</span>
       </h2>
       {exhausted && (
         <p className="step-note">
