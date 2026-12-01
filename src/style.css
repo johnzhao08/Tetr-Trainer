@@ -1468,3 +1468,209 @@ time {
     transition-duration: 0ms !important;
   }
 }
+
+/* Home: next session first, everything else behind tabs */
+.home-layout {
+  padding-top: 28px;
+}
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 40px;
+}
+.next-session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px;
+  border: 1px solid #c5f28c55;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(180deg, #c5f28c0d, #c5f28c00 60%),
+    var(--surface);
+  box-shadow: var(--shadow);
+}
+.home-layout .next-session h2 {
+  order: 1;
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--text-strong);
+  text-wrap: balance;
+}
+.stage-track {
+  order: 0;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-track li {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid var(--border-strong);
+  background: var(--well);
+}
+.stage-track li.passed {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.stage-track li.current {
+  border-color: var(--accent);
+  background: #c5f28c30;
+}
+.next-stage {
+  order: 2;
+  font-size: 13px;
+  color: var(--muted);
+}
+.next-stage strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.rank-band {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffffff10;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.next-summary {
+  order: 3;
+  max-width: 60ch;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.next-session .drill-gates {
+  order: 4;
+  max-width: 520px;
+}
+.hero-actions {
+  order: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hero-side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 16px;
+}
+.freeplay-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.home-layout .freeplay-panel h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.freeplay-panel p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  margin-bottom: auto;
+  padding-bottom: 8px;
+}
+.status-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.status-panel p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.status-panel p + p {
+  border-left: 1px solid var(--border);
+}
+.status-panel strong,
+.status-panel .due {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  padding: 0;
+}
+.status-panel .due {
+  color: var(--warn);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tabs-anchor {
+  scroll-margin-top: 12px;
+}
+.home-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.home-tabs::-webkit-scrollbar {
+  display: none;
+}
+.home-tabs [role="tab"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.home-tabs [role="tab"]:hover {
+  color: var(--text-strong);
+}
+.home-tabs [role="tab"][aria-selected="true"] {
+  color: var(--text-strong);
+}
+.home-tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.home-tabs [role="tab"]:focus-visible {
+  outline-offset: -2px;
+}
+.tab-badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--warn);
+  color: #201a05;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
