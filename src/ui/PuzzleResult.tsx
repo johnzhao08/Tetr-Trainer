@@ -1,6 +1,7 @@
 import { boardRows } from "../core/drillView";
 import { boardFromRows } from "../core/position";
 import type { PuzzleDef, PuzzleSession } from "../core/puzzle";
+import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
 
 // Shown under the board once a puzzle ends: what happened, why the structure
@@ -23,7 +24,9 @@ export function PuzzleResult({
   const solved = session.status === "solved";
   return (
     <div className="puzzle-result" role="status" aria-live="polite">
-      <h2>{solved ? "Solved" : "Not this time"}</h2>
+      <h2 className={solved ? "verdict done" : "verdict failed"}>
+        {solved ? "Solved" : "Not this time"}
+      </h2>
       <p>{session.explainResult()}</p>
       <p>{def.explanation}</p>
       {def.source === "session" && def.guide?.[0] && (
@@ -34,7 +37,11 @@ export function PuzzleResult({
         />
       )}
       <div className="board-actions">
-        <button className="button" onClick={onRetry}>
+        <button
+          className={solved && onNext ? "button" : "button primary"}
+          onClick={onRetry}
+        >
+          <Icon name="restart" />
           Retry
         </button>
         {!solved && (
@@ -45,6 +52,7 @@ export function PuzzleResult({
         {solved && onNext && (
           <button className="button primary" onClick={onNext}>
             Next puzzle
+            <Icon name="arrow" />
           </button>
         )}
       </div>

@@ -11,7 +11,8 @@ import { newSessionId } from "./sessionId";
 import { keyLabel, saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
 import { BoardCanvas } from "./BoardCanvas";
-import { DrillHud, IncomingMeter } from "./DrillHud";
+import { DrillGoal, DrillHud, IncomingMeter } from "./DrillHud";
+import { Icon } from "./Icon";
 import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
 import { ModuleHeader } from "./ModuleHeader";
@@ -26,10 +27,13 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 export function DrillScreen({
   id,
   settings,
+  onDrill,
   onHome,
 }: {
   id: string;
   settings: Settings;
+  /** Opens another drill, carrying the settings this screen ended with. */
+  onDrill?: (id: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const found = findDrill(id);
@@ -86,6 +90,7 @@ export function DrillScreen({
           settings={current}
           onSettingsChange={setCurrent}
           onRetry={() => setAttempt((n) => n + 1)}
+          onNext={onDrill}
           onHome={onHome}
         />
       )}
@@ -99,6 +104,7 @@ function DrillRun({
   settings: initial,
   onSettingsChange,
   onRetry,
+  onNext,
   onHome,
 }: {
   def: DrillDef;
@@ -106,6 +112,7 @@ function DrillRun({
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onRetry: () => void;
+  onNext?: (id: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const [run] = useState(() =>
@@ -164,6 +171,7 @@ function DrillRun({
       <ModuleHeader title={def.title} onHome={() => onHome(settings)} onSettings={openSettings} />
       {playing ? (
         <main className="drill-layout drill-run">
+          <DrillGoal session={session} state={state} stage={stage} />
           <section className="drill-play drill-with-queue" aria-label={def.title}>
             <div className="arena">
               <div className="hold-slot">
@@ -184,6 +192,7 @@ function DrillRun({
                     <div className="board-overlay">
                       <h2>Paused</h2>
                       <button className="button primary" onClick={() => act(togglePause)}>
+                        <Icon name="play" />
                         Resume
                       </button>
                     </div>
@@ -200,13 +209,16 @@ function DrillRun({
               </div>
             </div>
             <div className="board-actions">
-              <button className="button" disabled={!state.canUndo} onClick={() => act(undo)}>
+              <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
+                <Icon name="undo" />
                 Undo
               </button>
-              <button className="button" onClick={() => act(restart)}>
+              <button className="button quiet" onClick={() => act(restart)}>
+                <Icon name="restart" />
                 Restart
               </button>
-              <button className="button" onClick={() => act(togglePause)}>
+              <button className="button quiet" onClick={() => act(togglePause)}>
+                <Icon name={state.status === "paused" ? "play" : "pause"} />
                 {state.status === "paused" ? "Resume" : "Pause"}
               </button>
             </div>
@@ -227,6 +239,7 @@ function DrillRun({
           onRetry={onRetry}
           onRetryFrom={retryFrom}
           onPractise={practise}
+          onNext={onNext && ((id) => onNext(id, settings))}
           onHome={() => onHome(settings)}
         />
       ) : null}

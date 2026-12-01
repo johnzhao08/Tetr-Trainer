@@ -2,10 +2,13 @@ import { boardRows } from "../core/bot";
 import type { Band } from "../core/coach";
 import type { DrillFlag } from "../core/dig";
 import type { DrillSession } from "../core/drillSession";
-import { BAND_TEXT, flagText, paceText, remaining } from "../core/drillView";
+import type { Stage } from "../core/curriculum";
+import { drillGates, gateText } from "../core/drillLookup";
+import { BAND_TEXT, endText, flagText, paceText, remaining } from "../core/drillView";
 import type { GameState } from "../core/game";
 import { pendingLines } from "../core/incoming";
 import { METRIC_INFO } from "../core/progress";
+import type { MetricId } from "../core/progress";
 import { competitiveMetrics } from "../core/stats";
 import { TOP_OUT_HEIGHT } from "../core/opponent";
 import {
@@ -20,6 +23,50 @@ import { MiniBoard } from "./MiniBoard";
 /** B2B at which the next attack gets the Surge bonus. */
 export const SURGE_AT = 4;
 
+// What this run is for and how the last placement went; read at a glance.
+export function DrillGoal({
+  session,
+  state,
+  stage,
+}: {
+  session: DrillSession;
+  state: GameState;
+  stage: Stage;
+}) {
+  const { def } = session;
+  const left = remaining(def, {
+    pieces: state.pieces,
+    lines: state.lines,
+    garbageCleared: state.stats.garbageCleared,
+    elapsedMs: session.elapsedMs,
+  });
+  const pass = drillGates(stage, def.id).map(gateText);
+  return (
+    <section className="drill-goal" aria-label="Goal">
+      <div className="hud-objective">
+        {left.map((item) => (
+          <div key={item.label}>
+            <span className="section-label">{item.label.toUpperCase()}</span>
+            <strong>{item.value}</strong>
+          </div>
+        ))}
+      </div>
+      <p className="goal-pass">
+        {pass.length > 0 ? `To pass: ${pass.join("; ")}` : `${endText(def.end)}.`}
+      </p>
+      {session.violations.length > 0 && (
+        <p className="violations" role="status">
+          Violations: {session.violations.length}
+          {def.failOn?.violations !== undefined && ` of ${def.failOn.violations}`}
+        </p>
+      )}
+      <CoachChip review={session.reviews[state.pieces - 1]} index={state.pieces - 1} />
+    </section>
+  );
+}
+
+const LIVE: readonly MetricId[] = ["pps", "app", "finesse"];
+
 // Rendered from the session on every refresh; `state` only triggers it.
 export function DrillHud({
   session,
@@ -29,37 +76,36 @@ export function DrillHud({
   state: GameState;
 }) {
   const { def } = session;
-  const elapsedMs = session.elapsedMs;
-  const live = competitiveMetrics(state.stats, state.pieces, elapsedMs);
-  const left = remaining(def, {
-    pieces: state.pieces,
-    lines: state.lines,
-    garbageCleared: state.stats.garbageCleared,
-    elapsedMs,
-  });
+  const live = competitiveMetrics(state.stats, state.pieces, session.elapsedMs);
   const pace = session.pace;
   const surge = state.b2b >= SURGE_AT;
-  const stats: [string, string][] = [
-    ["PPS", METRIC_INFO.pps.format(live.pps)],
-    ["APP", METRIC_INFO.app.format(live.app)],
-    ["Finesse", METRIC_INFO.finesse.format(live.finesse)],
-    ["Combo", String(Math.max(0, state.combo))],
-    ["B2B", String(Math.max(0, state.b2b))],
+  // The scored metric leads when it can be shown live.
+  const order = LIVE.includes(def.primary)
+    ? [def.primary, ...LIVE.filter((m) => m !== def.primary)]
+    : LIVE;
+  const stats: [string, string, boolean][] = [
+    ...order.map((m): [string, string, boolean] => [
+      METRIC_INFO[m].label,
+      METRIC_INFO[m].format(live[m as "pps" | "app" | "finesse"]),
+      m === def.primary,
+    ]),
+    ["Combo", String(Math.max(0, state.combo)), false],
+    ["B2B", String(Math.max(0, state.b2b)), false],
   ];
   return (
     <aside className="drill-hud" aria-label="Drill status">
-      <div className="hud-objective">
-        {left.map((item) => (
-          <div key={item.label}>
-            <span className="section-label">{item.label.toUpperCase()}</span>
-            <strong>{item.value}</strong>
-          </div>
-        ))}
-      </div>
+      {pace !== null && (
+        <p className={pace >= 0 ? "pace ahead" : "pace behind"}>
+          Pace: {paceText(pace)}
+        </p>
+      )}
       <dl className="hud-stats">
-        {stats.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
+        {stats.map(([label, value, scored]) => (
+          <div key={label} className={scored ? "scored" : undefined}>
+            <dt>
+              {label}
+              {scored && <span className="visually-hidden"> (scored)</span>}
+            </dt>
             <dd>{value}</dd>
           </div>
         ))}
@@ -68,18 +114,6 @@ export function DrillHud({
         {surge ? "Surge charged" : `Surge at B2B ${SURGE_AT}`}
       </p>
       <VersusInfo state={state} />
-      {pace !== null && (
-        <p className={pace >= 0 ? "pace ahead" : "pace behind"}>
-          Pace: {paceText(pace)}
-        </p>
-      )}
-      {session.violations.length > 0 && (
-        <p className="violations" role="status">
-          Violations: {session.violations.length}
-          {def.failOn?.violations !== undefined && ` / ${def.failOn.violations}`}
-        </p>
-      )}
-      <CoachChip review={session.reviews[state.pieces - 1]} index={state.pieces - 1} />
     </aside>
   );
 }

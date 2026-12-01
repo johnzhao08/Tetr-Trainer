@@ -102,8 +102,7 @@ export function DecisionScreen({
       />
       {done ? (
         <main className="drill-results">
-          <p className="eyebrow">Break or keep?</p>
-          <h2>Set complete</h2>
+          <h2 className="verdict">Set complete</h2>
           <p className="step-note decision-simulated">{SIMULATED_LABEL}</p>
           <div className="headline">
             <span className="section-label">{METRIC_INFO.accuracy.label.toUpperCase()}</span>
@@ -125,7 +124,7 @@ export function DecisionScreen({
         <main className="drill-layout">
           <section className="decision-play" aria-label="Decision">
             <p className="step-note decision-simulated">{SIMULATED_LABEL}</p>
-            <p className="eyebrow">
+            <p className="decision-progress">
               {scenario.title} · {index + 1} of {DECISIONS.length}
             </p>
             <div className="decision-board">
