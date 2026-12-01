@@ -1,4 +1,4 @@
-import { STAGES } from "./curriculum";
+import { STAGES, STRETCH } from "./curriculum";
 import type { Stage } from "./curriculum";
 import type { DrillDef } from "./drill";
 import { best, betterOf, METRIC_INFO } from "./progress";
@@ -35,4 +35,9 @@ export function gateText(gate: Gate): string {
   const span =
     gate.over === "best" ? "best run" : `average of last ${gate.over.recent}`;
   return `${info.label} ${bound} ${info.format(gate.target)}${speed}, ${span}`;
+}
+
+/** Required (non-stretch) gates that this one drill feeds. */
+export function drillGates(stage: Stage, drillId: string): Gate[] {
+  return stage.gates.filter((g) => g.drillId === drillId && g.label !== STRETCH);
 }

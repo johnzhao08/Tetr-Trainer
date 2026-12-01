@@ -1778,3 +1778,181 @@ time {
     padding-top: 20px;
   }
 }
+
+/* Drill run: goal and feedback first, numbers second */
+.drill-layout.drill-run {
+  display: grid;
+  grid-template-columns: auto 240px;
+  grid-template-areas:
+    "play goal"
+    "play hud";
+  grid-template-rows: auto 1fr;
+  justify-content: center;
+  align-items: start;
+  gap: 16px 28px;
+}
+.drill-run .drill-play {
+  grid-area: play;
+}
+.drill-goal {
+  grid-area: goal;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #c5f28c40;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.drill-goal .hud-objective strong {
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--text-strong);
+}
+.goal-pass {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.drill-goal .violations {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+.drill-goal .coach-slot {
+  min-height: 30px;
+}
+.drill-run .drill-hud {
+  grid-area: hud;
+  width: 240px;
+}
+.hud-stats div {
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.hud-stats .scored {
+  border-color: #c5f28c55;
+}
+.hud-stats .scored dt {
+  color: var(--accent);
+}
+.coach-chip {
+  animation: chip-in 220ms var(--ease-out);
+}
+@keyframes chip-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach-chip {
+    animation: none;
+  }
+}
+.board-actions .button kbd {
+  display: none;
+}
+@media (min-width: 701px) {
+  .board-actions .button kbd {
+    display: inline-flex;
+  }
+}
+@media (max-width: 700px) {
+  .drill-layout.drill-run {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "goal"
+      "play"
+      "hud";
+    justify-items: center;
+    gap: 14px;
+    padding-top: 14px;
+  }
+  .drill-goal,
+  .drill-run .drill-hud {
+    width: min(100%, 420px);
+  }
+  .drill-goal {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    padding: 12px 14px;
+  }
+  .drill-goal {
+    column-gap: 16px;
+  }
+  .drill-goal .violations,
+  .drill-goal .coach-slot {
+    grid-column: 1 / -1;
+  }
+  .drill-goal .coach-slot {
+    min-height: 0;
+  }
+  .drill-run .hud-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .drill-run .hud-stats div {
+    padding: 6px;
+  }
+  .drill-run .hud-stats dd {
+    font-size: 15px;
+  }
+}
+
+/* Results: verdict, pass status, then one obvious next action */
+.results-head {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.drill-results .verdict {
+  justify-self: start;
+  font-size: clamp(26px, 3.2vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0;
+  color: var(--text-strong);
+}
+.drill-results .verdict.failed {
+  color: var(--danger);
+}
+.verdict:focus {
+  outline: none;
+}
+.verdict:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.results-head .headline {
+  margin-top: 4px;
+}
+.results-head .drill-gates {
+  max-width: 460px;
+}
+.next-step {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+.results-actions {
+  margin-top: 0;
+}
+.drill-intro .next-stage {
+  margin: -2px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.drill-intro h2 {
+  font-size: clamp(24px, 3vw, 30px);
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+}
+.drill-intro .drill-why {
+  font-size: 15px;
+  max-width: 62ch;
+}
+@media (max-width: 560px) {
+  .results-actions .button {
+    flex: 1 1 auto;
+  }
+}

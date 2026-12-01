@@ -12,8 +12,11 @@ import {
   END_TEXT,
   flagText,
 } from "../core/drillView";
+import { recommendedStage } from "../core/curriculum";
+import { drillPassed, firstUnpassedDrill } from "../core/level";
 import { METRIC_INFO } from "../core/progress";
-import { GateBars } from "./GateBars";
+import { DrillGates, GateBars } from "./GateBars";
+import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
 import { MiniBoard } from "./MiniBoard";
 import { PaceChart } from "./PaceChart";
@@ -26,6 +29,7 @@ export function DrillResults({
   onRetry,
   onRetryFrom,
   onPractise,
+  onNext,
   onHome,
 }: {
   session: DrillSession;
@@ -37,6 +41,8 @@ export function DrillResults({
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
   onPractise: (index: number) => MomentResult;
+  /** Opens another drill; absent where only retry makes sense. */
+  onNext?: (id: string) => void;
   onHome: () => void;
 }) {
   const { def } = session;
@@ -50,11 +56,15 @@ export function DrillResults({
   const done = session.status === "complete";
   const counts = bandCounts(session.reviews);
   const moments = session.keyMoments(5);
+  const passed = drillPassed(outcome.progress, stage, def);
+  const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
+  const advance = passed && onNext && next.id !== def.id ? next : null;
   return (
     <main className="drill-results">
       <section className="results-head" aria-labelledby="results-title">
-        <p className="eyebrow">{def.title}</p>
-        <h2 id="results-title" ref={heading} tabIndex={-1}>{done ? "Drill complete" : "Drill failed"}</h2>
+        <h2 id="results-title" ref={heading} tabIndex={-1} className={done ? "verdict done" : "verdict failed"}>
+          {done ? "Drill complete" : "Drill failed"}
+        </h2>
         <p>{session.endReason ? END_TEXT[session.endReason] : ""}</p>
         <div className="headline">
           <span className="section-label">{primary.label.toUpperCase()}</span>
@@ -65,6 +75,12 @@ export function DrillResults({
             {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
           </span>
         </div>
+        <DrillGates
+          stage={stage}
+          drillId={def.id}
+          progress={outcome.progress}
+          label={`What passes ${def.title}`}
+        />
         {outcome.assisted && (
           <p className="step-note" role="note">
             You used undo or retry from here, so this run is not counted toward gates.
@@ -75,11 +91,32 @@ export function DrillResults({
             Browser storage is unavailable, so progress was not saved.
           </p>
         )}
+        <p className="next-step">
+          {advance
+            ? `Passed. Up next: ${advance.title}.`
+            : passed
+              ? "Passed. Run it again to push your best, or go home to pick another drill."
+              : "Not passed yet. Another run counts toward the gate."}
+        </p>
         <div className="board-actions results-actions">
-          <button className="button primary" onClick={onRetry}>
-            Retry drill
-          </button>
-          <button className="button" onClick={onHome}>
+          {advance && onNext ? (
+            <>
+              <button className="button primary large" onClick={() => onNext(advance.id)}>
+                Next: {advance.title}
+                <Icon name="arrow" />
+              </button>
+              <button className="button large" onClick={onRetry}>
+                <Icon name="restart" />
+                Retry
+              </button>
+            </>
+          ) : (
+            <button className="button primary large" onClick={onRetry}>
+              <Icon name="restart" />
+              Retry drill
+            </button>
+          )}
+          <button className="button quiet large" onClick={onHome}>
             Home
           </button>
         </div>

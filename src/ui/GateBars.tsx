@@ -1,6 +1,6 @@
 import { STRETCH } from "../core/curriculum";
 import type { Stage } from "../core/curriculum";
-import { findDrill, gateText } from "../core/drillLookup";
+import { drillGates, findDrill, gateText } from "../core/drillLookup";
 import { evaluateGate, METRIC_INFO } from "../core/progress";
 import type { Gate, Progress } from "../core/progress";
 
@@ -63,11 +63,6 @@ export function GateBars({ stage, progress }: { stage: Stage; progress: Progress
       ))}
     </ul>
   );
-}
-
-/** Required (non-stretch) gates that this one drill feeds. */
-export function drillGates(stage: Stage, drillId: string): Gate[] {
-  return stage.gates.filter((g) => g.drillId === drillId && g.label !== STRETCH);
 }
 
 // Just the pass conditions for one drill; nothing when it has none.

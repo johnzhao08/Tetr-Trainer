@@ -42,10 +42,10 @@ export function DrillIntro({
   return (
     <main className="drill-intro">
       <section aria-labelledby="drill-title">
-        <p className="eyebrow">
-          {stage.title} · {stage.rankBand}
-        </p>
         <h2 id="drill-title">{def.title}</h2>
+        <p className="next-stage">
+          {stage.title} <span className="rank-band">{stage.rankBand}</span>
+        </p>
         <p className="drill-why">{def.why}</p>
         <h3>How</h3>
         <ul className="plain-list">
@@ -71,7 +71,7 @@ export function DrillIntro({
             {personalBest === null ? "none yet" : info.format(personalBest)}
           </strong>
         </p>
-        <button ref={start} className="button primary" onClick={onStart}>
+        <button ref={start} className="button primary large" onClick={onStart}>
           Start
         </button>
         <span className="step-note"> or press Enter</span>

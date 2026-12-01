@@ -94,6 +94,10 @@ export default function App() {
         key={view.id}
         id={view.id}
         settings={settings}
+        onDrill={(id, next) => {
+          adopt(next);
+          setView({ kind: "drill", id });
+        }}
         onHome={goHome}
       />
     );
