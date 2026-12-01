@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 import { SettingsButton } from "./SettingsButton";
 
 // One header for freeplay and every module. SettingsButton is always the
@@ -18,6 +19,7 @@ export function ModuleHeader({
     <header className="site-header">
       <div className="header-navigation">
         <button className="button quiet" onClick={onHome}>
+          <Icon name="back" />
           Home
         </button>
         <h1 className="brand">{title}</h1>

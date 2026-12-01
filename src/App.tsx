@@ -6,6 +6,7 @@ import type { PlacementReview } from "./core/coach";
 import type { Pressure } from "./ui/FreeplayStats";
 import { HandlingWizard } from "./ui/HandlingWizard";
 import { HomeScreen } from "./ui/HomeScreen";
+import type { HomeTab } from "./ui/HomeTabs";
 import { ModuleScreen } from "./ui/ModuleScreen";
 import { DecisionScreen } from "./ui/DecisionScreen";
 import { DrillScreen } from "./ui/DrillScreen";
@@ -38,6 +39,8 @@ export default function App() {
   const [pressure, setPressure] = useState<Pressure>("off");
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Kept here so returning home lands on the section you left.
+  const [homeTab, setHomeTab] = useState<HomeTab>("curriculum");
   // Screens hand back the settings they ended with; adopt them before leaving.
   const adopt = (next?: Settings) => {
     if (!next) return;
@@ -132,6 +135,9 @@ export default function App() {
   return (
     <div className="app-shell">
       <HomeScreen
+        tab={homeTab}
+        onTab={setHomeTab}
+        freeplayActive={freeplay !== null}
         onFreeplay={() => {
           if (!freeplay) setFreeplay(createFreeplay());
           setView({ kind: "freeplay" });

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useEffect, useRef, useState } from "react";
 import {
   ACTIONS,
@@ -168,7 +169,7 @@ export function SettingsDialog({
             aria-label="Close settings"
             onClick={onClose}
           >
-            ×
+            <Icon name="close" size={20} />
           </button>
         </header>
         <div className="settings-grid">

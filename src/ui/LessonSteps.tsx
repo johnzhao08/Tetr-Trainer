@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import type { Lesson } from "../core/lesson";
 import type { LessonStatus } from "../core/lesson";
 
@@ -43,7 +44,7 @@ export function LessonSteps({
               aria-current={current === i ? "step" : undefined}
               onClick={() => onOpen(i)}
             >
-              <span aria-hidden="true">{status.done[i] ? "✓" : "○"}</span>{" "}
+              <Icon name={status.done[i] ? "check" : "circle"} />
               {step.title}
               <span className="step-note"> {KIND_NAMES[step.kind]}</span>
               <span className="visually-hidden">{status.done[i] ? ", done" : ", not done"}</span>

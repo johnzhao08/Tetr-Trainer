@@ -10,6 +10,7 @@ import { defaultOptions, LEAGUE_PRESSURE, SLOW_ROOM_PPS } from "../core/incoming
 import { keyLabel } from "../core/settings";
 import { BoardCanvas } from "./BoardCanvas";
 import { IncomingMeter, VersusInfo } from "./DrillHud";
+import { Icon } from "./Icon";
 import { FreeplayStats, PRESSURE_LABELS } from "./FreeplayStats";
 import type { Pressure } from "./FreeplayStats";
 import { ModuleHeader } from "./ModuleHeader";
@@ -17,34 +18,6 @@ import { PiecePreview } from "./PiecePreview";
 import { readProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useTrainer } from "./useTrainer";
-
-function Icon({ name }: { name: "restart" | "pause" | "play" }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === "restart" ? (
-        <>
-          <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
-        </>
-      ) : name === "pause" ? (
-        <>
-          <path d="M8 5v14M16 5v14" />
-        </>
-      ) : (
-        <path d="m8 4 12 8-12 8z" />
-      )}
-    </svg>
-  );
-}
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
@@ -240,7 +213,8 @@ export function FreeplayScreen({
                 disabled={!state.canUndo}
                 onClick={() => act(undo)}
               >
-                <span aria-hidden="true">↶</span>Undo
+                <Icon name="undo" />
+                Undo
                 <kbd>{keyLabel(settings.bindings.undo)}</kbd>
               </button>
               <button className="button quiet" onClick={() => act(restart)}>
