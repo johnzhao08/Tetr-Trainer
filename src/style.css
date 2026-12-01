@@ -1956,3 +1956,27 @@ time {
     flex: 1 1 auto;
   }
 }
+
+/* Freeplay: room for the options column, actions stay on screen */
+.practice-layout {
+  grid-template-columns: minmax(0, auto) 216px;
+}
+.play-area {
+  width: min(620px, calc(max(320px, 100dvh - 200px) * 0.434783 + 160px));
+}
+.freeplay-options .button {
+  width: 100%;
+}
+.pressure-select select {
+  min-height: 36px;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+@media (max-width: 700px) {
+  .practice-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .play-area {
+    width: min(100%, 460px);
+  }
+}
