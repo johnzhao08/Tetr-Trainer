@@ -1,0 +1,307 @@
+// Beam search adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
+import { VISIBLE } from "./board";
+import type { Piece, Tetromino } from "./board";
+import { attackFor } from "./attack";
+import type { Spin } from "./attack";
+import {
+  boardFeatures,
+  DEFAULT_WEIGHTS,
+  moveFeatures,
+  weigh,
+} from "./evaluate";
+import type { Weights } from "./evaluate";
+import { hashBoard, lockFast, stackHeight } from "./fastBoard";
+import type { FastBoard } from "./fastBoard";
+import { fastMoves, footprint } from "./fastMoves";
+import { settleAttack } from "./incoming";
+
+/** `queue` holds the visible previews only. */
+export type SearchState = {
+  board: FastBoard;
+  current: Tetromino;
+  hold: Tetromino | null;
+  canHold: boolean;
+  queue: readonly Tetromino[];
+  /** As Game stores them; -1 means no chain. */
+  b2b: number;
+  combo: number;
+  /** Pending garbage lines, all treated as ready. */
+  incoming: number;
+  /** Pieces locked so far, for the opener phase. */
+  pieces: number;
+  openerPhase: number;
+  garbageCap: number;
+  multiplier: number;
+};
+
+/** `garbage` is rows cleared; `tanked` is pending lines that rose. */
+export type LineMove = {
+  piece: Piece;
+  held: boolean;
+  spin: Spin;
+  lines: number;
+  garbage: number;
+  /** Attack after the multiplier, then split into `cancelled` and `sent`. */
+  attack: number;
+  sent: number;
+  cancelled: number;
+  surge: number;
+  b2b: number;
+  combo: number;
+  tanked: number;
+};
+
+export type Line = { score: number; moves: LineMove[] };
+export type FirstMove = Pick<LineMove, "piece" | "held" | "spin">;
+export type SearchOptions = {
+  depth: number;
+  /** Lines kept per first move at every depth. */
+  width: number;
+  /** First moves searched to full depth; the rest are dropped early. */
+  moves: number;
+  weights: Weights;
+};
+
+export const DEFAULT_OPTIONS: SearchOptions = {
+  depth: 6,
+  width: 12,
+  moves: 16,
+  weights: DEFAULT_WEIGHTS,
+};
+
+/** Each later move's reward counts a little less, being less certain. */
+const DISCOUNT = 0.92;
+/** Added to a line that tops out, so any surviving line beats it. */
+const DEAD = -1e6;
+
+type Node = Pick<
+  SearchState,
+  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming"
+> & {
+  /** Undefined once the previews run out. */
+  current: Tetromino | undefined;
+  /** Next unread queue index. */
+  next: number;
+  /** Lines that have risen. The board is not shifted; only height grows. */
+  rise: number;
+  reward: number;
+  score: number;
+  dead: boolean;
+  parent: Node | null;
+  move: LineMove | null;
+};
+
+/** A placement, with what hold and the queue index become after it. */
+type Choice = FirstMove & { hold: Tetromino | null; next: number };
+
+/**
+ * The best line for each promising first move, best first. Every first move has
+ * its own lines, so it scores exactly what `scoreMove` gives it. A move not
+ * listed looked worse after two pieces; score it with `scoreMove` to compare.
+ */
+export const searchLines = (
+  state: SearchState,
+  opts: Partial<SearchOptions> = {},
+) => beam(state, opts);
+
+/** The best line that starts with `move`, or null if it cannot be played. */
+export const scoreMove = (
+  state: SearchState,
+  move: FirstMove,
+  opts: Partial<SearchOptions> = {},
+): Line | null => beam(state, opts, move).lines[0] ?? null;
+
+function beam(
+  state: SearchState,
+  options: Partial<SearchOptions>,
+  forced?: FirstMove,
+): { lines: Line[]; nodes: number } {
+  const opts = { ...DEFAULT_OPTIONS, ...options };
+  const root: Node = {
+    ...state,
+    ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
+    ...{ parent: null, move: null },
+  };
+  const first = expand(root, state, 0, opts.weights, forced);
+  let nodes = first.length;
+  // One group of lines per first move. Groups never compete for room.
+  let groups = distinct(first).map((node) => [node]);
+  for (let depth = 1; depth < opts.depth; depth++) {
+    groups = groups.map((group) => {
+      const next = group.flatMap((n) => advance(n, state, depth, opts.weights));
+      nodes += next.length;
+      return distinct(next).slice(0, opts.width);
+    });
+    groups.sort((a, b) => b[0].score - a[0].score);
+    groups = groups.slice(0, opts.moves);
+  }
+  return { lines: groups.map(([leaf]) => lineTo(leaf)), nodes };
+}
+
+/** The best node for each distinct position, best first. */
+function distinct(nodes: Node[]): Node[] {
+  const best = new Map<number, Node>();
+  for (const node of nodes) {
+    const key = keyOf(node);
+    const prior = best.get(key);
+    if (!prior || node.score > prior.score) best.set(key, node);
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score);
+}
+
+/** A node's children, or the node itself once its line is over. */
+function advance(
+  node: Node,
+  state: SearchState,
+  depth: number,
+  weights: Weights,
+): Node[] {
+  const children = node.dead ? [] : expand(node, state, depth, weights);
+  if (children.length) return children;
+  // Out of pieces the line just stands; with a piece left it has topped out.
+  const done = node.dead || (!node.current && node.hold === null);
+  return [done ? node : { ...node, dead: true, score: node.score + DEAD }];
+}
+
+function lineTo(leaf: Node): Line {
+  const moves: LineMove[] = [];
+  for (let node = leaf; node.move; node = node.parent!) moves.push(node.move);
+  return { score: leaf.score, moves: moves.reverse() };
+}
+
+/** Identical nodes have identical futures, so only the best one is kept. */
+function keyOf(node: Node): number {
+  return hashBoard(node.board, [
+    node.hold?.charCodeAt(0) ?? 0,
+    node.current?.charCodeAt(0) ?? 0,
+    node.next,
+    node.b2b,
+    node.combo,
+    node.incoming,
+    node.rise,
+    node.dead ? 1 : 0,
+  ]);
+}
+
+function expand(
+  node: Node,
+  state: SearchState,
+  depth: number,
+  weights: Weights,
+  forced?: FirstMove,
+): Node[] {
+  const { queue } = state;
+  const { current, hold } = node;
+  const wanted = depth === 0 ? forced : undefined;
+  const children: Node[] = [];
+  const play = (
+    type: Tetromino,
+    held: boolean,
+    holdAfter: Tetromino | null,
+    next: number,
+  ) => {
+    const moves = fastMoves(node.board, type);
+    if (wanted && (wanted.held !== held || wanted.piece.type !== type))
+      return moves.length;
+    const target = wanted && footprint(wanted.piece);
+    for (const { piece, spin } of moves) {
+      if (wanted && (spin !== wanted.spin || footprint(piece) !== target))
+        continue;
+      const choice = { piece, spin, held, hold: holdAfter, next };
+      children.push(place(node, state, depth, weights, choice));
+    }
+    return moves.length;
+  };
+
+  // A spawn that is blocked has already lost, so it cannot be held away.
+  if (current && !play(current, false, hold, node.next + 1)) return children;
+  if (!node.canHold) return children;
+  // Swapping for the same piece adds nothing, unless that move was asked for.
+  if (hold !== null) {
+    if (hold !== current || wanted)
+      // With no known current piece, whatever arrives goes into hold.
+      play(hold, true, current ?? null, node.next + 1);
+  } else if (current && queue[node.next]) {
+    if (queue[node.next] !== current || wanted)
+      play(queue[node.next], true, current, node.next + 2);
+  }
+  return children;
+}
+
+function place(
+  node: Node,
+  state: SearchState,
+  depth: number,
+  weights: Weights,
+  choice: Choice,
+): Node {
+  const { piece, spin, held } = choice;
+  const locked = lockFast(node.board, piece);
+  const { lines } = locked;
+  // Risen garbage is still on the board, so that is not all clear.
+  const allClear = locked.allClear && node.rise === 0;
+  const result = attackFor({
+    lines,
+    spin,
+    b2b: node.b2b,
+    combo: node.combo,
+    garbageCleared: locked.garbage > 0,
+    allClear,
+  });
+  const attack = Math.floor(result.total * state.multiplier);
+  let { incoming } = node;
+  let cancelled = 0;
+  let sent = attack;
+  if (incoming > 0) {
+    const pending = [{ lines: incoming, readyAt: 0 }];
+    ({ cancelled, sent } = settleAttack(
+      pending,
+      attack,
+      lines,
+      state.pieces + depth + 1,
+      state.openerPhase,
+    ));
+    incoming -= cancelled;
+  }
+  const tanked = lines ? 0 : Math.min(incoming, state.garbageCap);
+  incoming -= tanked;
+  const rise = node.rise + tanked;
+  const move: LineMove = {
+    piece,
+    held,
+    spin,
+    lines,
+    garbage: locked.garbage,
+    attack,
+    sent,
+    cancelled,
+    surge: result.surge,
+    b2b: result.b2b,
+    combo: result.combo,
+    tanked,
+  };
+  const reward =
+    node.reward +
+    DISCOUNT ** depth *
+      weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
+  // Risen lines that push the stack out of the visible field end the game.
+  const dead = rise > 0 && stackHeight(locked.board) + rise > VISIBLE;
+  const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
+  const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
+  return {
+    board: locked.board,
+    current: state.queue[choice.next - 1],
+    hold: choice.hold,
+    canHold: true,
+    next: choice.next,
+    b2b: result.b2b,
+    combo: result.combo,
+    incoming,
+    rise,
+    reward,
+    score,
+    dead,
+    parent: node,
+    move,
+  };
+}
