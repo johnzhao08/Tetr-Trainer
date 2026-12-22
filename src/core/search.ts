@@ -1,5 +1,5 @@
 // Beam search adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
-import { cells, HEIGHT, VISIBLE, WIDTH } from "./board";
+import { cells, HEIGHT, TYPES, VISIBLE, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
 import { attackFor } from "./attack";
 import type { Spin } from "./attack";
@@ -139,7 +139,9 @@ function beam(
     groups = groups.map((group) => {
       const next = group.flatMap((n) => advance(n, state, depth, opts.weights));
       nodes += next.length;
-      return distinct(next).slice(0, opts.width);
+      // Lines that ended early only stay while no longer line survives.
+      const longer = next.filter((n) => !n.dead && !group.includes(n));
+      return distinct(longer.length ? longer : next).slice(0, opts.width);
     });
     groups.sort((a, b) => b[0].score - a[0].score);
     groups = groups.slice(0, opts.moves);
@@ -303,11 +305,12 @@ function place(
     DISCOUNT ** depth *
       weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
   // The game ends when the next piece cannot enter or cells leave the board.
-  // Below the visible top neither can happen.
+  // An unseen next piece could be any type. Below the visible top it always fits.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
   const top = stackHeight(locked.board) + rise;
-  const blocked = current && !canSpawn(locked.board, current, rise);
-  const dead = top > VISIBLE && (top > HEIGHT || !!blocked);
+  const fits = (type: Tetromino) => canSpawn(locked.board, type, rise);
+  const enters = () => (current ? fits(current) : TYPES.some(fits));
+  const dead = top > VISIBLE && (top > HEIGHT || !enters());
   const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
   const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
   return {
