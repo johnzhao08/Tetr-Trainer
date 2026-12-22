@@ -51,7 +51,7 @@ const SAME = Object.fromEntries(
   }),
 ) as Record<Tetromino, { r: number; dx: number; dy: number }[]>;
 
-/** A number naming the four cells a piece covers. */
+/** A number naming the four cells a piece covers, among pieces of its type. */
 export function footprint({ type, x, y, rotation }: Piece): number {
   const same = SAME[type][rotation];
   return encode(x + same.dx, y + same.dy, same.r);
