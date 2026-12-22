@@ -140,6 +140,9 @@ function beam(
   let nodes = first.length;
   // One group of lines per first move. Groups never compete for room.
   let groups = distinct(first).map((node) => [node]);
+  // With nothing stored and the same piece next, each placement is there twice.
+  const twice = state.hold === null && state.queue[0] === state.current;
+  const room = twice ? 2 * opts.moves : opts.moves;
   for (let depth = 1; depth < opts.depth; depth++) {
     groups = groups.map((group) => {
       const next = group.flatMap((n) => advance(n, state, depth, opts.weights));
@@ -149,7 +152,7 @@ function beam(
       return distinct(longer.length ? longer : next).slice(0, opts.width);
     });
     groups.sort((a, b) => b[0].score - a[0].score);
-    groups = groups.slice(0, opts.moves);
+    groups = groups.slice(0, room);
   }
   return { lines: groups.map(([leaf]) => lineTo(leaf)), nodes };
 }
@@ -217,7 +220,6 @@ function expand(
     held: boolean,
     holdAfter: Tetromino | null,
     next: number,
-    only?: readonly number[],
   ) => {
     const moves = fastMoves(node.board, type, node.rise);
     if (wanted && (wanted.held !== held || wanted.piece.type !== type))
@@ -226,7 +228,6 @@ function expand(
     for (const { piece, spin } of moves) {
       if (wanted && (spin !== wanted.spin || footprint(piece) !== target))
         continue;
-      if (only && !only.includes(footprint(piece))) continue;
       const choice = { piece, spin, held, hold: holdAfter, next };
       children.push(place(node, state, depth, weights, choice));
     }
@@ -236,19 +237,15 @@ function expand(
   // A spawn that is blocked has already lost, so it cannot be held away.
   if (current && !play(current, false, hold, node.next + 1)) return children;
   if (!node.canHold) return children;
-  // Swapping for the same piece adds nothing, unless that move was asked for.
+  // Swapping with a stored piece of the same type changes nothing, so it is
+  // only played when that move was asked for.
   if (hold !== null) {
     if (hold !== current || wanted)
       // With no known current piece, whatever arrives goes into hold.
       play(hold, true, current ?? null, node.next + 1);
   } else if (current && queue[node.next]) {
-    // Storing a piece to get the same one is only worth listing where playing
-    // it straight away loses, because the piece after that may still fit.
-    const lost = children.filter((c) => c.dead);
-    const same = queue[node.next] === current && !wanted;
-    const only = same ? lost.map((c) => footprint(c.move!.piece)) : undefined;
-    if (!only || only.length)
-      play(queue[node.next], true, current, node.next + 2, only);
+    // Even for the same piece this differs: it changes what comes next.
+    play(queue[node.next], true, current, node.next + 2);
   }
   return children;
 }
