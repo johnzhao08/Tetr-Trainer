@@ -4,6 +4,7 @@ import type { Piece, Tetromino } from "../src/core/board";
 import { boardFeatures } from "../src/core/evaluate";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
+import { Game } from "../src/core/game";
 import { boardFromRows } from "../src/core/position";
 import { scoreMove, searchLines } from "../src/core/search";
 import type { Line, SearchState } from "../src/core/search";
@@ -184,6 +185,33 @@ it("counts a line as lost when the next known piece cannot spawn", () => {
   }
 });
 
+it("returns placements the real game accepts after garbage rises", () => {
+  let rose = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const game = new Game(seed);
+    const rows = ["J.JJJJJJJJ", "JJJJJJJJ.J"]; // Covers every garbage hole.
+    game.state.board = boardFromRows(rows);
+    game.receive(8, 0);
+    const line = best(
+      state(rows, {
+        current: game.state.active!.type,
+        queue: game.state.queue.slice(0, 5),
+        incoming: 8,
+        pieces: 0,
+      }),
+    );
+    for (const m of line.moves) {
+      const what = `seed ${seed} ${JSON.stringify(m)}`;
+      const { lines } = game.state;
+      expect(game.placeAt(m.piece, m.held, m.spin), what).toBe(true);
+      const { lines: now, b2b, combo } = game.state;
+      expect([now - lines, b2b, combo], what).toEqual([m.lines, m.b2b, m.combo]);
+      rose += m.tanked;
+    }
+  }
+  expect(rose).toBeGreaterThan(8);
+});
+
 it("does not call a line lost when the next piece is unknown", () => {
   const s = state(Array<string>(18).fill(J9), {
     current: "I",
@@ -195,9 +223,11 @@ it("does not call a line lost when the next piece is unknown", () => {
   expect(line?.score).toBeGreaterThan(SURVIVES);
 });
 
-it("refuses to score a piece outside the board", () => {
-  const piece: Piece = { type: "O", x: 14, y: -1, rotation: 0 };
-  expect(scoreMove(state([]), { piece, held: false, spin: null })).toBeNull();
+it("refuses to score a piece that is off the board or its grid", () => {
+  for (const [x, y] of [[14, -1], [0, 0.5]]) {
+    const piece: Piece = { type: "O", x, y, rotation: 0 };
+    expect(scoreMove(state([]), { piece, held: false, spin: null })).toBeNull();
+  }
 });
 
 it("sees a T-spin double slot under an overhang", () => {
