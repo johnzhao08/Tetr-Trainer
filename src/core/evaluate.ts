@@ -36,6 +36,8 @@ export const DEFAULT_WEIGHTS: Weights = {
 };
 
 export const DANGER_HEIGHT = 12;
+/** Columns a T can be centred on when it points down. */
+const MIDDLES = FULL_ROW & ~1 & ~(1 << (WIDTH - 1));
 
 export function weigh(features: Partial<Weights>, weights: Weights): number {
   let sum = 0;
@@ -113,7 +115,7 @@ export function boardFeatures(
     if (gap && !(gap & (gap - 1)) && heights[31 - Math.clz32(gap)] <= y)
       readyLines++;
   }
-  const slot = bestTSlot(board, heights);
+  const slot = bestTSlot(board, top);
   const height = top + rise;
   return {
     // Empty cells with something above, and the cells stacked over them.
@@ -139,23 +141,32 @@ export function boardFeatures(
 /**
  * The most lines a T-spin double shaped slot would clear, or -1 with no slot:
  * a 3-wide gap over a notch, both lower corners filled, an overhang on exactly
- * one side and something under the notch.
+ * one side, and open air above the middle or the other side to get in.
+ * Each row is tested for all ten columns at once; bit x is the slot's middle.
  */
-function bestTSlot({ rows }: FastBoard, heights: readonly number[]): number {
-  const filled = (x: number, y: number) =>
-    y < 0 || y >= HEIGHT || (rows[y] & (1 << x)) !== 0;
+function bestTSlot({ rows }: FastBoard, top: number): number {
   let best = -1;
-  for (let x = 1; x < WIDTH - 1; x++) {
-    const h = heights[x];
-    const wide = 0b111 << (x - 1);
-    for (let y = Math.max(1, h - 2); y <= h + 1; y++) {
-      if (rows[y] & wide || filled(x, y - 1) || filled(x, y + 1)) continue;
-      if (!filled(x - 1, y - 1) || !filled(x + 1, y - 1)) continue;
-      if (filled(x - 1, y + 1) === filled(x + 1, y + 1)) continue;
-      if (!filled(x, y - 2)) continue;
+  let above = 0;
+  for (let y = top - 2; y >= 1; y--) {
+    const over = rows[y + 1];
+    const row = rows[y];
+    const under = rows[y - 1];
+    above |= over;
+    const left = over << 1; // Set where the cell up and to the left is filled.
+    const right = over >> 1;
+    const wayIn = ~above | (left & ~(above >> 1)) | (right & ~(above << 1));
+    let slots =
+      ~(row | (row << 1) | (row >> 1) | under | over) &
+      ((under << 1) & (under >> 1)) &
+      (left ^ right) &
+      wayIn &
+      MIDDLES;
+    for (; slots; slots &= slots - 1) {
+      const middle = slots & -slots;
+      const wide = middle | (middle << 1) | (middle >> 1);
       const lines =
-        Number((rows[y - 1] | (1 << x)) === FULL_ROW) +
-        Number((rows[y] | wide) === FULL_ROW);
+        Number((under | middle) === FULL_ROW) +
+        Number((row | wide) === FULL_ROW);
       best = Math.max(best, lines);
     }
   }
