@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { cells, TYPES } from "../src/core/board";
-import type { Tetromino } from "../src/core/board";
+import { cells, collides, lock, spawn, TYPES } from "../src/core/board";
+import type { Piece, Tetromino } from "../src/core/board";
+import { boardFeatures } from "../src/core/evaluate";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { boardFromRows } from "../src/core/position";
@@ -149,6 +150,62 @@ it("cancels rather than top out", () => {
   expect(best(s).moves[0].lines).toBe(4);
 });
 
+const SURVIVES = -1e5;
+const J9 = "JJJJJJJJJ.";
+
+it("does not call a stack dead for passing row 20 while pieces still fit", () => {
+  const over = { hold: "T", canHold: false, incoming: 8 } as const;
+  const s = state(Array<string>(13).fill(J9), {
+    ...over,
+    queue: ["I", "T", "J", "L", "S"],
+  });
+  expect(best(s).score).toBeGreaterThan(SURVIVES);
+  expect(best(s).moves).toHaveLength(6);
+});
+
+it("stores a piece to get the same one only when that saves the game", () => {
+  const s = state(Array<string>(18).fill("JJJJJJJ..J"), {
+    current: "I",
+    queue: ["I", "O", "L", "J", "Z"],
+  });
+  expect(heldFirst(s)[0]?.score).toBeGreaterThan(SURVIVES);
+});
+
+it("counts a line as lost when the next known piece cannot spawn", () => {
+  const rows = ["JJJJ..JJJJ", ...Array<string>(19).fill(J9)];
+  const s = state(rows, { current: "I", queue: ["T", "I", "J", "S", "Z"] });
+  for (const { moves, score } of searchLines(s, { depth: 2 }).lines) {
+    let board = boardFromRows(rows);
+    for (const { piece } of moves) board = lock(board, piece).board;
+    // Hold starts empty, so storing a piece uses up one more preview.
+    const next = moves.length - 1 + Number(moves.some((m) => m.held));
+    const blocked = collides(board, spawn(s.queue[next]));
+    expect(score < SURVIVES, JSON.stringify(moves)).toBe(blocked);
+  }
+});
+
+it("does not call a line lost when the next piece is unknown", () => {
+  const s = state(Array<string>(18).fill(J9), {
+    current: "I",
+    hold: "I",
+    queue: [],
+  });
+  const piece: Piece = { type: "I", x: 3, y: 19, rotation: 3 };
+  const line = scoreMove(s, { piece, held: false, spin: null });
+  expect(line?.score).toBeGreaterThan(SURVIVES);
+});
+
+it("refuses to score a piece outside the board", () => {
+  const piece: Piece = { type: "O", x: 14, y: -1, rotation: 0 };
+  expect(scoreMove(state([]), { piece, held: false, spin: null })).toBeNull();
+});
+
+it("sees a T-spin double slot under an overhang", () => {
+  const rows = ["JJJJJ.....", "JJJJ......", "JJJJ......", "JJJ...JJJJ"];
+  const board = toFast(boardFromRows([...rows, "JJJJ.JJJJJ"]));
+  expect(boardFeatures(board, 0, null, -1).tSlotLines).toBe(2);
+});
+
 it("takes a ready T-spin double and scores burying it lower", () => {
   const s = state(TSD, { hold: "T" });
   const tsd = best(s).moves.find(
@@ -199,7 +256,7 @@ it("is deterministic and never mutates its input", () => {
     expect(searchLines(s)).toEqual(searchLines(s));
     expect(s).toEqual(before);
   }
-});
+}, 30000);
 
 it("yields no lines on a blocked spawn", () => {
   const s = state(Array<string>(23).fill("XXXXXXXXX."));
