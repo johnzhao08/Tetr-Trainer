@@ -1,5 +1,5 @@
 // Beam search adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
-import { VISIBLE } from "./board";
+import { cells, HEIGHT, VISIBLE, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
 import { attackFor } from "./attack";
 import type { Spin } from "./attack";
@@ -12,7 +12,7 @@ import {
 import type { Weights } from "./evaluate";
 import { hashBoard, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
-import { fastMoves, footprint } from "./fastMoves";
+import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import { settleAttack } from "./incoming";
 
 /** `queue` holds the visible previews only. */
@@ -109,7 +109,12 @@ export const scoreMove = (
   state: SearchState,
   move: FirstMove,
   opts: Partial<SearchOptions> = {},
-): Line | null => beam(state, opts, move).lines[0] ?? null;
+): Line | null => {
+  const inside = cells(move.piece).every(
+    ([x, y]) => x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT,
+  );
+  return (inside && beam(state, opts, move).lines[0]) || null;
+};
 
 function beam(
   state: SearchState,
@@ -157,10 +162,7 @@ function advance(
   weights: Weights,
 ): Node[] {
   const children = node.dead ? [] : expand(node, state, depth, weights);
-  if (children.length) return children;
-  // Out of pieces the line just stands; with a piece left it has topped out.
-  const done = node.dead || (!node.current && node.hold === null);
-  return [done ? node : { ...node, dead: true, score: node.score + DEAD }];
+  return children.length ? children : [node];
 }
 
 function lineTo(leaf: Node): Line {
@@ -199,14 +201,16 @@ function expand(
     held: boolean,
     holdAfter: Tetromino | null,
     next: number,
+    only?: readonly number[],
   ) => {
-    const moves = fastMoves(node.board, type);
+    const moves = fastMoves(node.board, type, node.rise);
     if (wanted && (wanted.held !== held || wanted.piece.type !== type))
       return moves.length;
     const target = wanted && footprint(wanted.piece);
     for (const { piece, spin } of moves) {
       if (wanted && (spin !== wanted.spin || footprint(piece) !== target))
         continue;
+      if (only && !only.includes(footprint(piece))) continue;
       const choice = { piece, spin, held, hold: holdAfter, next };
       children.push(place(node, state, depth, weights, choice));
     }
@@ -222,8 +226,13 @@ function expand(
       // With no known current piece, whatever arrives goes into hold.
       play(hold, true, current ?? null, node.next + 1);
   } else if (current && queue[node.next]) {
-    if (queue[node.next] !== current || wanted)
-      play(queue[node.next], true, current, node.next + 2);
+    // Storing a piece to get the same one is only worth listing where playing
+    // it straight away loses, because the piece after that may still fit.
+    const lost = children.filter((c) => c.dead);
+    const same = queue[node.next] === current && !wanted;
+    const only = same ? lost.map((c) => footprint(c.move!.piece)) : undefined;
+    if (!only || only.length)
+      play(queue[node.next], true, current, node.next + 2, only);
   }
   return children;
 }
@@ -284,13 +293,17 @@ function place(
     node.reward +
     DISCOUNT ** depth *
       weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
-  // Risen lines that push the stack out of the visible field end the game.
-  const dead = rise > 0 && stackHeight(locked.board) + rise > VISIBLE;
+  // The game ends when the next piece cannot enter or cells leave the board.
+  // Below the visible top neither can happen.
+  const current: Tetromino | undefined = state.queue[choice.next - 1];
+  const top = stackHeight(locked.board) + rise;
+  const blocked = current && !canSpawn(locked.board, current, rise);
+  const dead = top > VISIBLE && (top > HEIGHT || !!blocked);
   const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
   const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
   return {
     board: locked.board,
-    current: state.queue[choice.next - 1],
+    current,
     hold: choice.hold,
     canHold: true,
     next: choice.next,
