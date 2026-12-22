@@ -89,12 +89,29 @@ type Node = Pick<
   next: number;
   /** Lines that have risen. They are not in `board`, only counted here. */
   rise: number;
+  /** For each unseen piece drawn, which types could enter: a bit per TYPES. */
+  draws: readonly number[];
   reward: number;
   score: number;
   dead: boolean;
   parent: Node | null;
   move: LineMove | null;
 };
+
+const bitsOf = (types: readonly Tetromino[]) =>
+  types.reduce((bits, type) => bits | (1 << TYPES.indexOf(type)), 0);
+
+/** Whether the bag, refilled when empty, can deal one type from each draw. */
+function canDeal(draws: readonly number[], unseen: readonly Tetromino[]) {
+  const deal = (i: number, bag: number): boolean => {
+    if (i === draws.length) return true;
+    const left = bag || bitsOf(TYPES);
+    for (let fit = draws[i] & left; fit; fit &= fit - 1)
+      if (deal(i + 1, left & ~(fit & -fit))) return true;
+    return false;
+  };
+  return deal(0, bitsOf(unseen));
+}
 
 /** A placement, with what hold and the queue index become after it. */
 type Choice = FirstMove & { hold: Tetromino | null; next: number };
@@ -134,7 +151,7 @@ function beam(
   const root: Node = {
     ...state,
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
-    ...{ parent: null, move: null },
+    ...{ draws: [], parent: null, move: null },
   };
   const first = expand(root, state, 0, opts.weights, forced);
   let nodes = first.length;
@@ -201,6 +218,7 @@ function keyOf(node: Node): number {
     node.incoming,
     node.rise,
     node.dead ? 1 : 0,
+    ...node.draws,
   ]);
 }
 
@@ -307,15 +325,14 @@ function place(
     DISCOUNT ** depth *
       weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
   // The game ends when the next piece cannot enter or cells leave the board.
-  // Below the visible top neither can happen. An unseen next piece is one the
-  // bag still holds, or any type once that bag has run out.
-  const { queue, unseen } = state;
-  const fromBag = choice.next <= queue.length + unseen.length ? unseen : TYPES;
-  const current: Tetromino | undefined = queue[choice.next - 1];
+  // Below the visible top neither can happen.
+  const current: Tetromino | undefined = state.queue[choice.next - 1];
   const top = stackHeight(locked.board) + rise;
-  const fits = (type: Tetromino) => canSpawn(locked.board, type, rise);
-  const enters = () => (current ? fits(current) : fromBag.some(fits));
-  const dead = top > VISIBLE && (top > HEIGHT || !enters());
+  const low = top <= VISIBLE;
+  const fits = (type: Tetromino) => low || canSpawn(locked.board, type, rise);
+  const draws = current ? node.draws : [...node.draws, bitsOf(TYPES.filter(fits))];
+  const enters = current ? fits(current) : low || canDeal(draws, state.unseen);
+  const dead = top > HEIGHT || !enters;
   const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
   const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
   return {
@@ -328,6 +345,7 @@ function place(
     combo: result.combo,
     incoming,
     rise,
+    draws,
     reward,
     score,
     dead,
