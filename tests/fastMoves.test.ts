@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { emptyBoard, lock, TYPES } from "../src/core/board";
+import type { Board } from "../src/core/board";
+import { lockFast, toFast } from "../src/core/fastBoard";
+import { fastMoves, footprint } from "../src/core/fastMoves";
+import { boardFromRows } from "../src/core/position";
+import { nextRandom } from "../src/core/rng";
+import { findPlacements, findSpins } from "../src/core/spins";
+import { boardOf, STRUCTURES } from "../src/core/structures";
+// 277 placements from one real TETRA LEAGUE match (X+ rank, December 2026).
+import match from "./fixtures/real-match.json";
+
+/** Seeded columns of random heights with holes, as in spins.test.ts. */
+function messy(seed: number, rows: number): Board {
+  const rng = { rng: seed };
+  const board = emptyBoard();
+  for (let x = 0; x < 10; x++) {
+    const h = 3 + Math.floor(nextRandom(rng) * (rows - 3));
+    for (let y = 0; y < h; y++)
+      if (nextRandom(rng) > 0.25) board[y][x] = y % 3 ? "X" : "J";
+  }
+  return board;
+}
+
+// Tall boards cover the search that starts at spawn instead of above the stack.
+const BOARDS: Board[] = [
+  emptyBoard(),
+  ...match.map((m) => boardFromRows(m.rows)),
+  ...STRUCTURES.map(boardOf),
+  ...[10, 14, 18, 22].flatMap((rows) =>
+    Array.from({ length: 12 }, (_, i) => messy(100 + i, rows)),
+  ),
+];
+
+describe("fastMoves", () => {
+  it("lists the landings and spins of spins.ts, and locks like board.ts", () => {
+    let cleared = 0;
+    let garbage = 0;
+    for (const [i, board] of BOARDS.entries())
+      for (const type of TYPES) {
+        const spins = findSpins(board, type, { includeZero: true });
+        const expected: string[] = [];
+        for (const p of findPlacements(board, type)) {
+          const id = footprint(p.piece);
+          const here = spins.filter((s) => footprint(s.piece) === id);
+          if (p.plain || !here.length) expected.push(`${id} null ${p.lines}`);
+          for (const s of here) expected.push(`${id} ${s.spin} ${s.lines}`);
+        }
+        const fast = toFast(board);
+        const got = fastMoves(fast, type).map(({ piece, spin }) => {
+          const want = lock(board, piece);
+          const locked = lockFast(fast, piece);
+          expect(locked.board).toEqual(toFast(want.board));
+          expect([locked.lines, locked.garbage]).toEqual([
+            want.cleared,
+            want.garbage,
+          ]);
+          cleared += locked.lines;
+          garbage += locked.garbage;
+          return `${footprint(piece)} ${spin} ${locked.lines}`;
+        });
+        expect(got.sort(), `board ${i} ${type}`).toEqual(expected.sort());
+      }
+    expect(cleared).toBeGreaterThan(100);
+    expect(garbage).toBeGreaterThan(10);
+  }, 30000);
+});
