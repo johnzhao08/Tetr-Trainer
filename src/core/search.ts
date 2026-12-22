@@ -22,6 +22,11 @@ export type SearchState = {
   hold: Tetromino | null;
   canHold: boolean;
   queue: readonly Tetromino[];
+  /**
+   * What the bag can still deal after the previews, or all seven types when the
+   * previews end a bag. A player who counts bags knows this too.
+   */
+  unseen: readonly Tetromino[];
   /** As Game stores them; -1 means no chain. */
   b2b: number;
   combo: number;
@@ -305,11 +310,14 @@ function place(
     DISCOUNT ** depth *
       weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
   // The game ends when the next piece cannot enter or cells leave the board.
-  // An unseen next piece could be any type. Below the visible top it always fits.
-  const current: Tetromino | undefined = state.queue[choice.next - 1];
+  // Below the visible top neither can happen. An unseen next piece is one the
+  // bag still holds, or any type once that bag has run out.
+  const { queue, unseen } = state;
+  const fromBag = choice.next <= queue.length + unseen.length ? unseen : TYPES;
+  const current: Tetromino | undefined = queue[choice.next - 1];
   const top = stackHeight(locked.board) + rise;
   const fits = (type: Tetromino) => canSpawn(locked.board, type, rise);
-  const enters = () => (current ? fits(current) : TYPES.some(fits));
+  const enters = () => (current ? fits(current) : fromBag.some(fits));
   const dead = top > VISIBLE && (top > HEIGHT || !enters());
   const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
   const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
