@@ -223,6 +223,28 @@ it("does not call a line lost when the next piece is unknown", () => {
   expect(line?.score).toBeGreaterThan(SURVIVES);
 });
 
+const NEAR_TOP = state(Array<string>(19).fill("JJJJJ.JJ.J"), {
+  current: "J",
+  queue: ["T", "Z", "O", "L", "I"],
+});
+
+it("counts a line as lost when no unseen piece could spawn after it", () => {
+  expect(best(NEAR_TOP).score).toBeGreaterThan(SURVIVES);
+  for (const { moves, score } of searchLines(NEAR_TOP).lines) {
+    let board = boardFromRows(Array<string>(19).fill("JJJJJ.JJ.J"));
+    for (const { piece } of moves) board = lock(board, piece).board;
+    if (TYPES.every((type) => collides(board, spawn(type))))
+      expect(score).toBeLessThan(SURVIVES);
+  }
+});
+
+it("prefers a full line over one that has to stop early", () => {
+  const piece: Piece = { type: "T", x: 0, y: 20, rotation: 1 };
+  const line = scoreMove(NEAR_TOP, { piece, held: true, spin: null })!;
+  expect(line.moves).toHaveLength(6);
+  expect(line.score).toBeGreaterThan(SURVIVES);
+});
+
 it("refuses to score a piece that is off the board or its grid", () => {
   for (const [x, y] of [[14, -1], [0, 0.5]]) {
     const piece: Piece = { type: "O", x, y, rotation: 0 };
