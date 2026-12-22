@@ -173,6 +173,31 @@ it("stores a piece to get the same one only when that saves the game", () => {
   expect(heldFirst(s)[0]?.score).toBeGreaterThan(SURVIVES);
 });
 
+it("finds the hold that saves a real game several pieces later", () => {
+  const game = new Game(1655);
+  const opening: [Tetromino, number, number, Piece["rotation"]][] = [
+    ["O", 2, 0, 0], ["T", 2, 3, 3], ["J", 2, 5, 2],
+    ["S", 7, 1, 2], ["L", 1, 7, 1], ["Z", 6, 2, 1],
+  ];
+  for (const [type, x, y, rotation] of opening)
+    expect(game.placeAt({ type, x, y, rotation }, false, null)).toBe(true);
+  game.receive(16, 0);
+  const { active, hold, b2b, combo, pieces } = game.state;
+  // I now, with I next and nothing stored: only storing this I survives.
+  const line = best({
+    ...state([], { current: active!.type, hold, b2b, combo, pieces }),
+    board: toFast(game.state.board),
+    queue: game.state.queue.slice(0, 5),
+    unseen: ["T", "Z"],
+    incoming: 16,
+    openerPhase: 0,
+  });
+  expect(line.score).toBeGreaterThan(SURVIVES);
+  for (const m of line.moves)
+    expect(game.placeAt(m.piece, m.held, m.spin)).toBe(true);
+  expect(game.state.status).toBe("playing");
+});
+
 it("counts a line as lost when the next known piece cannot spawn", () => {
   const rows = ["JJJJ..JJJJ", ...Array<string>(19).fill(J9)];
   const s = state(rows, { current: "I", queue: ["T", "I", "J", "S", "Z"] });
