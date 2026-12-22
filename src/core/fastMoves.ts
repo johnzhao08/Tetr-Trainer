@@ -57,11 +57,10 @@ export function footprint({ type, x, y, rotation }: Piece): number {
   return encode(x + same.dx, y + same.dy, same.r);
 }
 
-// Buffers reused between calls; `call` marks which entries are current.
-const seen = new Uint32Array(POSES);
-const plain = new Uint32Array(POSES);
+// Buffers reused between calls, so a search does not allocate for every node.
+const seen = new Uint8Array(POSES);
+const plain = new Uint8Array(POSES);
 const queue = new Int32Array(POSES);
-let call = 0;
 
 export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
   const { rows } = board;
@@ -78,13 +77,14 @@ export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
   };
   const start = spawn(type);
   if (hits(start.x, start.y, 0)) return [];
-  call++;
+  seen.fill(0);
+  plain.fill(0);
   let head = 0;
   let tail = 0;
   const push = (x: number, y: number, r: number) => {
     const k = encode(x, y, r);
-    if (seen[k] === call) return;
-    seen[k] = call;
+    if (seen[k]) return;
+    seen[k] = 1;
     queue[tail++] = k;
   };
   const found = new Map<number, { piece: Piece; how: number }>();
@@ -99,7 +99,7 @@ export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
   const shift = (x: number, y: number, r: number) => {
     if (hits(x, y, r)) return;
     push(x, y, r);
-    plain[encode(x, y, r)] = call;
+    plain[encode(x, y, r)] = 1;
   };
   // Open air above the stack is all reachable, so start there. Two rows of
   // seeds cover every rotation that can still kick down onto the stack.
@@ -160,7 +160,7 @@ export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
   for (let i = 0; i < tail; i++) {
     const k = queue[i];
     const { x, y, r } = decode(k);
-    if (hits(x, y - 1, r)) land(x, y, r, plain[k] === call ? PLAIN : 0);
+    if (hits(x, y - 1, r)) land(x, y, r, plain[k] ? PLAIN : 0);
   }
 
   const moves: Move[] = [];

@@ -83,6 +83,7 @@ export function hashBoard(board: FastBoard, extra: readonly number[]): number {
     b ^= b >>> 15;
   };
   const top = stackHeight(board);
+  mix(top); // Keeps the last row apart from the first extra value.
   for (let y = 0; y < top; y++)
     mix(board.rows[y] | (board.garbage[y] << WIDTH));
   for (const v of extra) mix(v);

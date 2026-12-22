@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyBoard, lock, TYPES } from "../src/core/board";
 import type { Board } from "../src/core/board";
-import { lockFast, toFast } from "../src/core/fastBoard";
+import { hashBoard, lockFast, toFast } from "../src/core/fastBoard";
 import { fastMoves, footprint } from "../src/core/fastMoves";
 import { boardFromRows } from "../src/core/position";
 import { nextRandom } from "../src/core/rng";
@@ -25,6 +25,7 @@ function messy(seed: number, rows: number): Board {
 // Tall boards cover the search that starts at spawn instead of above the stack.
 const BOARDS: Board[] = [
   emptyBoard(),
+  boardFromRows(Array<string>(4).fill("XXXXXXXXX.")), // an I clears it all
   ...match.map((m) => boardFromRows(m.rows)),
   ...STRUCTURES.map(boardOf),
   ...[10, 14, 18, 22].flatMap((rows) =>
@@ -36,6 +37,7 @@ describe("fastMoves", () => {
   it("lists the landings and spins of spins.ts, and locks like board.ts", () => {
     let cleared = 0;
     let garbage = 0;
+    let allClears = 0;
     for (const [i, board] of BOARDS.entries())
       for (const type of TYPES) {
         const spins = findSpins(board, type, { includeZero: true });
@@ -51,17 +53,30 @@ describe("fastMoves", () => {
           const want = lock(board, piece);
           const locked = lockFast(fast, piece);
           expect(locked.board).toEqual(toFast(want.board));
-          expect([locked.lines, locked.garbage]).toEqual([
+          const empty = want.board.every((row) => row.every((c) => !c));
+          expect([locked.lines, locked.garbage, locked.allClear]).toEqual([
             want.cleared,
             want.garbage,
+            want.cleared > 0 && empty,
           ]);
+          allClears += Number(locked.allClear);
           cleared += locked.lines;
           garbage += locked.garbage;
           return `${footprint(piece)} ${spin} ${locked.lines}`;
         });
         expect(got.sort(), `board ${i} ${type}`).toEqual(expected.sort());
+        expect(fast).toEqual(toFast(board)); // Locking left the input alone.
       }
     expect(cleared).toBeGreaterThan(100);
     expect(garbage).toBeGreaterThan(10);
+    expect(allClears).toBeGreaterThan(0);
   }, 30000);
+
+  it("hashes board cells and extra values apart", () => {
+    const row = toFast(boardFromRows(["JJJJ......"]));
+    expect(row.rows[0]).toBe(15);
+    expect(hashBoard(toFast(emptyBoard()), [15, 1])).not.toBe(
+      hashBoard(row, [1]),
+    );
+  });
 });
