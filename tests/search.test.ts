@@ -19,6 +19,7 @@ function state(rows: string[], over: Partial<SearchState> = {}): SearchState {
     hold: null,
     canHold: true,
     queue: ["L", "J", "S", "Z", "I"],
+    unseen: TYPES,
     b2b: -1,
     combo: -1,
     incoming: 0,
@@ -236,6 +237,16 @@ it("counts a line as lost when no unseen piece could spawn after it", () => {
     if (TYPES.every((type) => collides(board, spawn(type))))
       expect(score).toBeLessThan(SURVIVES);
   }
+});
+
+it("knows which pieces the bag can still deal after the previews", () => {
+  // The previews T Z O L I open a bag, so S and J come next, in either order.
+  const unseen: Tetromino[] = ["S", "J"];
+  const { moves, score } = best({ ...NEAR_TOP, unseen });
+  let board = boardFromRows(Array<string>(19).fill("JJJJJ.JJ.J"));
+  for (const { piece } of moves) board = lock(board, piece).board;
+  expect(score).toBeGreaterThan(SURVIVES);
+  expect(unseen.some((type) => !collides(board, spawn(type)))).toBe(true);
 });
 
 it("prefers a full line over one that has to stop early", () => {
