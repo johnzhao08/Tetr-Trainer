@@ -173,29 +173,52 @@ it("stores a piece to get the same one only when that saves the game", () => {
   expect(heldFirst(s)[0]?.score).toBeGreaterThan(SURVIVES);
 });
 
-it("finds the hold that saves a real game several pieces later", () => {
-  const game = new Game(1655);
-  const opening: [Tetromino, number, number, Piece["rotation"]][] = [
-    ["O", 2, 0, 0], ["T", 2, 3, 3], ["J", 2, 5, 2],
-    ["S", 7, 1, 2], ["L", 1, 7, 1], ["Z", 6, 2, 1],
-  ];
+type Pose = [Tetromino, number, number, Piece["rotation"]];
+/** A real game after six placements, with 16 garbage lines about to land. */
+function afterOpening(seed: number, opening: Pose[], unseen: Tetromino[]) {
+  const game = new Game(seed);
   for (const [type, x, y, rotation] of opening)
     expect(game.placeAt({ type, x, y, rotation }, false, null)).toBe(true);
   game.receive(16, 0);
   const { active, hold, b2b, combo, pieces } = game.state;
-  // I now, with I next and nothing stored: only storing this I survives.
-  const line = best({
+  const s: SearchState = {
     ...state([], { current: active!.type, hold, b2b, combo, pieces }),
     board: toFast(game.state.board),
     queue: game.state.queue.slice(0, 5),
-    unseen: ["T", "Z"],
+    unseen,
     incoming: 16,
     openerPhase: 0,
-  });
+  };
+  const survives = ({ moves }: Line) =>
+    moves.every((m) => game.placeAt(m.piece, m.held, m.spin)) &&
+    game.state.status === "playing";
+  return { game, line: best(s), survives };
+}
+
+it("finds the hold that saves a real game several pieces later", () => {
+  // I now, with I next and nothing stored: only storing this I survives.
+  const opening: Pose[] = [
+    ["O", 2, 0, 0], ["T", 2, 3, 3], ["J", 2, 5, 2],
+    ["S", 7, 1, 2], ["L", 1, 7, 1], ["Z", 6, 2, 1],
+  ];
+  const { line, survives } = afterOpening(1655, opening, ["T", "Z"]);
   expect(line.score).toBeGreaterThan(SURVIVES);
-  for (const m of line.moves)
-    expect(game.placeAt(m.piece, m.held, m.spin)).toBe(true);
-  expect(game.state.status).toBe("playing");
+  expect(survives(line)).toBe(true);
+});
+
+it("never counts on the bag dealing the same piece twice", () => {
+  const opening: Pose[] = [
+    ["I", 5, 1, 1], ["S", 6, 4, 1], ["J", 7, 6, 2],
+    ["T", 2, 1, 1], ["Z", 4, 1, 1], ["L", 3, 3, 1],
+  ];
+  const orders: Tetromino[][] = [["I", "S"], ["S", "I"]];
+  const results = orders.map((order) => {
+    const { game, line, survives } = afterOpening(1684, opening, ["I", "S"]);
+    game.state.queue.splice(5, 2, ...order);
+    expect(line.score).toBeGreaterThan(SURVIVES);
+    return survives(line);
+  });
+  expect(results).toContain(true);
 });
 
 it("counts a line as lost when the next known piece cannot spawn", () => {
