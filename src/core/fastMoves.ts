@@ -76,12 +76,13 @@ export function canSpawn({ rows }: FastBoard, type: Tetromino, rise = 0) {
 export function fastMoves(board: FastBoard, type: Tetromino, rise = 0): Move[] {
   const { rows } = board;
   const { cells, kicks } = TABLES[type];
+  const ceiling = HEIGHT - rise;
   const hits = (x: number, y: number, r: number) => {
     const o = cells[r];
     for (let i = 0; i < 8; i += 2) {
       const cx = x + o[i];
       const cy = y + o[i + 1];
-      if (cx < 0 || cx >= WIDTH || cy < 0 || cy >= HEIGHT) return true;
+      if (cx < 0 || cx >= WIDTH || cy < 0 || cy >= ceiling) return true;
       if (rows[cy] & (1 << cx)) return true;
     }
     return false;
@@ -154,7 +155,7 @@ export function fastMoves(board: FastBoard, type: Tetromino, rise = 0): Move[] {
           const cx = x + dx;
           const cy = y + dy;
           const open =
-            cx >= 0 && cx < WIDTH && cy >= 0 && cy < HEIGHT &&
+            cx >= 0 && cx < WIDTH && cy >= 0 && cy < ceiling &&
             !(rows[cy] & (1 << cx));
           if (open) continue;
           corners++;

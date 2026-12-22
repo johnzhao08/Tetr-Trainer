@@ -82,7 +82,7 @@ type Node = Pick<
   current: Tetromino | undefined;
   /** Next unread queue index. */
   next: number;
-  /** Lines that have risen. The board is not shifted; only height grows. */
+  /** Lines that have risen. They are not in `board`, only counted here. */
   rise: number;
   reward: number;
   score: number;
@@ -110,10 +110,14 @@ export const scoreMove = (
   move: FirstMove,
   opts: Partial<SearchOptions> = {},
 ): Line | null => {
-  const inside = cells(move.piece).every(
-    ([x, y]) => x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT,
-  );
-  return (inside && beam(state, opts, move).lines[0]) || null;
+  const { x, y } = move.piece;
+  const legal =
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    cells(move.piece).every(
+      ([cx, cy]) => cx >= 0 && cx < WIDTH && cy >= 0 && cy < HEIGHT,
+    );
+  return (legal && beam(state, opts, move).lines[0]) || null;
 };
 
 function beam(
@@ -165,9 +169,14 @@ function advance(
   return children.length ? children : [node];
 }
 
+/** The moves that led to `leaf`, placed where they go on the real board. */
 function lineTo(leaf: Node): Line {
   const moves: LineMove[] = [];
-  for (let node = leaf; node.move; node = node.parent!) moves.push(node.move);
+  for (let node = leaf; node.move; node = node.parent!) {
+    const { piece } = node.move;
+    const y = piece.y + node.parent!.rise;
+    moves.push({ ...node.move, piece: { ...piece, y } });
+  }
   return { score: leaf.score, moves: moves.reverse() };
 }
 
