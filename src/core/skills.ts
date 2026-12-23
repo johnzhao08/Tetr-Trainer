@@ -53,12 +53,12 @@ function goalText(gates: Gate[]): string {
   const [{ drillId, metric, target, over, minPps, failedAs }] = gates;
   const match = drillId === "spar";
   if (metric === "win")
-    return over === "best" ? 'Win a "Spar" match against the bot'
-      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} "Spar" matches against the bot`;
+    return over === "best" ? "Win a full match against the bot"
+      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} full matches against the bot`;
   const text = gates.map((g) => PHRASES[g.metric]!(g.target)).join(" and ");
   // Slower runs are left out of the average.
   const speed = minPps === undefined ? "" : ` at ${minPps} or more pieces per second`;
-  const runs = match ? '"Spar" matches' : failedAs === undefined ? "finished runs" : "runs";
+  const runs = match ? "full matches" : failedAs === undefined ? "finished runs" : "runs";
   const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${runs}`;
   const fails = failedAs === undefined ? "" : `. A run that fails counts as ${failedAs}${failedAs ? "x" : ""}`;
   // Such as wasted T pieces in a match that ended before the first one.

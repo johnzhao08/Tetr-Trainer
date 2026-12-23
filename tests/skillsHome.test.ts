@@ -218,6 +218,13 @@ describe("skill results", () => {
     expect(html).toContain("Start next level");
     expect(html).not.toContain("Gates for");
   });
+  it("says once that a level is passed, not after every later run", () => {
+    const bad = { lastingHoles: 9, wastedT: 1 };
+    const html = results("flat-stack", times(3, flat1(emptyProgress()), "flat-stack", bad));
+    expect(html).toContain("lasting holes per 100: 9.0");
+    expect(html).not.toContain("Level 1 passed");
+    expect(html).toContain("Start next level");
+  });
   it("offers no next level before one is passed", () => {
     const html = results("flat-stack", add(emptyProgress(), "flat-stack", clean));
     expect(html).toContain("Flat stacking, level 1 of 3");
