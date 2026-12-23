@@ -135,6 +135,8 @@ function DrillRun({
     openSettings, closeSettings, applySettings,
   } = useTrainer(run.controller, {
     pps: def.targetPps ?? def.options?.ppsCap,
+    // A fresh run like Retry, since the last one may have changed the rank.
+    onRestart: onRetry,
   });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const board = useRef<HTMLDivElement>(null);
