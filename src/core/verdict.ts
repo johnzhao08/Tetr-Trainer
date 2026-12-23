@@ -117,15 +117,35 @@ function keepsTopGarbage(board: FastBoard, piece: Piece) {
   return top >= 0 && (board.rows[top] | bitsIn(piece, top)) !== FULL_ROW;
 }
 
-/**
- * Buried gaps once `tanked` lines have risen under `board`: one more for each,
- * as long as every column has a block. With an open column it depends on where
- * the new hole is, which nobody knows yet, so then null.
- */
-function gaps(board: FastBoard, tanked: number): number | null {
-  if (tanked && columnHeights(board).includes(0)) return null;
-  return feature(board, "holes") + tanked;
+type After = { board: FastBoard; risen: number };
+
+/** The board after each of `moves`, and the garbage risen under it by then. */
+function boardsAfter(board: FastBoard, moves: readonly LineMove[]): After[] {
+  let risen = 0;
+  return moves.map((move) => {
+    board = lockFast(board, { ...move.piece, y: move.piece.y - risen }).board;
+    risen += move.tanked;
+    return { board, risen };
+  });
 }
+
+/**
+ * Buried gaps with the `risen` lines under `board`: one more for each, as long
+ * as every column has a block. With an open column it depends on where the new
+ * hole is, which nobody knows yet, so then NaN: neither more nor less than any.
+ */
+function gaps({ board, risen }: After) {
+  if (risen && columnHeights(board).includes(0)) return NaN;
+  return feature(board, "holes") + risen;
+}
+
+/**
+ * Whether the better plan spares me something bad, counted after each piece of
+ * both plans. It is no reason when that plan has more of it later, or as much
+ * as mine from the second piece on.
+ */
+const spares = (mine: readonly number[], best: readonly number[]) =>
+  best.every((bad, i) => bad <= mine[i]) && (best.length < 2 || best[1] < mine[1]);
 
 /**
  * Piece types with a landing on `board` that buries no cell open from above,
@@ -379,9 +399,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     const before = above(state.board);
     const [best, cleared] = dug ? [0, their.garbage] : [less, 0];
     const [mineOn, bestOn] = [ours, theirs].map((moves) => depths(state.board, moves));
-    // It is no reason when the plan covers it more later, or mine catches up at once.
-    const stays = bestOn.every((depth, i) => depth <= mineOn[i]);
-    if (stays && (both < 2 || bestOn[1] < mineOn[1]))
+    if (spares(mineOn, bestOn))
       facts.push({ kind: "buriedHole", rows, before, best, cleared });
   }
   if (small(my) && my.attack <= SMALL_ATTACK && !small(their)) {
@@ -390,17 +408,24 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
       facts.push({ kind: "smallClear", lines: my.lines, attack: my.attack, at });
   }
 
-  const mineGaps = gaps(mineBoard, my.tanked);
-  const bestGaps = gaps(bestBoard, their.tanked);
   const pushed = [mineBoard, bestBoard].some((b) => pushedIn(state.cheese, b));
-  if (loss > MEDIUM_GAP && !pushed && mineGaps !== null && bestGaps !== null) {
-    const cells = mineGaps - bestGaps;
-    if (cells > 0) facts.push({ kind: "hole", cells });
-    const left = cleanFits(mineBoard, my.tanked);
-    const open = cleanFits(bestBoard, their.tanked);
-    const types = open.filter((type) => !left.includes(type));
-    if (open.length - left.length >= NO_FIT)
+  if (loss > MEDIUM_GAP && !pushed) {
+    const [mineOn, bestOn] = [ours, theirs].map((moves) => boardsAfter(state.board, moves));
+    // How much less the better move leaves, as long as the rest of its plan keeps to that.
+    const less = (count: (after: After) => number) => {
+      const [mine, best] = [mineOn.map(count), bestOn.map(count)];
+      return spares(mine, best) ? mine[0] - best[0] : 0;
+    };
+    const cells = less(gaps);
+    // Risen garbage adds to the gaps, but my piece has to leave some itself.
+    if (cells > 0 && less(({ board }) => feature(board, "holes")) > 0)
+      facts.push({ kind: "hole", cells });
+    const clean = ({ board, risen }: After) => cleanFits(board, risen);
+    if (less((after) => TYPES.length - clean(after).length) >= NO_FIT) {
+      const left = clean(mineOn[0]);
+      const types = clean(bestOn[0]).filter((type) => !left.includes(type));
       facts.push({ kind: "noFit", types });
+    }
   }
   const late = ends?.scores === "lasting" ? HOLE_WINDOW : best.moves.length;
   const last = ends && (near || piecesLeft(state) <= late);
