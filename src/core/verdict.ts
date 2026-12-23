@@ -129,9 +129,9 @@ export function cleanFits(board: FastBoard, rise = 0): Tetromino[] {
 }
 
 /** Rows a dig drill pushes in once `garbage` rows are left on the board. */
-const refill = (cheese: Seen["cheese"], garbage: number) =>
+export const refill = (cheese: Seen["cheese"], garbage: number) =>
   cheese ? Math.min(cheese.left, Math.max(0, cheese.rows - garbage)) : 0;
-const garbageRows = ({ garbage }: FastBoard) => garbage.reduce((a, b) => a + b, 0);
+export const garbageRows = ({ garbage }: FastBoard) => garbage.reduce((a, b) => a + b, 0);
 
 /**
  * Whether a hole in new garbage right under `board` could change this move: a
