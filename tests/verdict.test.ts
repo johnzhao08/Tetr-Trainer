@@ -361,6 +361,8 @@ it("counts the garbage that rises on the lock among the gaps", () => {
   expect(before).toBe(1);
   expect(gaps(overhang(2), flat(0))).toEqual([before + 2]);
   expect(gaps(overhang(2), flat(2))).toEqual([before]);
+  // Garbage alone is no gap that my piece left.
+  expect(gaps({ ...flat(1), score: 0 }, flat(0))).toEqual([]);
   // With an open column nobody knows whether the new hole ends up under it.
   const open = rows.slice(1);
   expect(gaps(overhang(0), flat(0), open)).toEqual([1]);
@@ -416,6 +418,34 @@ it("reports extra holes", () => {
   expect(kinds(mine, line(1, move(FLAT_I)))).toEqual([]);
 });
 
+it("blames my move only for gaps that the better plan spares me", () => {
+  const S = (y: number) => move(piece("S", 1, y));
+  const mine = line(0, S(0), move(piece("I", 5, 0, 2)));
+  // The S comes next in the better plan, and buries just as much there.
+  expect(kinds(mine, line(2, move(FLAT_I), S(1)))).toEqual([]);
+  expect(kinds(mine, line(2, move(FLAT_I), move(piece("I", 5, 0, 2))))).toEqual(["hole"]);
+  // Nor may that plan bury more than mine later on.
+  const O = (y: number) => move(piece("O", 8, y));
+  const Z = move(piece("Z", 5, 1));
+  const plan = [move(FLAT_I), O(0)];
+  expect(kinds(line(0, S(0), O(0), O(2)), line(2, ...plan, O(2)))).toEqual(["hole"]);
+  expect(kinds(line(0, S(0), O(0), O(2)), line(2, ...plan, Z))).toEqual([]);
+});
+
+it.each([
+  ["comes back with the next piece", [".........J", ".....J..JJ", ".....JJJJ.", "J....JJJJJ", "J.J..JJ.JJ", "JJJJ..JJJJ", "JJJ..JJ.JJ", ...Array<string>(5).fill("XXX.XXXXXX")],
+    { current: "Z", hold: "S", queue: [..."OILIZ"], b2b: 1, pieces: 58, lockedAt: 41300 }, put(piece("Z", 7, 11, 1)), 700],
+  ["rises with the garbage in both plans", [".........J", "JJ.......J", "JJJ..J...J", "JJ.JJJJ..J", "J.JJJ.J..J", "JJJJJJJ.JJ", "J.JJJJJJJJ", ...Array<string>(3).fill("X.XXXXXXXX")],
+    { current: "Z", hold: "T", queue: [..."JIOIT"], combo: 0, pieces: 30, lockedAt: 21700, incoming: [{ lines: 1, readyAt: 21333 }] }, put(piece("T", 3, 8, 3), true), 700],
+  ["is smaller than the ones the better plan buries next", ["J.........", "J........J", "JJ......JJ", "JJJJJ.JJJJ", "JJJJJJJ.JJ", "JJJJJJ..JJ", "JJJ.J..JJJ", ...Array<string>(4).fill("XXXXXXXXX.")],
+    { current: "I", hold: "J", queue: [..."TJSLT"], b2b: 3, pieces: 0, incoming: [{ lines: 1, readyAt: 900 }] }, put(piece("I", 1, 9, 1)), 500],
+] as [string, string[], Partial<PlayerView>, Placement, number][])(
+  "calls no gap a mistake that %s", (_, rows, over, placement, ms) => {
+    const v = judge(view(rows, over), placement, ms)!;
+    expect(v.loss).toBeGreaterThan(1);
+    expect(v.facts.map((f) => f.kind)).not.toContain("hole");
+  });
+
 it("reports two or more piece types left without a home", () => {
   const fits = (rows: string[]) => cleanFits(toFast(boardFromRows(rows)));
   expect(fits([])).toEqual(["I", "J", "L", "O", "T"]);
@@ -443,7 +473,9 @@ it("looks for clean spots after the garbage has risen", () => {
   const stands = fastMoves(board, "I").find(({ piece: p }) =>
     p.rotation % 2 && cells(p).every(([x]) => x === 6))!;
   // Without the rise the I would be named too, as if it still had a spot.
-  expect(judge(input, put(stands.piece), 500)!.facts)
+  const v = judge(input, put(stands.piece), 500)!;
+  const first = ({ score, moves }: Line) => line(score, moves[0]);
+  expect(factsFor(toSearch(input, 500), first(v.mine), first(v.best)))
     .toEqual([{ kind: "noFit", types: ["J", "L"] }]);
 });
 
@@ -548,12 +580,13 @@ it("blames nobody for a garbage hole a clear brought up", () => {
 });
 
 it("counts gaps after garbage rose under a real stack", () => {
-  const { input, placement } = fromMatch(220);
+  const { input, placement } = fromMatch(136);
   input.incoming = [{ lines: 1, readyAt: 0 }];
   const v = judge(input, placement, 500)!;
   const [my, their] = [v.mine.moves[0], v.best.moves[0]];
-  expect([my.tanked, their.tanked]).toEqual([0, 1]);
-  expect(v.facts).toContainEqual({ kind: "hole", cells: 3 });
+  expect([my.tanked, their.tanked]).toEqual([1, 0]);
+  // Six in the stack, and the hole of the line that rose.
+  expect(v.facts).toContainEqual({ kind: "hole", cells: 7 });
 });
 
 it("says which of two landings the player's was", () => {
@@ -626,6 +659,14 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
     (m) => lockFast(toFast(input.board), m.piece).board,
   );
   const gained = total(v.best.moves) - total(v.mine.moves);
+  // Fewer after the first two pieces of the better plan, and never more later.
+  const spared = (count: (board: FastBoard) => number) => {
+    const [a, b] = [v.mine.moves, v.best.moves].map((moves) => {
+      let board = toFast(input.board);
+      return moves.map((m) => count((board = lockFast(board, m.piece).board)));
+    });
+    return b.every((n, i) => (i < 2 ? n < a[i] : i >= a.length || n <= a[i]));
+  };
   switch (f.kind) {
     case "topOut":
       return v.mine.score < -1e5 && v.best.score > -1e5 && f.alive >= f.pieces;
@@ -649,11 +690,13 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
       if (f.cleared) return their.garbage === f.cleared;
       return f.best < f.rows && Math.max(0, feature(best, "overHole") - 1) === f.best;
     case "hole":
-      return f.cells > 0 && feature(mine, "holes") - feature(best, "holes") === f.cells;
+      return spared((board) => feature(board, "holes")) &&
+        feature(mine, "holes") - feature(best, "holes") === f.cells;
     case "noFit": {
       const [left, open] = [cleanFits(mine), cleanFits(best)];
       const lost = open.filter((t) => !left.includes(t));
-      return open.length - left.length >= 2 && f.types.join() === lost.join();
+      return spared((board) => 7 - cleanFits(board).length) &&
+        open.length - left.length >= 2 && f.types.join() === lost.join();
     }
     case "moreAttack":
       return v.facts.length === 1 && gained >= 3;
@@ -661,7 +704,7 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
 }
 
 // In two halves, so each stays inside its timeout on a busy machine.
-it.each([0, 140])("holds up on a real match from placement %i", (from) => {
+it.each([0, 136])("holds up on a real match from placement %i", (from) => {
   let found = 0;
   for (let i = from; i < Math.min(from + 140, match.length); i += 10) {
     const { input, placement } = fromMatch(i);
