@@ -35,8 +35,9 @@ export function conditions({ b2b = -1, combo = -1, incoming = [], opener, multip
   const [ready, later] = [sum(false), sum(true)];
   const lines = (n: number, more = "") => `${n}${more} garbage line${n === 1 ? "" : "s"}`;
   const texts: string[] = [];
-  if (b2b > 0) texts.push(`Back-to-back chain: ${b2b}`);
-  if (combo > 0) texts.push(`Combo: ${combo}`);
+  // At 0 the last clear only started it, but the next one already counts more.
+  if (b2b >= 0) texts.push(`Back-to-back chain: ${b2b || "0, so a quad or spin now makes it 1"}`);
+  if (combo >= 0) texts.push(`Combo: ${combo || "0, so a clear now makes it 1"}`);
   const { garbageCap } = defaultOptions();
   const rise = ready > garbageCap ? `, ${garbageCap} of them rise` : " to rise";
   if (ready) texts.push(`${lines(ready)} ready${rise} unless this piece clears a line`);

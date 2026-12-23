@@ -212,7 +212,7 @@ function YourPuzzles({
   // Re-runs after an import, so restored sessions get harvested too.
   const puzzles = useMemo(() => readPuzzles(progress), [progress]);
   const counts = themeCounts(puzzles);
-  const { saved, mistakes } = practiceSets(puzzles, progress.sessions);
+  const { saved, mistakes } = practiceSets(puzzles);
   const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   return (
     <section className="level-section" aria-labelledby="your-puzzles">
