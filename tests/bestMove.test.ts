@@ -132,12 +132,13 @@ it.each(changes)("drops the answer and hides the hint on %s", (_, change) => {
   expect(shown.hint.visible(shown.game.state)).toBeNull();
 });
 
-it("stays through the hold it asked for", () => {
+it("stays through the hold it asked for, and stops asking for it", () => {
   const { game, hint, ticket, found } = asked();
   const held = { ...found, move: { ...found.move, held: true } };
   hint.answer(game.state, ticket, held);
-  press(game, "hold");
   expect(hint.visible(game.state)).toBe(held);
+  press(game, "hold");
+  expect(hint.visible(game.state)).toEqual({ ...found, move: { ...found.move, held: false } });
 });
 
 it("forgets a question once the game is paused, even after resuming", () => {
