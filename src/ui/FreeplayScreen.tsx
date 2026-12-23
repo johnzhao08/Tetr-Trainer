@@ -62,7 +62,7 @@ export function FreeplayScreen({
 }) {
   // An undo or restart leaves entries to drop before the coach reads on.
   useEffect(() => coachLog.truncate(session.state.pieces));
-  const coach = useCoach(coachLog, true);
+  const coach = useCoach(coachLog, true, session.state.status === "playing");
   const onShown = useCallback(() => void markPeeked(session), [session]);
   const hint = useBestMove(session, coach.askBest, onShown);
   const {

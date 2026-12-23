@@ -15,6 +15,7 @@ export type AskBest = (view: PlayerView, msPerPiece: number) => Promise<Best | n
 export function useCoach(
   log: CoachLog,
   wanted: boolean,
+  playing: boolean,
 ): { report: CoachReport; askBest?: AskBest } {
   const [, setJudged] = useState(0);
   const judge = useRef<ReturnType<typeof createJudge> | null>(null);
@@ -33,6 +34,8 @@ export function useCoach(
   useEffect(() => {
     const current = judge.current;
     if (!current || busy.current) return;
+    // Judging takes too long to do it here during play; the results can wait.
+    if (playing && !current.offThread()) return;
     const entry = log.next();
     if (!entry) return;
     busy.current = true;
