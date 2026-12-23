@@ -2,16 +2,20 @@
 import { describe, expect, it } from "vitest";
 import type { Spin } from "../src/core/attack";
 import { TYPES } from "../src/core/board";
-import type { Piece } from "../src/core/board";
+import type { Piece, Rotation } from "../src/core/board";
 import type { CoachEntry } from "../src/core/coachLog";
 import { puzzleFromMoment, saveCoachMoment } from "../src/core/coachMoment";
+import { FACT_TIPS } from "../src/core/coachText";
 import { createRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
 import { loadPuzzles, PUZZLES_KEY } from "../src/core/harvest";
+import { boardFromRows, conditions } from "../src/core/position";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
+import type { LineMove } from "../src/core/search";
 import { judge } from "../src/core/verdict";
+import type { Fact } from "../src/core/verdict";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -89,7 +93,61 @@ describe("a saved coach moment", () => {
     expect(prompt({ lines: 2 }, "finish")).toBe(" The run ends after 2 more lines.");
   });
 
-  it("starts from what the player saw, with the garbage about to rise", () => {
+  it("hints at the move itself, not at a plan it does not follow", () => {
+    const entry = entries[0];
+    const hint = (fact: Fact, first: Partial<LineMove>, ...then: Partial<LineMove>[]) => {
+      const { best } = entry.verdict!;
+      const moves = [first, ...then].map((over) => ({ ...best.moves[0], spin: null, lines: 0, ...over }));
+      const verdict = { ...entry.verdict!, facts: [fact], best: { ...best, moves } };
+      return puzzleFromMoment({ ...entry, verdict }, "c", "Drill")!.hint;
+    };
+    const piece: Piece = { type: "T", x: 4, y: 1, rotation: 2 };
+    const triple = { piece, spin: "full", lines: 3 } as const;
+    const payoff = (n: number) => ({ kind: "payoff", at: n, attack: 6, mine: 0 }) as const;
+    expect(hint(payoff(0), triple)).toBe("There is a T-spin triple on the board right now.");
+    expect(hint(payoff(2), {}, {}, triple)).toBe("Get ready for a T-spin triple on your 3rd piece.");
+    // A small clear on the way is worth naming: it is the answer.
+    expect(hint(payoff(1), { lines: 1, piece: { ...piece, type: "J" } }, triple))
+      .toBe("There is a single on the board right now.");
+    expect(hint({ kind: "wastedT", at: null, kept: false }, {})).toBe("Play another piece here and save the T for a spin.");
+    expect(hint({ kind: "brokeB2b", chain: 3 }, {})).toBe("Leave the lines for now, so that the chain goes on.");
+    expect(hint({ kind: "smallClear", lines: 1, attack: 0 }, {})).toBe(FACT_TIPS.smallClear);
+  });
+
+  it("keeps two moments apart that only look alike", () => {
+    const [first] = entries;
+    // The same board and piece, but other pieces to come.
+    const second = { ...first, view: { ...first.view, queue: [...first.view.queue].reverse() } };
+    const store = memory();
+    expect(saveCoachMoment(store, first, "c-1", "t")).toBe("saved");
+    expect(saveCoachMoment(store, second, "c-2", "t")).toBe("saved");
+    expect(loadPuzzles(store).map((p) => p.id)).toEqual(["c-2", "c-1"]);
+    // The very same one again, from a later run, is still kept once.
+    expect(saveCoachMoment(store, second, "c-3", "t")).toBe("saved");
+    expect(loadPuzzles(store).map((p) => p.id)).toEqual(["c-3", "c-1"]);
+  });
+
+  it("lets a clear cancel what it cancelled in the run", () => {
+    const entry = entries[0];
+    // A quad with one block left over, so that it is no all clear.
+    const board = boardFromRows(["J.........", ...Array<string>(4).fill("JJJJJJJJJ.")]);
+    const incoming = [{ lines: 4, readyAt: 5000 }, { lines: 5, readyAt: 0 }];
+    const move: Move = { piece: { type: "I", x: 8, y: 1, rotation: 1 }, held: false, spin: null };
+    const cancelled = (pieces: number) => {
+      const view = { ...entry.view, board, incoming, current: "I" as const,
+        pieces, openerPhase: 14, b2b: -1, combo: -1 };
+      const verdict = { ...entry.verdict!, good: [{ ...entry.verdict!.good[0], ...move }] };
+      const def = puzzleFromMoment({ ...entry, view, verdict }, "c", "t")!;
+      const { game } = after(def, move);
+      return [game.state.stats.cancelled, game.state.incoming.map((g) => g.lines)];
+    };
+    // Oldest first, ready or not, and double in the opener phase.
+    expect(cancelled(50)).toEqual([4, [5]]);
+    expect(cancelled(13)).toEqual([8, [1]]);
+    expect(cancelled(14)).toEqual([4, [5]]);
+  });
+
+  it("starts from what the player saw, with the garbage on its way", () => {
     const entry = entries[0];
     const view = { ...entry.view, lockedAt: 1000, incoming: [
       { lines: 3, readyAt: 900 }, { lines: 2, readyAt: 5000 }] };
@@ -100,7 +158,15 @@ describe("a saved coach moment", () => {
     expect(state.active!.type).toBe(view.current);
     expect(state.queue.slice(0, 5)).toEqual(view.queue);
     expect([state.hold, state.b2b, state.combo]).toEqual([view.hold, view.b2b, view.combo]);
-    expect(state.incoming.map((g) => g.lines)).toEqual([3]);
+    expect(state.incoming.map((g) => [g.lines, g.readyAt])).toEqual([[3, 0], [2, Infinity]]);
+    expect(conditions({ ...def.position, b2b: 4, combo: 0 })).toEqual([
+      "Back-to-back chain: 4",
+      "3 garbage lines ready to rise unless this piece clears a line",
+      "2 more garbage lines on the way",
+    ]);
+    expect(conditions({ rows: [], queue: ["T"], combo: 2, incoming: [{ later: 1 }] }))
+      .toEqual(["Combo: 2", "1 garbage line on the way"]);
+    expect(conditions({ rows: [], queue: ["T"] })).toEqual([]);
     expect(def.explanation).toContain("Survive a spike");
     expect(def.noMirror).toBe(true);
     expect(goalLabel(def.goal)).toBe("The coach's move, or one just as good");
@@ -109,14 +175,18 @@ describe("a saved coach moment", () => {
   it("asks for the same spin only when the move clears lines", () => {
     const def = puzzleFromMoment(entries[0], "c-1", "t")!;
     const goal = def.goal as Extract<PuzzleDef["goal"], { kind: "place" }>;
-    // A T-spin double, and the same landing without the spin.
-    const rows = ["...X......", "XXX...XXXX", "XXXX.XXXXX"];
-    const piece: Piece = { type: "T", x: 4, y: 1, rotation: 2 };
-    const slot = (spin: Spin): PuzzleDef => ({ ...def,
-      position: { rows: [...rows], queue: ["T", ...TYPES] },
-      goal: { ...goal, any: [{ piece, spin }] } });
-    expect(after(slot("full"), { piece, held: false, spin: "full" }).status).toBe("solved");
-    expect(after(slot("mini"), { piece, held: false, spin: "full" }).status).toBe("failed");
+    // Under the X the T lands with or without a spin: for a single when it
+    // stands, for nothing when it lies.
+    const rows = ["X.........", "..........", "X.XXXXXXXX"];
+    const lands = (rotation: Rotation, wanted: Spin, spin: Spin) => {
+      const piece: Piece = { type: "T", x: 1, y: 1, rotation };
+      const slot: PuzzleDef = { ...def, position: { rows, queue: ["T", ...TYPES] },
+        goal: { ...goal, any: [{ piece, spin: wanted }] } };
+      return after(slot, { piece, held: false, spin }).status;
+    };
+    expect([lands(1, "mini", "mini"), lands(1, null, null)]).toEqual(["solved", "solved"]);
+    expect([lands(1, "mini", null), lands(1, null, "mini")]).toEqual(["failed", "failed"]);
+    expect([lands(0, "mini", null), lands(0, null, "mini")]).toEqual(["solved", "solved"]);
   });
 
   it("has nothing to save without a fact", () => {
@@ -139,6 +209,12 @@ describe("a saved coach moment", () => {
       return loadPuzzles(store).length;
     };
     expect(load(any)).toBe(1);
+    const [{ piece }] = any;
+    const at = (over: Partial<Piece>) => [{ ...any[0], piece: { ...piece, ...over } }];
+    // Off the board, in the air, or a piece the player does not have.
+    expect([load(at({ y: 999 })), load(at({ y: piece.y + 5 }))]).toEqual([0, 0]);
+    const has = [entries[0].view.current, entries[0].view.hold ?? entries[0].view.queue[0]];
+    expect(load(at({ type: TYPES.find((t) => !has.includes(t)) }))).toBe(0);
     for (const bad of [undefined, [], {}, [null], [{ ...any[0], spin: "big" }],
       [{ ...any[0], piece: { ...any[0].piece, type: "Q" } }], [{ spin: null }]])
       expect(load(bad)).toBe(0);

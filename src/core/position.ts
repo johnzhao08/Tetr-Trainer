@@ -11,9 +11,33 @@ export type Position = {
   /** Starting B2B counter as Game stores it (-1 means none). */
   b2b?: number;
   combo?: number;
-  /** Garbage packets (lines each) that land on the next non-clearing lock. */
-  incoming?: number[];
+  /**
+   * Garbage packets, oldest first: lines that land on the next non-clearing
+   * lock, or `later` for one that does not get here during the puzzle.
+   */
+  incoming?: (number | { later: number })[];
+  /** The next piece is still in the opener phase: its attack cancels double. */
+  opener?: true;
 };
+
+const linesOf = (packet: number | { later: number }) =>
+  typeof packet === "number" ? packet : packet?.later;
+
+/** What the board does not show: the chain, and the garbage on its way. */
+export function conditions({ b2b = -1, combo = -1, incoming = [] }: Position) {
+  const sum = (later: boolean) =>
+    incoming
+      .filter((packet) => (typeof packet !== "number") === later)
+      .reduce<number>((n, packet) => n + linesOf(packet), 0);
+  const [ready, later] = [sum(false), sum(true)];
+  const lines = (n: number, more = "") => `${n}${more} garbage line${n === 1 ? "" : "s"}`;
+  const texts: string[] = [];
+  if (b2b > 0) texts.push(`Back-to-back chain: ${b2b}`);
+  if (combo > 0) texts.push(`Combo: ${combo}`);
+  if (ready) texts.push(`${lines(ready)} ready to rise unless this piece clears a line`);
+  if (later) texts.push(`${lines(later, ready ? " more" : "")} on the way`);
+  return texts;
+}
 
 /** Top-down text rows to board cells, with the last row at y = 0. */
 export function rowsToCells(rows: readonly string[]) {
@@ -59,7 +83,7 @@ export function validatePosition(p: Position): string[] {
   if (p.queue.length === 0) errors.push("Empty queue");
   if (p.queue.some((t) => !TYPES.includes(t))) errors.push("Bad piece in queue");
   if (p.hold && !TYPES.includes(p.hold)) errors.push("Bad hold piece");
-  if (p.incoming?.some((n) => !Number.isInteger(n) || n < 1))
+  if (p.incoming?.map(linesOf).some((n) => !Number.isInteger(n) || n < 1))
     errors.push("Incoming garbage must be positive whole numbers");
   return errors;
 }

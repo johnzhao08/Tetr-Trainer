@@ -1,3 +1,4 @@
+import { conditions } from "../core/position";
 import { goalLabel } from "../core/puzzle";
 import type { GoalProgress, PuzzleDef } from "../core/puzzle";
 import type { Band } from "../core/coach";
@@ -56,6 +57,9 @@ export function PuzzlePanel({
     <section className="drill-instructions" aria-labelledby="puzzle-prompt">
       <h2 id="puzzle-prompt">{def.prompt}</h2>
       {def.source === "session" && <p className="puzzle-origin">From your games</p>}
+      {/* The coach's move can depend on what the board does not show. */}
+      {def.goal.kind === "place" &&
+        conditions(def.position).map((text) => <p key={text}>{text}</p>)}
       <ol className="goal-list" aria-label="Goals">
         {progress.steps.map((step, i) => (
           <li

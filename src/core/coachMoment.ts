@@ -2,14 +2,14 @@
 // coach's own answer.
 import type { CoachEntry } from "./coachLog";
 import { inline } from "./coachSummary";
-import { advice, FACT_LABELS, FACT_TIPS } from "./coachText";
+import { aClear, advice, FACT_LABELS, FACT_TIPS, ordinal } from "./coachText";
 import { addPuzzles, rowsOf } from "./harvest";
 import type { MomentResult } from "./harvest";
 import { validatePosition } from "./position";
 import type { Position } from "./position";
 import type { PuzzleDef } from "./puzzle";
 import { DEFAULT_OPTIONS } from "./search";
-import type { Fact } from "./verdict";
+import type { Fact, Verdict } from "./verdict";
 
 /** How the run ends, when that decides what the best move is. */
 function ending({ ends }: CoachEntry["view"], kind: Fact["kind"]) {
@@ -22,6 +22,21 @@ function ending({ ends }: CoachEntry["view"], kind: Fact["kind"]) {
   return pieces === 1 ? " The run ends with it." : ` The run ends after ${pieces} pieces.`;
 }
 
+/** A nudge toward the coach's move, which the tip for the mistake may not fit. */
+function hintFor({ facts: [fact], best: { moves } }: Verdict) {
+  if (moves[0].lines) return `There is ${aClear(moves[0])} on the board right now.`;
+  switch (fact.kind) {
+    case "payoff":
+      return `Get ready for ${aClear(moves[fact.at])} on your ${ordinal(fact.at + 1)} piece.`;
+    case "wastedT":
+      return "Play another piece here and save the T for a spin.";
+    case "brokeB2b":
+      return "Leave the lines for now, so that the chain goes on.";
+    default:
+      return FACT_TIPS[fact.kind];
+  }
+}
+
 /** Null when the coach had nothing to say about the placement. */
 export function puzzleFromMoment(
   { view, verdict }: CoachEntry,
@@ -30,14 +45,17 @@ export function puzzleFromMoment(
 ): PuzzleDef | null {
   const said = verdict && advice(verdict);
   if (!said) return null;
-  const ready = view.incoming.filter((entry) => entry.readyAt <= view.lockedAt);
+  const { incoming, lockedAt, pieces, openerPhase } = view;
   const position: Position = {
     rows: rowsOf(view.board),
     queue: [view.current, ...view.queue],
     hold: view.hold,
     b2b: view.b2b,
     combo: view.combo,
-    ...(ready.length && { incoming: ready.map((entry) => entry.lines) }),
+    ...(incoming.length && {
+      incoming: incoming.map(({ lines, readyAt }) => (readyAt <= lockedAt ? lines : { later: lines })),
+    }),
+    ...(pieces < openerPhase && { opener: true as const }),
   };
   if (validatePosition(position).length) return null;
   const [{ kind }] = verdict.facts;
@@ -46,7 +64,7 @@ export function puzzleFromMoment(
     title: `Fix a mistake: ${inline(FACT_LABELS[kind])}`,
     themes: [...new Set(verdict.facts.map((fact) => FACT_LABELS[fact.kind]))],
     prompt: `Find the better move for this piece. You may hold it.${ending(view, kind)}`,
-    hint: FACT_TIPS[kind],
+    hint: hintFor(verdict),
     explanation: `In ${drillTitle}: ${said.did} Better: ${inline(said.instead)}. ${said.why}`,
     position,
     goal: { kind: "place", any: verdict.good.map(({ piece, spin }) => ({ piece, spin })) },
