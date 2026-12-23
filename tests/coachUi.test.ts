@@ -59,7 +59,7 @@ it("puts the next rank's numbers beside the run", () => {
 it("shows leaks and moments with both boards and the three sentences", () => {
   const out = coach(report(1, 1, [verdict]));
   expect(out).toContain("What you missed");
-  expect(out).toContain("T pieces used without a spin");
+  expect(out).toContain("T pieces used without a clearing spin");
   expect(out).toContain("Hold the T");
   expect(out).toContain("Piece 1");
   expect(out).toContain('aria-label="You, piece 1"');

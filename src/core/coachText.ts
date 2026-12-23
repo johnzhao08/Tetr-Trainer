@@ -7,7 +7,7 @@ export const FACT_LABELS: Record<Fact["kind"], string> = {
   topOut: "Moves that led to a top out", payoff: "Big attacks missed",
   tanked: "Garbage you could have held back",
   brokeB2b: "Back-to-back chains broken",
-  wastedT: "T pieces used without a spin", buriedHole: "Garbage holes covered",
+  wastedT: "T pieces used without a clearing spin", buriedHole: "Garbage holes covered",
   smallClear: "Small clears that sent little", hole: "Gaps buried under blocks",
   noFit: "Shapes that left pieces no good spot",
   moreAttack: "Attack left on the table",
@@ -156,7 +156,7 @@ function explain(fact: Fact, { moves: mine }: Line, { moves: best }: Line, yours
     case "smallClear": {
       const at = best.findIndex((m) => m.attack >= 2);
       const otherwise = best[0].lines
-        ? "This clears with a spin instead."
+        ? `This clears ${aClear(best[0])} instead.`
         : "This keeps the lines on the board to build a bigger clear.";
       return [
         `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
