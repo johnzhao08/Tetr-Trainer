@@ -181,7 +181,8 @@ function beam(
   // One group of lines per first move. Groups never compete for room.
   let groups = distinct(first).map((node) => [node]);
   // With nothing stored and the same piece next, each placement is there twice.
-  const twice = state.hold === null && state.queue[0] === state.current;
+  const twice =
+    root.canHold && state.hold === null && state.queue[0] === state.current;
   const room = twice ? 2 * opts.moves : opts.moves;
   for (let depth = 1; depth < opts.depth; depth++) {
     groups = groups.map((group) => {

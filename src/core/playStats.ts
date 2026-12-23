@@ -44,9 +44,10 @@ function lastingHoles(pieces: readonly PlayPiece[]): number | undefined {
     counted++;
     const start = holes(pieces[i].before);
     if (after[i] > start)
+      // Starts at this piece's own board, so later holes are not counted here.
       total += Math.max(
         0,
-        Math.min(...after.slice(i + 1, i + HOLE_WINDOW + 1)) - start,
+        Math.min(...after.slice(i, i + HOLE_WINDOW + 1)) - start,
       );
   }
   return counted ? (total * 100) / counted : undefined;
@@ -68,9 +69,10 @@ export function playStats(pieces: readonly PlayPiece[]) {
       clears.length;
   const holesLeft = lastingHoles(pieces);
   if (holesLeft !== undefined) out.lastingHoles = holesLeft;
-  out.best7 = Math.max(
-    ...pieces.map((_, i) => sum(pieces.slice(i, i + 7).map((p) => p.attack))),
-  );
+  if (n >= 7)
+    out.best7 = Math.max(
+      ...pieces.map((_, i) => sum(pieces.slice(i, i + 7).map((p) => p.attack))),
+    );
   out.digPerPiece = sum(pieces.map((p) => p.garbageCleared)) / n;
   // The first piece's time runs from the start of the drill.
   if (n >= 10)

@@ -119,7 +119,9 @@ export function DrillResults({
               ? "Passed. Run it again to push your best, or go home to pick another drill."
               : drillGates(stage, def.id).length > 0
                 ? "Not passed yet. Another run counts toward the gate."
-                : "Not passed yet. Finish one run to pass it."}
+                : outcome.assisted
+                  ? "Not passed yet. Finish one run without undo or retry from here to pass it."
+                  : "Not passed yet. Finish one run to pass it."}
         </p>
         <div className="board-actions results-actions">
           {advance && onNext ? (
