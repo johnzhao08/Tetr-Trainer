@@ -179,6 +179,14 @@ describe("drill session starts", () => {
     expect(s.game.placeAt(m.piece, m.held, m.spin)).toBe(true);
     expect(s.metrics()).toMatchObject({ maxB2b: 7, b2bBreaks: 1 });
   });
+  it("counts a chain the drill itself starts with", () => {
+    const own = session(custom({ startB2b: 3 }));
+    expect(own.metrics().maxB2b).toBe(3);
+    own.restart(1);
+    expect(own.metrics().maxB2b).toBe(3);
+    // The drill's own value wins over the match position's.
+    expect(session({ ...drill("spike"), startB2b: -1 }, 42).metrics().maxB2b).toBe(0);
+  });
   const lone = { rows: "J.........", queue: "OOOOOOOO", hold: null, b2b: -1, combo: -1 };
   it("deals cheese under a start position", () => {
     const cheese = { rows: 2, total: 2, messiness: 0 };

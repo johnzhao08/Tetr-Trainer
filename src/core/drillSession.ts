@@ -137,7 +137,11 @@ export class DrillSession {
   }
 
   private queueStart() {
-    if (this.def.startB2b !== undefined) this.game.state.b2b = this.def.startB2b;
+    const { startB2b } = this.def;
+    if (startB2b !== undefined) {
+      this.game.state.b2b = startB2b;
+      this.game.state.stats.maxB2b = Math.max(0, startB2b);
+    }
     for (const e of this.def.startIncoming ?? [])
       this.game.receive(e.lines, e.delayMs);
   }
