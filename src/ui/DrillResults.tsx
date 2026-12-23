@@ -13,6 +13,7 @@ import {
   flagText,
 } from "../core/drillView";
 import { recommendedStage } from "../core/curriculum";
+import { drillGates } from "../core/drillLookup";
 import { drillPassed, firstUnpassedDrill } from "../core/level";
 import { METRIC_INFO } from "../core/progress";
 import { rankLine } from "../core/rankGoals";
@@ -105,7 +106,9 @@ export function DrillResults({
             ? `Passed. Up next: ${advance.title}.`
             : passed
               ? "Passed. Run it again to push your best, or go home to pick another drill."
-              : "Not passed yet. Another run counts toward the gate."}
+              : drillGates(stage, def.id).length > 0
+                ? "Not passed yet. Another run counts toward the gate."
+                : "Not passed yet. Finish one run to pass it."}
         </p>
         <div className="board-actions results-actions">
           {advance && onNext ? (
