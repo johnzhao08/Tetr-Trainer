@@ -2007,3 +2007,10 @@ time {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Spin vision */
+.spin-hud { padding-top: 12px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.hide-paused :is(.board-canvas, .next-slot, .hold-slot) { visibility: hidden; }
+.spin-missed { display: grid; gap: 8px; list-style: none; margin: 8px 0 16px; padding: 0; }
+.spin-missed li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.spin-missed .mini-board { width: 80px; flex-shrink: 0; }

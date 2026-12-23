@@ -128,6 +128,14 @@ it("never holds when the rules forbid it, whatever canHold says", () => {
   }
 });
 
+it("does not double its room for a hold that is not allowed", () => {
+  // The same piece twice gives each placement twice only if hold may be used.
+  const s = state(WELL, { current: "O", queue: ["O", "T"], hold: null, noHold: true });
+  expect(searchLines(s, { moves: 1, depth: 2 }).lines).toHaveLength(1);
+  const once = { ...s, noHold: false, canHold: false };
+  expect(searchLines(once, { moves: 1, depth: 2 }).lines).toHaveLength(1);
+});
+
 it("does not list a swap with a stored piece of the same type", () => {
   expect(heldFirst(state([], { current: "T", hold: "T" }))).toEqual([]);
 });
