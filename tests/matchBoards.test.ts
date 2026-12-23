@@ -269,6 +269,13 @@ describe("match metrics", () => {
     s.game.state.stats.attack = s.start!.attack / 2;
     expect(s.metrics().proAttack).toBe(0.5);
   });
+  it("gives no piece count against the pro when the run topped out early", () => {
+    const s = session(drill("dig"), 0);
+    while (s.status === "playing") press(s, "hardDrop");
+    expect(s.endReason).toBe("topOut");
+    expect(s.metrics().vsPro).toBeUndefined();
+    expect(s.metrics().score).toBeUndefined();
+  });
   it("counts the attack of the first 7 pieces only", () => {
     const s = session(drill("survive"), 0);
     for (let i = 0; i < 8; i++) press(s, "hardDrop");

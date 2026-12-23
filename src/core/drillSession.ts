@@ -359,7 +359,8 @@ export class DrillSession {
       out.attack7 = log.slice(0, 7).reduce((sum, p) => sum + p.attack, 0);
       // A survive start has no piece count: its attack covers 7 pieces only.
       if (this.start.pieces !== undefined && pieces > 0) {
-        out.vsPro = pieces / this.start.pieces;
+        // Topping out early is not finishing in few pieces.
+        if (this.endReason !== "topOut") out.vsPro = pieces / this.start.pieces;
         out.proAttack = state.stats.attack / this.start.attack;
       }
     }
