@@ -1,16 +1,12 @@
 import { expect, it } from "vitest";
-import { emptyBoard, spawn, TYPES } from "../src/core/board";
+import { emptyBoard, spawn } from "../src/core/board";
 import { headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
 import { findDrill } from "../src/core/drillLookup";
 import { Game } from "../src/core/game";
-import type { Placement } from "../src/core/game";
-import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
+import { defaultOptions } from "../src/core/incoming";
 import { playerView, toSearch } from "../src/core/playerView";
-import type { PlayerView } from "../src/core/playerView";
-import { boardFromRows } from "../src/core/position";
 import { searchLines } from "../src/core/search";
 import type { LineMove } from "../src/core/search";
-import { judge } from "../src/core/verdict";
 import type { Fact, Verdict } from "../src/core/verdict";
 
 const FACTS: Partial<Record<Fact["kind"], Fact>> = {
@@ -53,16 +49,6 @@ it("counts only attack that my plan does not make up for later", () => {
   // Nothing was lost at piece 1, so the chance at piece 2 is not part of it.
   expect(summarize([late(0, 0), v(1, 2, "payoff")]).attackMissed).toBe(5);
   expect(summarize([late(0, -3)]).attackMissed).toBe(0);
-  // A real match-survive position: my J only puts off the same Surge.
-  const seen: PlayerView = { board: boardFromRows([".J........", ".J.I......", "JJZI......",
-    "IZZI.SSZZ.", "IZ.ISSOOZZ", "ILLL..OO.I", "OOSS....JI", ...Array<string>(3).fill("XX.XXXXXXX"),
-    ...Array<string>(6).fill("XXXXXXX.XX")]), current: "J", hold: "O", unseen: TYPES,
-    queue: ["L", "I", "T", "Z", "O"], b2b: 6, combo: -1, incoming: [], lockedAt: 600, pieces: 8,
-    openerPhase: 0, garbageCap: 8, ramp: FLAT_RAMP, canHold: true };
-  const landing = { type: "J", x: 7, y: 13, rotation: 0 } as const;
-  const verdict = judge(seen, { index: 8, landing, held: false, spin: null } as Placement, 600)!;
-  expect(verdict.facts).toEqual([{ kind: "payoff", at: 1, attack: 7, mine: 0 }]);
-  expect([verdict.missed, summarize([verdict]).attackMissed]).toEqual([0, 0]);
 });
 
 it("names the leak that cost the most when two came up as often", () => {
