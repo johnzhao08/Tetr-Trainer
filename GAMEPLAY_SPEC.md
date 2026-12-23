@@ -163,7 +163,7 @@ Versus helpers (`core/versus.ts`): B2B gap is opponent B2B minus yours (both flo
 
 ### Sparring bot
 
-`GameOptions.bot` (`seed`, `pps`, `rank` D to X+) is an alternative to `opponent`: a bot that plays Tetris on its own board (`core/bot.ts`). It has a seeded 7-bag, hold, a stack, B2B and combo counters, and a clock that advances with the game clock. It places one piece every `1000 / pps` ms. Its state is `state.bot`, which is in the undo snapshot, so a rewound game replays the bot exactly.
+`GameOptions.bot` (`seed`, `pps`, `rank` D to X+) is an alternative to `opponent`: a bot that plays Tetris on its own board (`core/bot.ts`). It has a seeded 7-bag, hold, a stack, B2B and combo counters, and a clock that advances with the game clock. It places one piece every `1000 / pps` ms, at that exact time also between two frames, and its attacks travel from then. Its state is `state.bot`, which is in the undo snapshot, so a rewound game replays the bot exactly.
 
 Policy. It decides with the trained search engine (`core/search.ts`) over what a player in its seat sees: board, hold, 5 previews, the rest of the bag, B2B, combo, incoming garbage, its pace and the rules. `BOT_LEVELS` sets the search size and the Gumbel noise added to each line's score for every rank (B to X+ measured against real matches, D and C by judgement). It plans each piece right after its last placement, so garbage sent later is seen one piece late. A web worker normally computes the plan; otherwise the same function runs on the main thread, with the same result.
 

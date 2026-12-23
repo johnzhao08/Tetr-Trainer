@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { emptyBoard, TYPES } from "../src/core/board";
+import { emptyBoard, spawn, TYPES } from "../src/core/board";
 import type { Piece } from "../src/core/board";
 import { Bot, BOT_LEVELS, botLabel, botPending, boardRows, planMove } from "../src/core/bot";
 import type { BotState } from "../src/core/bot";
@@ -39,7 +39,7 @@ const drop = (g: Game) => {
 /** Plan tickets are never reused, so two timelines differ only in them. */
 const noTicket = (s: BotState) => ({ ...s, plan: s.plan && { ...s.plan, ticket: 0 } });
 /** Make the bot's next placement `piece`, as if a worker had chosen it. */
-const force = (b: Bot, piece: Piece) =>
+const force = (b: Pick<Bot, "planAsk" | "offer">, piece: Piece) =>
   b.offer(b.planAsk()!.ticket, { piece, held: false, spin: null });
 
 describe("bot play", () => {
@@ -94,7 +94,7 @@ describe("bot play", () => {
     const sent = b.advance(1000);
     expect(b.state.board[0].filter(Boolean)).toHaveLength(1);
     expect(botPending(b.state)).toBe(0);
-    expect(sent).toEqual([1]);
+    expect(sent).toEqual([{ lines: 1, at: 1000 }]);
   });
   it("digs garbage it receives when it cannot clear", () => {
     const b = make("X", 2, 1);
@@ -202,7 +202,32 @@ describe("planning ahead", () => {
     // Due at 1000 ms, where the multiplier is 2. The frame may end later.
     const late = quadReadyBot({ ...FLAT_RAMP, garbageIncrease: 1, garbageCap: 8,
       garbageMessiness: 0.3, openerPhase: 0 });
-    expect(late.advance(1300)).toEqual([8]);
+    expect(late.advance(1300)).toEqual([{ lines: 8, at: 1000 }]);
+  });
+  it("places before anything the player does later in the same frame", () => {
+    // Due at 934.58 ms, between two frames.
+    const g = new Game(1, defaultSettings(), { bot: { seed: 1, pps: 1.07, rank: "B" } });
+    for (let i = 0; i < 56; i++) g.tick(1000 / 60);
+    expect(g.state.bot!.pieces).toBe(0);
+    g.tick(940 - 56000 / 60);
+    // An all clear at 940 ms.
+    g.state.board[0] = g.state.board[0].map((_, x) => (x > 2 && x < 7 ? null : "J"));
+    g.state.active = spawn("I");
+    drop(g);
+    expect(g.state.stats.sent).toBeGreaterThan(3);
+    expect(g.state.bot!.pieces).toBe(1);
+    expect(g.planner!.planAsk()!.state.search.incoming).toEqual([]);
+    expect(botPending(g.state.bot!)).toBe(g.state.stats.sent);
+  });
+  it("sends its attack at its own time, not at the end of the frame", () => {
+    const g = new Game(1, defaultSettings(), { bot: { seed: 1, pps: 1.07, rank: "X" } });
+    const { board, bag } = quadReadyBot().state;
+    Object.assign(g.state.bot!, { board, bag });
+    force(g.planner!, findPlacements(board, "I").find((p) => p.lines === 4)!.piece);
+    g.tick(1000);
+    expect(g.state.incoming).toEqual([
+      { lines: 4, readyAt: 1000 / 1.07 + LEAGUE_GARBAGE_DELAY_MS },
+    ]);
   });
   it("plans again when the garbage rules change, and after undoing that", () => {
     const g = new Game(1, defaultSettings(), { bot: { seed: 4, pps: 3, rank: "B" } });
