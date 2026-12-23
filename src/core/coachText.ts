@@ -118,7 +118,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       return [
         `${count(fact.lines, "line")} of garbage rose on this piece.`,
         fact.cancelled
-          ? `Clearing a line here holds garbage back, and this one cancels ${count(fact.cancelled, "line")} of it.`
+          ? `Clearing a line here holds garbage back, and this one cancels ${count(fact.cancelled, "line")} of pending garbage.`
           : "Clearing a line here holds the garbage back.",
       ];
     case "brokeB2b":
@@ -171,7 +171,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "moreAttack":
       return [
         `${after} makes ${attackLines(fact.mine)} over ${count(mine.length, "piece")}.`,
-        `This reaches ${attackLines(fact.attack)} over ${count(best.length, "piece")}.`,
+        `This reaches ${attackLines(fact.attack)}${more ? " or more" : ""} over ${count(best.length, "piece")}.`,
       ];
   }
 }

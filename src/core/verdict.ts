@@ -9,7 +9,7 @@ import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
-import { scoreMove, searchLines } from "./search";
+import { pushedIn, scoreMove, searchLines } from "./search";
 import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
@@ -129,11 +129,6 @@ export function cleanFits(board: FastBoard, rise = 0): Tetromino[] {
   );
 }
 
-/** Rows a dig drill pushes in once `garbage` rows are left on the board. */
-const refill = (cheese: Seen["cheese"], garbage: number) =>
-  cheese ? Math.min(cheese.left, Math.max(0, cheese.rows - garbage)) : 0;
-const garbageRows = ({ garbage }: FastBoard) => garbage.reduce((a, b) => a + b, 0);
-
 /**
  * Whether a hole in new garbage right under `board` could change this move: a
  * piece standing on one cell of the floor could sink into it, and next to a
@@ -161,7 +156,7 @@ function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
     board = lockFast(board, piece).board;
     risen += move.tanked;
     // The search knows nothing of the rows a dig drill pushes in.
-    if (refill(cheese, garbageRows(board) + risen)) return { count: i + 1, more: false };
+    if (pushedIn(cheese, board, risen)) return { count: i + 1, more: false };
   }
   return { count: moves.length, more: false };
 }
@@ -176,7 +171,7 @@ function survived(state: Seen, moves: readonly LineMove[]) {
   for (const [i, move] of moves.entries()) {
     board = lockFast(board, { ...move.piece, y: move.piece.y - risen }).board;
     risen += move.tanked;
-    const rise = risen + refill(cheese, garbageRows(board) + risen);
+    const rise = risen + pushedIn(cheese, board, risen);
     // Out of an empty hold comes the next piece, so that turn takes two.
     next += move.held && !stored ? 2 : 1;
     stored ||= move.held;
@@ -187,6 +182,14 @@ function survived(state: Seen, moves: readonly LineMove[]) {
     if (!enters || stackHeight(board) + rise > HEIGHT) return i;
   }
   return moves.length;
+}
+
+/** How much of the plan `moves` can be promised, whatever holes and pieces come. */
+function sureOf(state: Seen, moves: readonly LineMove[]) {
+  const plan = certain(state, moves);
+  // The move after which the game may be over still goes as planned.
+  const count = survived(state, moves.slice(0, plan.count)) + 1;
+  return count < plan.count ? { count, more: false } : plan;
 }
 
 const total = (moves: readonly LineMove[]) =>
@@ -214,13 +217,13 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const my = mine.moves[0];
   const their = best.moves[0];
   const facts: Fact[] = [];
-  const sure = best.moves.slice(0, certain(state, best.moves).count);
+  const sure = best.moves.slice(0, sureOf(state, best.moves).count);
   if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW) {
     const [pieces, alive] = [mine.moves.length, survived(state, sure)];
     if (alive >= pieces) facts.push({ kind: "topOut", pieces, alive });
   }
 
-  const mineSure = certain(state, mine.moves).count;
+  const { count: mineSure, more } = certain(state, mine.moves);
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
@@ -260,7 +263,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
 
   const mineGaps = gaps(mineBoard, my.tanked);
   const bestGaps = gaps(bestBoard, their.tanked);
-  const pushed = [mineBoard, bestBoard].some((b) => refill(state.cheese, garbageRows(b)));
+  const pushed = [mineBoard, bestBoard].some((b) => pushedIn(state.cheese, b));
   if (loss > MEDIUM_GAP && !pushed && mineGaps !== null && bestGaps !== null) {
     const cells = mineGaps - bestGaps;
     if (cells > 0) facts.push({ kind: "hole", cells });
@@ -271,7 +274,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
       facts.push({ kind: "noFit", types });
   }
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
-  if (loss > LARGE_GAP && !facts.length && known) {
+  if (loss > LARGE_GAP && !facts.length && known && !more) {
     const attack = total(best.moves);
     if (attack - total(mine.moves) >= ATTACK_GAP)
       facts.push({ kind: "moreAttack", attack, mine: total(mine.moves) });
@@ -314,7 +317,7 @@ function compare(
   // The text says where the player's piece went, not which clear it made.
   const yours = spot(state.board, { ...mine.moves[0], spin: null });
   const theirs = spot(state.board, best.moves[0]);
-  const { count, more } = certain(state, best.moves);
+  const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
   return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
 }

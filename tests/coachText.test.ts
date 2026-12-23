@@ -143,8 +143,8 @@ it("explains garbage that rose", () => {
   const start = "Clearing a line here holds garbage back, and this one cancels";
   expect(rose(2).did).toBe("4 lines of garbage rose on this piece.");
   expect([2, 1, 0].map((n) => rose(n).why)).toEqual([
-    `${start} 2 lines of it.`,
-    `${start} 1 line of it.`,
+    `${start} 2 lines of pending garbage.`,
+    `${start} 1 line of pending garbage.`,
     "Clearing a line here holds the garbage back.",
   ]);
 });
@@ -241,6 +241,11 @@ it("explains attack left on the table", () => {
       "After your S, the best plan found makes 1 line of attack over 2 pieces.",
     why: "This reaches 7 lines of attack over 3 pieces.",
   });
+  // The last quad may clear new garbage as well.
+  const v = { facts: [fact], mine: { moves: [S] }, best: { moves: [O, quad] }, more: true,
+    yours: { tucked: false, row: null }, tucked: false, row: null };
+  expect(advice(v as unknown as Verdict)!.why)
+    .toBe("This reaches 7 lines of attack or more over 2 pieces.");
 });
 
 it("labels every kind without engine words", () => {

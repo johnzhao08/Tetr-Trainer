@@ -13,6 +13,7 @@ import { boardFromRows } from "../src/core/position";
 import { scoreMove } from "../src/core/search";
 import type { Line, LineMove } from "../src/core/search";
 import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
+import type { GameOptions } from "../src/core/incoming";
 import { defaultSettings } from "../src/core/settings";
 import { cleanFits, factsFor, judge, spot } from "../src/core/verdict";
 import type { Verdict } from "../src/core/verdict";
@@ -74,6 +75,48 @@ function playPlan(game: Game, { best }: Verdict) {
   });
 }
 
+/** A real game from this position, and what the coach says on `mine`. */
+function judged(
+  start: { rows: string[]; queue: string; hold?: Tetromino; b2b?: number },
+  mine: Piece,
+  { seed = 1, ...options }: Partial<GameOptions> & { seed?: number; } = {},
+  garbage = 0,
+) {
+  const rows = start.rows.join("/");
+  const game = new Game(seed, defaultSettings(), { ...defaultOptions(), ...options,
+    start: { hold: null, b2b: -1, combo: -1, ...start, rows } });
+  if (garbage) game.receive(garbage, 0);
+  let seen!: { view: PlayerView; placement: Placement };
+  game.listenToLocks((info) => (seen = info));
+  expect(game.placeAt(mine, false, null)).toBe(true);
+  return { game, v: judge(seen.view, seen.placement, 500)! };
+}
+
+it("never recommends a move that loses once a dig drill adds its rows", () => {
+  const rows = ["..JJ......", ...Array<string>(16).fill("..J......."),
+    ...Array<string>(2).fill("JJJJJJJJ.."), ...Array<string>(4).fill("XXXXXXXXX.")];
+  const start = { rows, queue: "OJTLSZI", hold: "I", b2b: 2 } as const;
+  const cheese = { rows: 4, total: 20, messiness: 1 };
+  const { game, v } = judged(start, piece("O", 8, 4), { cheese });
+  // The I would clear a quad, but four new rows then block the next J.
+  expect([v.loss, v.facts]).toEqual([0, []]);
+  expect(playPlan(game, v)).toEqual(v.best.moves.map(() => "playing"));
+  // Without new rows it is the better move.
+  expect(judged(start, piece("O", 8, 4)).v.best.moves[0]).toMatchObject({ held: true, lines: 4 });
+});
+
+it("promises attack only while the game is sure to go on", () => {
+  const rows = [...Array<string>(17).fill("......J..."), "......JJJJ",
+    ...Array<string>(4).fill("......J...")];
+  const start = { rows, queue: "OZTSLJI", b2b: 8 };
+  const { game, v } = judged(start, piece("O", 1, 0));
+  // The I after the previews cannot enter, so the plan may end there.
+  const played = playPlan(game, v);
+  expect(played).not.toContain(false);
+  expect(played.slice(0, -1)).toEqual(v.best.moves.slice(1).map(() => "playing"));
+  expect(v.facts.map((f) => f.kind)).not.toContain("moreAttack");
+});
+
 it("plans a dig drill only up to the move that lets new rows in", () => {
   const dig = (rows: string[], queue: string, total: number) => {
     const game = new Game(123, defaultSettings(), { ...defaultOptions(),
@@ -109,7 +152,7 @@ it("survives as long as it says, with whatever piece comes next", () => {
   const [fact] = v.facts;
   // The sixth piece is not in the previews, and an I cannot enter any more.
   expect(fact).toEqual({ kind: "topOut", pieces: 1, alive: 4 });
-  expect(playPlan(game, v)).toEqual([...Array(4).fill("playing"), "over", false]);
+  expect(playPlan(game, v)).toEqual([...Array(4).fill("playing"), "over"]);
 });
 
 const quadAt = (at: number) =>
@@ -344,6 +387,11 @@ it("reports more attack only when nothing else explains the loss", () => {
   expect(kinds(mine, best(1))).toEqual([]);
   expect(kinds(mine, best(2, 2))).toEqual([]);
   expect(kinds(line(0, move(T)), best(3))).toEqual(["wastedT"]);
+  // New garbage could make my own last quad worth more, so there is no number.
+  const quad = (y: number) => move(piece("I", 8, y, 1), { attack: 4, lines: 4 });
+  const plenty = line(9, move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I, { attack: 9 }));
+  expect(kinds(line(0, move(FLAT_I), quad(1)), plenty)).toEqual(["moreAttack"]);
+  expect(kinds(line(0, move(FLAT_I, { tanked: 1 }), quad(2)), plenty)).toEqual([]);
 });
 
 const SLOT = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];

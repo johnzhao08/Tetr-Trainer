@@ -27,11 +27,7 @@ export type PlayerView = {
   openerPhase: number;
   garbageCap: number;
   ramp: GarbageRamp;
-  /**
-   * In a dig drill: the garbage rows it keeps on the board by pushing new ones
-   * in from below, and how many of those are still to come.
-   */
-  cheese?: { rows: number; left: number };
+  cheese?: SearchState["cheese"];
 };
 
 type Placed = readonly Pick<Placement, "type" | "held">[];
