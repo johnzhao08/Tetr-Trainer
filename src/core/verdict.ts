@@ -70,6 +70,8 @@ const PAYOFF_ATTACK = 4;
 const PAYOFF_SOON = 3;
 /** Fewer lines of difference than this could come from timing alone. */
 const ATTACK_GAP = 3;
+/** A clear is only worth waiting for when it sends this much more. */
+const LEAD = 2;
 /** One risen line is routine; two or more is worth holding back. */
 const TANKED = 2;
 /** A clear that sends more than this is not a small one. */
@@ -215,9 +217,9 @@ function keepsT(
   return stored && waits && moves[at].held;
 }
 
-/** Whether move `at` of `best` alone sends more than all of `mine` by then. */
+/** Whether move `at` of `best` alone sends clearly more than all of `mine` by then. */
 const ahead = (best: readonly LineMove[], mine: readonly LineMove[], at: number) =>
-  best[at].attack > total(mine.slice(0, at + 1));
+  best[at].attack >= total(mine.slice(0, at + 1)) + LEAD;
 
 /** Rows on top of the hole in the top garbage row, 0 when it is open. */
 const above = (board: FastBoard) => Math.max(0, feature(board, "overHole") - 1);
@@ -248,13 +250,14 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   }
 
   const { count: mineSure, more } = certain(state, mine.moves);
+  // Whether the better plan sends as much as mine in all.
+  const atLeast = total(best.moves) >= total(mine.moves);
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
     const attack = total(sure.slice(0, at + 2));
     const none = soon.every((move) => move.attack < PAYOFF_ATTACK);
-    const all = total(best.moves) >= total(mine.moves);
-    if (none && all && attack - total(soon) >= ATTACK_GAP)
+    if (none && atLeast && attack - total(soon) >= ATTACK_GAP)
       facts.push({ kind: "payoff", at, attack, mine: total(soon) });
   }
 
@@ -267,9 +270,10 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     facts.push({ kind: "tanked", lines: my.tanked, cancelled: their.cancelled });
   if (state.b2b >= 1 && broke(my) && !broke(their)) {
     const at = sure.findIndex((move) => move.lines > 0);
-    // Keeping it is worth something unless the plan ends it for no more.
+    // Keeping it is worth something unless the plan ends it for no more, or I
+    // cashed in its Surge and send more in all.
     const used = at < 0 || !broke(sure[at]) || (!!sure[at].surge && ahead(sure, mine.moves, at));
-    if (used) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
+    if (used && (!my.surge || atLeast)) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
   }
   if (wasted(my) && !wasted(their)) {
     const spins = (m: LineMove, i: number) =>
@@ -294,8 +298,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
       facts.push({ kind: "buriedHole", rows, before, best, cleared });
   }
   if (small(my) && my.attack <= SMALL_ATTACK && !small(their)) {
-    const at = sure.findIndex((m, i) =>
-      (!small(m) || m.attack >= SMALL_ATTACK) && ahead(sure, mine.moves, i));
+    const at = sure.findIndex((_, i) => ahead(sure, mine.moves, i));
     if (at >= 0)
       facts.push({ kind: "smallClear", lines: my.lines, attack: my.attack, at });
   }
