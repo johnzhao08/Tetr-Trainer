@@ -24,7 +24,7 @@ const game = new Game(5);
 const view = playerView(game.state, [], 0, defaultOptions(), game);
 const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).lines[0];
 const verdict: Verdict = {
-  index: 0, loss: 3, best: line, mine: line, tucked: false, row: null,
+  index: 0, loss: 3, best: line, mine: line, more: false, tucked: false, row: null,
   yours: { tucked: false, row: null },
   facts: [{ kind: "wastedT", at: null, kept: false }],
 };

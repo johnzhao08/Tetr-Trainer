@@ -74,7 +74,7 @@ export type GameState = {
   usedHold: boolean;
   // What hold had before this turn's hold; null when it was empty or unused.
   holdBefore: Tetromino | null;
-  /** Pieces dealt from whole bags, to tell them from a queue set by hand. */
+  /** Pieces dealt from whole bags, or fewer once one was set by hand. */
   dealt: number;
   status: "playing" | "paused" | "over";
   seed: number;
@@ -214,9 +214,14 @@ export class Game {
   }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */
-  protected setActive(piece: Piece) {
+  private begin(piece: Piece) {
     this.state.active = piece;
     this.pieceStart = piece;
+  }
+  /** The same by hand, not from a bag, so the bags cannot be counted any more. */
+  protected setActive(piece: Piece) {
+    this.begin(piece);
+    this.state.dealt = 0;
   }
   private allClearSequence = 0;
   private lastKickIndex = 0;
@@ -351,7 +356,7 @@ export class Game {
     this.dropAt = Infinity;
     const piece = spawn(type ?? this.state.queue.shift()!);
     this.fillQueue();
-    this.setActive(piece);
+    this.begin(piece);
     if (collides(this.state.board, piece)) {
       this.state.active = null;
       this.state.status = "over";
@@ -427,12 +432,17 @@ export class Game {
   /**
    * Move the clock. The bot plays up to that moment first, so what the player
    * does now cannot reach a placement that was due earlier, or the other way.
+   * False when it topped out on the way: the clock stops there, so that a drill
+   * can end at that moment.
    */
-  private setTime(time: number) {
-    this.time = time;
+  private setTime(time: number): boolean {
     const { bot } = this;
+    const alive = bot?.state.alive;
     for (const { lines, at } of bot?.advance(time - bot.state.clock) ?? [])
       this.state.incoming.push({ lines, readyAt: at + LEAGUE_GARBAGE_DELAY_MS });
+    const out = bot && alive && !bot.state.alive;
+    this.time = out ? Math.min(time, bot.state.clock) : time;
+    return !out;
   }
   // Pressure steps run on a persistent 60 Hz clock: frame k ends at
   // k * 1000 / 60 ms of game time, whatever the tick sizes were.
@@ -455,10 +465,10 @@ export class Game {
       }
       if (boundary > end + FRAME_EPS) {
         this.setTime(end);
-        return;
+        continue;
       }
+      if (!this.setTime(Math.max(this.time, boundary))) continue;
       this.frames++;
-      this.setTime(Math.max(this.time, boundary));
       this.pressure(FRAME_MS);
     }
   }
@@ -821,7 +831,7 @@ export class Game {
           Math.min(this.nextShift, this.nextSoft, this.dropAt),
         ),
       );
-      if (this.state.status !== "playing") return;
+      if (this.state.status !== "playing" || this.stopTick?.()) return;
       if (this.dropAt <= this.time && this.state.active) {
         this.dropAt = Infinity;
         this.lockPiece(this.state.active, { hard: true });
