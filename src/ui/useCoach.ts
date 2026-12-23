@@ -35,9 +35,8 @@ export function useCoach(
     const current = judge.current;
     if (!current) return;
     // Judging takes too long to do it here during play; the results can wait.
-    // Only the judging is dropped: nobody asked for a best move yet.
     if (playing && !current.offThread()) {
-      if (busy.current) current.drop();
+      if (busy.current) current.dropJudging();
       return;
     }
     if (busy.current) return;

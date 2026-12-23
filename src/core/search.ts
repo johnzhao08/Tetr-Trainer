@@ -71,6 +71,8 @@ export type LineMove = {
   b2b: number;
   combo: number;
   tanked: number;
+  /** It leaves the board empty, and part of the attack is for that. */
+  allClear?: boolean;
 };
 
 export type Line = { score: number; moves: LineMove[] };
@@ -371,6 +373,7 @@ function place(
     b2b: result.b2b,
     combo: result.combo,
     tanked,
+    allClear,
   };
   const reward =
     node.reward +

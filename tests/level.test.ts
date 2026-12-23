@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STAGES } from "../src/core/curriculum";
 import { drillPassed, firstUnpassedDrill, recentSkill } from "../src/core/level";
+import { MATCH_DRILLS } from "../src/core/matchDrills";
 import { emptyProgress, recordSession } from "../src/core/progress";
 import type { MetricId, Progress } from "../src/core/progress";
 
@@ -31,6 +32,12 @@ describe("recentSkill", () => {
     for (let i = 0; i < 12; i++)
       p = add(p, "x", i, { pps: i < 2 ? 10 : 1, app: i < 2 ? 10 : 0.5 });
     expect(recentSkill(p, 10)).toEqual({ pps: 1, app: 0.5, runs: 10 });
+  });
+
+  it("leaves out drills on match boards, where the start decides the attack", () => {
+    let p = add(emptyProgress(), "app-100", 1, { pps: 1, app: 0.3 });
+    MATCH_DRILLS.forEach((d, i) => (p = add(p, d.id, 2 + i, { pps: 1, app: 2 })));
+    expect(recentSkill(p)).toEqual({ pps: 1, app: 0.3, runs: 1 });
   });
 });
 

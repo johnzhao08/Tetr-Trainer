@@ -204,6 +204,9 @@ it("leaves assisted runs out of gates, bests, averages, ranks and trends", () =>
   expect(recentAverage(p, "d", "app", 2)).toBe(0.2);
   expect(recentSkill(p)).toEqual({ pps: 1, app: 0.2, runs: 1 });
   expect(trendSeries(p).drills[0].count).toBe(1);
+  // An imported file can hold one that also says it was completed.
+  for (const id of ["3", "4"]) p = recordSession(p, record(id, { assisted: true, completed: true }));
+  expect(recentAverage(p, "d", "app", 2)).toBe(0.2);
 });
 
 const def: DrillDef = {
@@ -264,8 +267,8 @@ it("keeps only the newest placements of a long game, and follows undo and restar
   const last = log.entries.at(-1)!;
   log.settle(last, null);
   expect(last.verdict).toBeNull();
+  // At once: a paused screen does not draw again to catch up.
   game.undo();
-  log.truncate(game.state.pieces);
   expect(indexes().at(-1)).toBe(303);
   game.restart(3);
   log.truncate(game.state.pieces);

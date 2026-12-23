@@ -125,6 +125,11 @@ export class Game {
   listenToLocks(listener?: Game["onLock"]) {
     this.onLock = listener;
   }
+  /** Runs after each placement `undo` takes back. */
+  onUndo?: () => void;
+  listenToUndo(listener?: () => void) {
+    this.onUndo = listener;
+  }
   private holdForbidden = false;
   /** True when the rules forbid hold for the whole game. */
   get noHold() {
@@ -207,6 +212,7 @@ export class Game {
     this.state.stats.pieceKeys = 0;
     this.clearInput();
     this.spawnNext(this.state.active!.type);
+    this.onUndo?.();
   }
   /** Restore the state from before placement `pieceIndex` (0-based). */
   rewindTo(pieceIndex: number) {

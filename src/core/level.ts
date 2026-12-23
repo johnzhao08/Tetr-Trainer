@@ -1,6 +1,7 @@
 import { STRETCH } from "./curriculum";
 import type { Stage } from "./curriculum";
 import type { DrillDef } from "./drill";
+import { MATCH_DRILLS } from "./matchDrills";
 import { evaluateGate } from "./progress";
 import type { Progress } from "./progress";
 import { FREEPLAY_ID } from "./trends";
@@ -12,7 +13,8 @@ export const SKILL_WINDOW = 10;
  * Average PPS and APP over the newest sessions that recorded both, or null
  * when there are none. Failed runs count: they still show how you play, and
  * an APP of 0 is a real result, not a missing one. `runs` is how many
- * sessions contributed.
+ * sessions contributed. Drills on match boards are left out: the board they
+ * start from decides much of the attack.
  */
 export function recentSkill(
   progress: Progress,
@@ -21,6 +23,7 @@ export function recentSkill(
   const usable = progress.sessions
     // Freeplay is zero-gravity and unscored; it has its own trend chart.
     .filter((s) => s.drillId !== FREEPLAY_ID && !s.assisted)
+    .filter((s) => !MATCH_DRILLS.some((d) => d.id === s.drillId))
     .filter((s) => (s.metrics.pps ?? 0) > 0 && s.metrics.app !== undefined)
     .slice(-n);
   if (usable.length === 0) return null;

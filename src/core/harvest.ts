@@ -10,7 +10,7 @@ import type { DrillFlag, DrillReview } from "./dig";
 import { findDrill } from "./drillLookup";
 import { toFast } from "./fastBoard";
 import { fastMoves, footprint } from "./fastMoves";
-import type { Goal, PuzzleDef } from "./puzzle";
+import type { CoachView, Goal, PuzzleDef } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
@@ -19,7 +19,7 @@ import type { ReplayStep } from "./replay";
 import { findPlacements, findSpins } from "./spins";
 
 export const MAX_HARVEST = 50;
-/** Puzzles in one "your mistakes" set. */
+/** Puzzles in one set of saved moments or mistakes. */
 export const SET_SIZE = 10;
 export const PUZZLES_KEY = "tetr-trainer.puzzles.v1";
 
@@ -189,13 +189,19 @@ export function puzzleFromStep(
 // Same surface, piece and hold read as the same lesson.
 function signature(def: PuzzleDef): string {
   // The coach's answer can depend on all of the position.
-  if (def.goal.kind === "place") return JSON.stringify([def.position, def.goal]);
+  if (def.goal.kind === "place") return JSON.stringify([def.position, def.goal.any]);
   const { heights } = analyzeBoard(boardFromRows(def.position.rows));
   const { queue, hold } = def.position;
   return `${heights.join(",")}|${queue[0]}|${hold ?? ""}|${def.themes[0]}`;
 }
 
-/** Newest first; duplicates by id or by look keep the newest; capped. */
+/** A moment the player chose to keep from the coach's summary. */
+export const isSaved = ({ goal }: PuzzleDef) => goal.kind === "place";
+
+/**
+ * Newest first; duplicates by id or by look keep the newest. At most `max` of
+ * the mistakes that runs add, and as many of the moments the player saved.
+ */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
   existing: readonly PuzzleDef[],
@@ -204,13 +210,15 @@ export function mergePuzzles(
   const ids = new Set<string>();
   const looks = new Set<string>();
   const out: PuzzleDef[] = [];
+  const room = { saved: max, added: max };
   for (const def of [...fresh, ...existing]) {
+    const kind = isSaved(def) ? "saved" : "added";
     const look = signature(def);
-    if (ids.has(def.id) || looks.has(look)) continue;
+    if (!room[kind] || ids.has(def.id) || looks.has(look)) continue;
     ids.add(def.id);
     looks.add(look);
     out.push(def);
-    if (out.length >= max) break;
+    room[kind]--;
   }
   return out;
 }
@@ -273,6 +281,17 @@ export function harvestPuzzles(
   );
 }
 
+/** What to practise now: saved moments, unsolved ones first, and the latest mistakes. */
+export function practiceSets(puzzles: readonly PuzzleDef[], sessions: readonly SessionRecord[]) {
+  const done = new Set(sessions.filter((s) => s.completed).map((s) => s.drillId));
+  const solved = (p: PuzzleDef) => done.has(`puzzle:${p.id}`);
+  const saved = puzzles.filter(isSaved);
+  return {
+    saved: [...saved.filter((p) => !solved(p)), ...saved.filter(solved)].slice(0, SET_SIZE),
+    mistakes: puzzles.filter((p) => !isSaved(p)).slice(0, SET_SIZE),
+  };
+}
+
 export function themeCounts(
   puzzles: readonly PuzzleDef[],
 ): { theme: string; count: number }[] {
@@ -294,8 +313,15 @@ function parsePiece(value: unknown): Piece | null {
   return { type: type as Tetromino, x, y, rotation: rotation as Rotation };
 }
 
+/** Only the outside is checked here: the puzzle still works when the rest fails. */
+function parseCoach(value: unknown): CoachView | null {
+  const { view, msPerPiece, best } = (value ?? {}) as Partial<CoachView>;
+  const usable = view && typeof view === "object" && Number.isFinite(best) && msPerPiece! > 0;
+  return usable ? { view, msPerPiece: msPerPiece!, best: best! } : null;
+}
+
 function parseGoal(value: unknown): Goal | null {
-  const { kind, any } = (value ?? {}) as { kind?: unknown; any?: unknown };
+  const { kind, any, coach } = (value ?? {}) as { kind?: unknown; any?: unknown; coach?: unknown };
   // Older saves graded on the original flags; they now use the band goal.
   if (kind === "band" || kind === "noFlag") return { kind: "band", atLeast: "good" };
   if (kind !== "place" || !Array.isArray(any) || !any.length) return null;
@@ -305,9 +331,10 @@ function parseGoal(value: unknown): Goal | null {
     const known = spin === null || spin === "mini" || spin === "full";
     return landing && known ? { piece: landing, spin: spin as Spin } : null;
   });
+  const seen = parseCoach(coach);
   return spots.includes(null)
     ? null
-    : { kind, any: spots.filter((spot) => spot !== null) };
+    : { kind, any: spots.filter((spot) => spot !== null), ...(seen && { coach: seen }) };
 }
 
 /** Whether every accepted landing can be played, so that the puzzle works. */
@@ -342,6 +369,7 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     ...(Number.isInteger(pos.combo) && { combo: pos.combo as number }),
     ...(Array.isArray(pos.incoming) && { incoming: pos.incoming as Position["incoming"] }),
     ...(pos.opener === true && { opener: true }),
+    ...(typeof pos.multiplier === "number" && { multiplier: pos.multiplier }),
   };
   if (!goal || validatePosition(position).length || !playable(position, goal)) return null;
   if (p.pieceLimit !== 1 || p.source !== "session") return null;
