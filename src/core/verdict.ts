@@ -7,6 +7,7 @@ import { columnHeights, FULL_ROW, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
+import { HOLE_WINDOW } from "./playStats";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
 import { DEFAULT_OPTIONS, pushedIn, scoreMove, searchLines } from "./search";
@@ -207,6 +208,9 @@ const hasGoal = ({ lines, garbage, clean }: NonNullable<Seen["ends"]>) =>
 const tsds = (moves: readonly LineMove[]) =>
   moves.filter((m) => m.piece.type === "T" && m.spin === "full" && m.lines === 2).length;
 
+/** Facts about the stack that is left behind. */
+const STACK: readonly Fact["kind"][] = ["buriedHole", "hole", "noFit"];
+
 /** Whether a fact still matters when the run ends within the plan `sure`. */
 function counts(
   fact: Fact,
@@ -219,10 +223,13 @@ function counts(
   switch (ends.scores) {
     case "holes":
       return kind === "hole";
-    case "breaks":
-      return kind === "brokeB2b";
+    case "lasting":
+      return kind === "wastedT";
     case "chain":
-      return kind === "brokeB2b" && sure.some((move) => move.b2b > fact.chain);
+      return kind === "brokeB2b" &&
+        sure.some((move) => move.b2b > (ends.longest ?? fact.chain));
+    case "cancel":
+      return !STACK.includes(kind) && total(sure, "cancelled") > total(mine, "cancelled");
     case "tsd":
       return (kind === "payoff" || kind === "wastedT") &&
         tsds([sure[fact.at]]) > 0 && tsds(sure) > tsds(mine);
@@ -233,8 +240,7 @@ function counts(
   if (hasGoal(ends)) return false;
   // No piece is left to use the stack or the chain, so only attack counts.
   if (kind === "brokeB2b" && fact.at === null) return false;
-  const shape = ["tanked", "buriedHole", "hole", "noFit"].includes(kind);
-  return !shape && total(sure) > total(mine);
+  return kind !== "tanked" && !STACK.includes(kind) && total(sure) > total(mine);
 }
 
 /** After how many of `moves` the game goes on, whatever pieces the bag deals. */
@@ -268,8 +274,8 @@ function sureOf(state: Seen, moves: readonly LineMove[]) {
   return count < plan.count ? { count, more: false, done: false } : plan;
 }
 
-const total = (moves: readonly LineMove[]) =>
-  moves.reduce((sum, move) => sum + move.attack, 0);
+const total = (moves: readonly LineMove[], of: "attack" | "cancelled" = "attack") =>
+  moves.reduce((sum, move) => sum + move[of], 0);
 const risenIn = (moves: readonly LineMove[]) =>
   moves.reduce((sum, move) => sum + move.tanked, 0);
 const broke = (move: LineMove) => move.lines > 0 && move.b2b < 0;
@@ -396,7 +402,8 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     if (open.length - left.length >= NO_FIT)
       facts.push({ kind: "noFit", types });
   }
-  const last = ends && (near || piecesLeft(state) <= best.moves.length);
+  const late = ends?.scores === "lasting" ? HOLE_WINDOW : best.moves.length;
+  const last = ends && (near || piecesLeft(state) <= late);
   const matters = (fact: Fact) => !last || counts(fact, ends, sure, mine.moves);
   const kept = facts.filter(matters);
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
@@ -483,6 +490,7 @@ export function judge(
   msPerPiece: number,
   opts: Partial<SearchOptions> = {},
 ): Verdict | null {
+  if (view.ends?.scores === "rules") return null;
   const { state, opts: within } = untilEnd(view, msPerPiece, opts);
   const first = compare(state, placement, within);
   if (!first || first.loss <= SMALL_GAP) return first;
