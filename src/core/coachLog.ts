@@ -49,12 +49,19 @@ export class CoachLog {
 }
 
 /**
- * Logs a game's locks until the returned function is called. After an undo or
- * restart, `truncate` to the game's piece count.
+ * Logs a game's locks, and drops them again as they are undone, until the
+ * returned function is called. After a restart, `truncate` to nothing.
  */
-export function followGame(log: CoachLog, game: Game): () => void {
+export function followGame(log: CoachLog, game: Game, onUndo?: () => void): () => void {
   game.listenToLocks(({ view, placement }) =>
     log.add(view, placement, game.elapsedMs),
   );
-  return () => game.listenToLocks();
+  game.listenToUndo(() => {
+    log.truncate(game.state.pieces);
+    onUndo?.();
+  });
+  return () => {
+    game.listenToLocks();
+    game.listenToUndo();
+  };
 }

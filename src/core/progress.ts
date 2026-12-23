@@ -541,7 +541,7 @@ export function recentAverage(
   n: number,
 ): number | null {
   if (!(n >= 1)) return null;
-  const runs = sessionsFor(p, drillId).filter((s) => s.completed);
+  const runs = sessionsFor(p, drillId).filter((s) => s.completed && !s.assisted);
   return averageOf(pick(runs.slice(0, Math.floor(n)), metric, true));
 }
 

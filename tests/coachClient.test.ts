@@ -61,16 +61,26 @@ it("drops what is still open, without a word on it, and goes on judging", async 
   const { view, placement } = turn();
   const judge = createJudge();
   const open = judge.judge(view, placement, 500);
-  judge.drop();
+  judge.dropJudging();
   expect(await open).toBeUndefined();
   expect(await judge.judge(view, placement, 500)).toMatchObject({ index: 0 });
   const { w, judge: other } = setup();
   const asked = other.judge(view, placement, 500);
-  other.drop();
+  other.dropJudging();
   expect(await asked).toBeUndefined();
   // A late answer to it is for nobody.
   w.onmessage!({ data: { id: w.asks[0].id, verdict: null } });
   expect(w.terminated).toBe(false);
+});
+
+it("keeps a best move the player asked for when the judging is dropped", async () => {
+  const { w, judge } = setup();
+  const { view, placement } = turn();
+  const [judged, best] = [judge.judge(view, placement, 500), judge.best(view, 500)];
+  w.onerror!();
+  judge.dropJudging();
+  expect(await judged).toBeUndefined();
+  expect(await best).toMatchObject({ move: expect.anything() });
 });
 
 it("tells whether judging stays off the main thread", () => {
