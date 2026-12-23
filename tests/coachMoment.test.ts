@@ -119,7 +119,7 @@ describe("a saved coach moment", () => {
     // Then this T is not the one that spins.
     expect(wasted(false)).toBe("Get ready for a T-spin triple on your 2nd piece.");
     expect(hint({ kind: "brokeB2b", chain: 3, at: null }, {})).toBe("Leave the lines for now, so that the chain goes on.");
-    expect(hint({ kind: "smallClear", lines: 1, attack: 0, at: 1 }, {})).toBe(FACT_TIPS.smallClear);
+    expect(hint({ kind: "smallClear", lines: 1, attack: 0, at: 1 }, {}, triple)).toBe(FACT_TIPS.smallClear);
   });
 
   it("keeps two moments apart that only look alike", () => {

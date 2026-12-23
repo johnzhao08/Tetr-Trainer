@@ -1141,7 +1141,7 @@ kbd {
 .versus-warning { color: #ed7184; }
 .versus-spike { color: var(--accent); }
 .incoming-meter { position: relative; width: 10px; border: 1px solid #ffffff26; background: #0c1014; display: flex; flex-direction: column-reverse; gap: 1px; overflow: hidden; }
-.incoming-meter span { flex: none; display: flex; align-items: flex-end; background: #ed718447; }
+.incoming-meter span { flex-shrink: 1; min-height: 0; display: flex; align-items: flex-end; background: #ed718447; }
 .incoming-meter i { display: block; width: 100%; background: #ed7184; }
 .headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-top: 12px; }
 .headline strong { font-size: 36px; }
