@@ -89,7 +89,7 @@ const DEAD = -1e6;
 
 type Node = Pick<
   SearchState,
-  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming"
+  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming" | "lockAt"
 > & {
   /** Undefined once the previews run out. */
   current: Tetromino | undefined;
@@ -170,6 +170,7 @@ function beam(
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const root: Node = {
     ...state,
+    canHold: state.canHold && !state.noHold,
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
     ...{ draws: [], parent: null, move: null },
   };
@@ -310,9 +311,8 @@ function place(
     garbageCleared: locked.garbage > 0,
     allClear,
   });
-  const lockedAt = state.lockAt + depth * state.msPerPiece;
   const attack = Math.floor(
-    result.total * garbageMultiplierAt(state.ramp, lockedAt),
+    result.total * garbageMultiplierAt(state.ramp, node.lockAt),
   );
   const queue = node.incoming.map((entry) => ({ ...entry }));
   const { cancelled, sent } = settleAttack(
@@ -322,7 +322,7 @@ function place(
     state.pieces + depth + 1,
     state.openerPhase,
   );
-  const tanked = lines ? 0 : land(queue, lockedAt, state.garbageCap);
+  const tanked = lines ? 0 : land(queue, node.lockAt, state.garbageCap);
   const incoming = queue.filter((entry) => entry.lines > 0);
   const rise = node.rise + tanked;
   const move: LineMove = {
@@ -376,6 +376,8 @@ function place(
     b2b: result.b2b,
     combo: result.combo,
     incoming,
+    // Added up piece by piece, as the game's clock is, so rounding agrees.
+    lockAt: node.lockAt + state.msPerPiece,
     rise,
     draws,
     reward,
