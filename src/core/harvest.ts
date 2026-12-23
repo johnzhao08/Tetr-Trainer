@@ -8,6 +8,8 @@ import { analyzeBoard, COACH_CONFIG, reviewPlacement } from "./coach";
 import { reviewDig, withDig } from "./dig";
 import type { DrillFlag, DrillReview } from "./dig";
 import { findDrill } from "./drillLookup";
+import { toFast } from "./fastBoard";
+import { fastMoves, footprint } from "./fastMoves";
 import type { Goal, PuzzleDef } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
@@ -186,6 +188,8 @@ export function puzzleFromStep(
 
 // Same surface, piece and hold read as the same lesson.
 function signature(def: PuzzleDef): string {
+  // The coach's answer can depend on all of the position.
+  if (def.goal.kind === "place") return JSON.stringify([def.position, def.goal]);
   const { heights } = analyzeBoard(boardFromRows(def.position.rows));
   const { queue, hold } = def.position;
   return `${heights.join(",")}|${queue[0]}|${hold ?? ""}|${def.themes[0]}`;
@@ -306,6 +310,19 @@ function parseGoal(value: unknown): Goal | null {
     : { kind, any: spots.filter((spot) => spot !== null) };
 }
 
+/** Whether every accepted landing can be played, so that the puzzle works. */
+function playable({ rows, queue, hold }: Position, goal: Goal) {
+  if (goal.kind !== "place") return true;
+  const board = toFast(boardFromRows(rows));
+  const types = [queue[0], hold ?? queue[1]];
+  return goal.any.every(({ piece, spin }) =>
+    types.includes(piece.type) &&
+    fastMoves(board, piece.type).some(
+      (move) => move.spin === spin && footprint(move.piece) === footprint(piece),
+    ),
+  );
+}
+
 function parsePuzzle(value: unknown): PuzzleDef | null {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string, unknown>;
@@ -323,9 +340,10 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     hold: hold as Tetromino | null,
     ...(Number.isInteger(pos.b2b) && { b2b: pos.b2b as number }),
     ...(Number.isInteger(pos.combo) && { combo: pos.combo as number }),
-    ...(Array.isArray(pos.incoming) && { incoming: pos.incoming as number[] }),
+    ...(Array.isArray(pos.incoming) && { incoming: pos.incoming as Position["incoming"] }),
+    ...(pos.opener === true && { opener: true }),
   };
-  if (!goal || validatePosition(position).length) return null;
+  if (!goal || validatePosition(position).length || !playable(position, goal)) return null;
   if (p.pieceLimit !== 1 || p.source !== "session") return null;
   const guide: Piece[] = [];
   for (const g of Array.isArray(p.guide) ? p.guide : []) {
