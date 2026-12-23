@@ -9,7 +9,7 @@ import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
-import { DEFAULT_OPTIONS, scoreMove, searchLines } from "./search";
+import { DEFAULT_OPTIONS, pushedIn, scoreMove, searchLines } from "./search";
 import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
@@ -66,6 +66,12 @@ export type Verdict = Spot & {
 const DEAD_BELOW = -1e5;
 /** Only lines that reach the goal of the run score more. */
 const DONE_ABOVE = 500;
+/**
+ * How many pieces ahead a finish is looked for. My own move is searched `WIDE`
+ * then, since a line that is passed over would be a wrong claim against it.
+ */
+const FINISH_SOON = 4;
+const WIDE = 200;
 /** A loss up to this is as good as the best move; the rest is noise. */
 export const AS_GOOD = 0.5;
 /** Less visible facts need a wider gap in score. */
@@ -137,11 +143,6 @@ export function cleanFits(board: FastBoard, rise = 0): Tetromino[] {
   );
 }
 
-/** Rows a dig drill pushes in once `garbage` rows are left on the board. */
-export const refill = (cheese: Seen["cheese"], garbage: number) =>
-  cheese ? Math.min(cheese.left, Math.max(0, cheese.rows - garbage)) : 0;
-export const garbageRows = ({ garbage }: FastBoard) => garbage.reduce((a, b) => a + b, 0);
-
 /**
  * Whether a hole in new garbage right under `board` could change this move: a
  * piece standing on one cell of the floor could sink into it, and next to a
@@ -156,11 +157,10 @@ function dependsOnHole({ rows }: FastBoard, piece: Piece, spin: LineMove["spin"]
 
 /** Whether the run has reached its goal with `board` left after `lines` lines. */
 function reached({ cheese, ends }: Seen, board: FastBoard, lines: number) {
-  const rows = garbageRows(board);
-  if (!ends || refill(cheese, rows)) return false;
+  if (!ends || pushedIn(cheese, board)) return false;
   return (
     lines >= (ends.lines ?? Infinity) ||
-    (!!ends.garbage && !rows) ||
+    (!!ends.garbage && !board.garbage.includes(1)) ||
     (!!ends.clean && !feature(board, "holes"))
   );
 }
@@ -192,7 +192,7 @@ function certain(state: Seen, moves: readonly LineMove[]) {
     risen += move.tanked;
     lines += move.lines;
     // The search knows nothing of the rows a dig drill pushes in.
-    if (refill(cheese, garbageRows(board) + risen)) return sure(i + 1);
+    if (pushedIn(cheese, board, risen)) return sure(i + 1);
     if (!risen && reached(state, board, lines)) return sure(i + 1, { done: true });
   }
   return sure(moves.length);
@@ -226,7 +226,7 @@ function survived(state: Seen, moves: readonly LineMove[]) {
   for (const [i, move] of moves.entries()) {
     board = lockFast(board, { ...move.piece, y: move.piece.y - risen }).board;
     risen += move.tanked;
-    const rise = risen + refill(cheese, garbageRows(board) + risen);
+    const rise = risen + pushedIn(cheese, board, risen);
     // Out of an empty hold comes the next piece, so that turn takes two.
     next += move.held && !stored ? 2 : 1;
     stored ||= move.held;
@@ -237,6 +237,14 @@ function survived(state: Seen, moves: readonly LineMove[]) {
     if (!enters || stackHeight(board) + rise > HEIGHT) return i;
   }
   return moves.length;
+}
+
+/** How much of the plan `moves` can be promised, whatever holes and pieces come. */
+function sureOf(state: Seen, moves: readonly LineMove[]) {
+  const plan = certain(state, moves);
+  // The move after which the game may be over still goes as planned.
+  const count = survived(state, moves.slice(0, plan.count)) + 1;
+  return count < plan.count ? { count, more: false, done: false } : plan;
 }
 
 const total = (moves: readonly LineMove[]) =>
@@ -264,18 +272,19 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const my = mine.moves[0];
   const their = best.moves[0];
   const facts: Fact[] = [];
-  const plan = certain(state, best.moves);
+  const plan = sureOf(state, best.moves);
   const sure = best.moves.slice(0, plan.count);
   if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW) {
     const [pieces, alive] = [mine.moves.length, survived(state, sure)];
     if (alive >= pieces) facts.push({ kind: "topOut", pieces, alive });
   }
 
-  const { count: mineSure, done } = certain(state, mine.moves);
+  const { count: mineSure, done, more } = certain(state, mine.moves);
   const { ends } = state;
   // The goal ends the run, so nothing else counts once a plan reaches it, but
   // for what the drill is scored on.
-  if (plan.done && !ends?.scores) {
+  const near = plan.done && plan.count <= FINISH_SOON;
+  if (near && !ends?.scores) {
     if (!done || plan.count < mineSure) facts.push({ kind: "finish", at: plan.count - 1 });
     return facts;
   }
@@ -318,7 +327,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
 
   const mineGaps = gaps(mineBoard, my.tanked);
   const bestGaps = gaps(bestBoard, their.tanked);
-  const pushed = [mineBoard, bestBoard].some((b) => refill(state.cheese, garbageRows(b)));
+  const pushed = [mineBoard, bestBoard].some((b) => pushedIn(state.cheese, b));
   if (loss > MEDIUM_GAP && !pushed && mineGaps !== null && bestGaps !== null) {
     const cells = mineGaps - bestGaps;
     if (cells > 0) facts.push({ kind: "hole", cells });
@@ -328,11 +337,11 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     if (open.length - left.length >= NO_FIT)
       facts.push({ kind: "noFit", types });
   }
-  const last = ends && (plan.done || piecesLeft(state) <= best.moves.length);
+  const last = ends && (near || piecesLeft(state) <= best.moves.length);
   const gain = total(sure) - total(mine.moves);
   const kept = last ? facts.filter((f) => counts(f, ends, best.moves.length, gain)) : facts;
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
-  if (loss > LARGE_GAP && !kept.length && known && gain >= ATTACK_GAP)
+  if (loss > LARGE_GAP && !kept.length && known && !more && gain >= ATTACK_GAP)
     kept.push({ kind: "moreAttack", attack: total(sure), mine: total(mine.moves) });
   return kept;
 }
@@ -356,16 +365,31 @@ export function spot(board: FastBoard, { piece, spin, lines }: LineMove): Spot {
   return { tucked, row: twin ? lowest(piece) + 1 : null };
 }
 
+/** After how many pieces `line` surely reaches the goal of the run, if it does. */
+function goalAt(state: Seen, { moves }: Line) {
+  const { done, count } = certain(state, moves);
+  return done && !state.ends?.scores ? count : Infinity;
+}
+
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
   state: Seen,
   { landing: piece, held, spin, index }: Placement,
   opts: Partial<SearchOptions>,
 ): Verdict | null {
-  const mine = scoreMove(state, { piece, held, spin }, opts);
+  const move = { piece, held, spin };
+  let mine = scoreMove(state, move, opts);
   if (!mine) return null;
   const { lines } = searchLines(state, opts);
-  const best = lines[0]?.score > mine.score ? lines[0] : mine;
+  const top = lines[0];
+  const depth = top.moves.length;
+  if (top.score > DONE_ABOVE && goalAt(state, mine) > depth) {
+    const wide = scoreMove(state, move, { ...opts, depth, width: WIDE });
+    if (wide && wide.score > DONE_ABOVE) mine = wide;
+  }
+  const first = goalAt(state, mine);
+  const asSoon = first < Infinity && first <= goalAt(state, top);
+  const best = top.score > mine.score && !asSoon ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   // When only the best line is seen to reach the goal, mine takes a piece more
@@ -377,7 +401,7 @@ function compare(
   // The text says where the player's piece went, not which clear it made.
   const yours = spot(state.board, { ...mine.moves[0], spin: null });
   const theirs = spot(state.board, best.moves[0]);
-  const { count, more } = certain(state, best.moves);
+  const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
   const good = [best, ...lines.filter((line) => line !== best)]
     .filter((line) => best.score - line.score <= AS_GOOD)
@@ -395,7 +419,8 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   const depth = Math.min(opts.depth ?? DEFAULT_OPTIONS.depth, left);
   const { ends } = state;
   if (!ends || ends.scores) return { state, opts: { ...opts, depth } };
-  if (hasGoal(ends)) state.reached = (board, lines) => reached(state, board, lines);
+  if (hasGoal(ends)) state.reached = (board, lines, pieces) =>
+      pieces <= FINISH_SOON && reached(state, board, lines);
   else if (left === depth) state.finalPieces = left;
   return { state, opts: { ...opts, depth } };
 }
