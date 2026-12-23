@@ -27,6 +27,10 @@ export type DrillDef = {
   structure?: StructureKind;
   /** Shows a pacer; sessions below it do not count for gates with minPps. */
   targetPps?: number;
+  /** `targetPps` becomes the next rank's average PPS (see `forPlayer`). */
+  pace?: "next";
+  /** Results compare the run with the next rank (see `rankLine`). */
+  compare?: true;
   /** The first condition reached completes the drill. */
   end: {
     pieces?: number;

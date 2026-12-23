@@ -4,6 +4,8 @@ import type { DrillDef } from "../core/drill";
 import { findDrill } from "../core/drillLookup";
 import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
+import type { Rank } from "../core/curriculum";
+import { forPlayer, playerRank } from "../core/rankGoals";
 import { createRun, finishRun } from "../core/drillRun";
 import { saveMoment } from "../core/harvest";
 import type { MomentResult } from "../core/harvest";
@@ -43,10 +45,12 @@ export function DrillScreen({
   const [current, setCurrent] = useState(settings);
   const [dialog, setDialog] = useState(false);
   const raw = found?.drill;
+  // A rank picker can replace this later.
+  const rank = useMemo(() => playerRank(readProgress()), []);
   // Calibrate once so the intro and every run share one bot.
   const drill = useMemo(
-    () => raw && calibrateDrill(raw, readProgress()),
-    [raw],
+    () => raw && calibrateDrill(forPlayer(raw, rank), readProgress()),
+    [raw, rank],
   );
   if (!found || !drill) return null;
   const { stage } = found;
@@ -88,6 +92,7 @@ export function DrillScreen({
           key={attempt}
           def={drill}
           stage={stage}
+          rank={rank}
           settings={current}
           onSettingsChange={setCurrent}
           onRetry={() => setAttempt((n) => n + 1)}
@@ -102,6 +107,7 @@ export function DrillScreen({
 function DrillRun({
   def,
   stage,
+  rank,
   settings: initial,
   onSettingsChange,
   onRetry,
@@ -110,6 +116,7 @@ function DrillRun({
 }: {
   def: DrillDef;
   stage: Stage;
+  rank: Rank;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onRetry: () => void;
@@ -236,6 +243,7 @@ function DrillRun({
         <DrillResults
           session={session}
           stage={stage}
+          rank={rank}
           outcome={outcome}
           before={run.before}
           onRetry={onRetry}

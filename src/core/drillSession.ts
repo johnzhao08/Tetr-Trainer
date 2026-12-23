@@ -9,6 +9,7 @@ import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import { playStats } from "./playStats";
 import type { MetricId, SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
 import { encodeReplay } from "./replayFormat";
@@ -80,8 +81,9 @@ export class DrillSession {
   // and `lockedAt[i]` is placement i's drill time when it locked.
   private discarded = 0;
   private lockedAt: number[] = [];
-  // The board before each lock, for structure cues (see structureCount.ts).
+  // The boards around each lock, for structure cues and play stats.
   private befores: Board[] = [];
+  private afters: Board[] = [];
 
   constructor(
     readonly def: DrillDef,
@@ -108,6 +110,7 @@ export class DrillSession {
       this.reviews[placement.index] = review;
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
       this.befores[placement.index] = before;
+      this.afters[placement.index] = after;
       const { cleared } = placement;
       if (def.quadsOnly && cleared >= 1 && cleared <= 3)
         this.violations.push({
@@ -195,6 +198,7 @@ export class DrillSession {
     this.discarded = 0;
     this.lockedAt = [];
     this.befores = [];
+    this.afters = [];
     this.reviews = [];
     this.violations = [];
     this.status = "playing";
@@ -221,6 +225,7 @@ export class DrillSession {
     // The restored position is worth the drill time of the last kept lock.
     this.lockedAt.length = pieces;
     this.befores.length = pieces;
+    this.afters.length = pieces;
     this.discarded = this.game.elapsedMs - (this.lockedAt[pieces - 1] ?? 0);
     this.status = "playing";
     this.endReason = null;
@@ -317,6 +322,17 @@ export class DrillSession {
       maxB2b: state.stats.maxB2b,
       violations: this.violations.length,
       cancelled: state.stats.cancelled,
+      // Only placements whose boards were seen at lock time can be measured.
+      ...playStats(
+        log
+          .filter((p) => this.afters[p.index])
+          .map((p) => ({
+            ...p,
+            before: this.befores[p.index],
+            after: this.afters[p.index],
+            atMs: this.lockedAt[p.index],
+          })),
+      ),
     };
     if (this.def.end.opponentKO)
       out.win = this.endReason === "opponentKO" ? 1 : 0;

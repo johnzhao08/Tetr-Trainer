@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Stage } from "../core/curriculum";
+import type { Rank, Stage } from "../core/curriculum";
 import type { Board } from "../core/board";
 import type { Outcome } from "../core/drillRun";
 import type { MomentResult } from "../core/harvest";
@@ -15,6 +15,7 @@ import {
 import { recommendedStage } from "../core/curriculum";
 import { drillPassed, firstUnpassedDrill } from "../core/level";
 import { METRIC_INFO } from "../core/progress";
+import { rankLine } from "../core/rankGoals";
 import { DrillGates, GateBars } from "./GateBars";
 import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
@@ -32,9 +33,12 @@ export function DrillResults({
   onPractise,
   onNext,
   onHome,
+  rank = "B",
 }: {
   session: DrillSession;
   stage: Stage;
+  /** The player's rank; results compare with the one above. */
+  rank?: Rank;
   outcome: Outcome;
   /** Board before each placement, by placement index. */
   before: readonly Board[];
@@ -78,6 +82,9 @@ export function DrillResults({
             {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
           </span>
         </div>
+        {rankLine(def, metrics, rank).map((line) => (
+          <p key={line} className="step-note">{line}</p>
+        ))}
         <DrillGates
           stage={stage}
           drillId={def.id}

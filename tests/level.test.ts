@@ -49,7 +49,7 @@ describe("firstUnpassedDrill", () => {
   const [flat, flatPace, sprint, quads, noHold, clean] = stage.drills;
 
   const opened = () =>
-    [flat, flatPace, sprint].reduce((p, d, i) => add(p, d.id, i - 9, {}), emptyProgress());
+    [flat, flatPace, sprint].reduce((p, d, i) => add(p, d.id, 20 + i, {}), emptyProgress());
 
   it("starts at the first drill with no history", () => {
     expect(firstUnpassedDrill(emptyProgress(), stage)).toBe(flat);
