@@ -16,7 +16,7 @@ function results(id: string) {
   const html = renderToString(
     createElement(DrillResults, {
       session, stage, before: [], onRetry: noop, onRetryFrom: noop, onHome: noop,
-      onPractise: () => "none",
+      onPractise: () => "none" as const,
       outcome: { progress: emptyProgress(), priorBest: null, newBest: false, assisted: false, saved: true },
     }),
   ).replace(/<!-- -->/g, "");
