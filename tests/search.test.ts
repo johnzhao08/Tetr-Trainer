@@ -192,16 +192,25 @@ it("lands garbage due at the very moment of the lock", () => {
   expect(best(s).moves[0].tanked).toBe(3);
 });
 
-it("adds up a fractional pace like the game's clock does", () => {
+it("lands garbage due at the moment of a lock like the game, whatever the rounding", () => {
   const [lockAt, msPerPiece] = [210000, 1000 / 2.4];
-  let fourth = lockAt;
-  for (let i = 0; i < 3; i++) fourth += msPerPiece;
-  expect(fourth).toBeLessThan(lockAt + 3 * msPerPiece);
-  // Due a hair after the fourth lock, so it waits for the fifth.
   const readyAt = lockAt + 3 * msPerPiece;
   const s = state([], { lockAt, msPerPiece, incoming: [{ lines: 3, readyAt }] });
-  const rose = best(s).moves.map((m) => m.tanked);
-  expect(rose.slice(0, 5)).toEqual([0, 0, 0, 0, 3]);
+  const { moves } = best(s);
+  expect(moves.map((m) => m.tanked).slice(0, 5)).toEqual([0, 0, 0, 3, 0]);
+  const game = new Game(1);
+  game.state.queue = [...s.queue, ...game.state.queue];
+  game.state.active = spawn(s.current);
+  game.tick(lockAt);
+  game.receive(3, 3 * msPerPiece);
+  const waiting = moves.slice(0, 5).map((m, i) => {
+    if (i) game.tick(msPerPiece);
+    // The clock is a hair early for the fourth piece.
+    if (i === 3) expect(game.elapsedMs).toBeLessThan(readyAt);
+    expect(game.placeAt(m.piece, m.held, m.spin)).toBe(true);
+    return pendingLines(game.state.incoming);
+  });
+  expect(waiting).toEqual([3, 3, 3, 0, 0]);
 });
 
 it("raises the garbage multiplier with the clock, like the real game", () => {
