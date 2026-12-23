@@ -120,6 +120,8 @@ export class Game {
   listenToLocks(listener?: Game["onLock"]) {
     this.onLock = listener;
   }
+  /** True when the rules forbid hold for the whole game. */
+  noHold = false;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();
@@ -539,7 +541,7 @@ export class Game {
       const allowed = this.lockAllowedAt();
       if (this.time < allowed - FRAME_EPS) this.dropAt = allowed;
       else this.lockPiece(p, { hard: true });
-    } else if (action === "hold" && this.state.canHold) {
+    } else if (action === "hold" && this.state.canHold && !this.noHold) {
       const old = this.state.hold;
       this.state.hold = p.type;
       this.state.canHold = false;
@@ -562,7 +564,7 @@ export class Game {
   placeAt(pose: Piece, held: boolean, spin: Spin): boolean {
     const s = this.state;
     if (s.status !== "playing" || !s.active) return false;
-    if (held && !s.canHold) return false;
+    if (held && (!s.canHold || this.noHold)) return false;
     const type = held ? (s.hold ?? s.queue[0]) : s.active.type;
     if (type !== pose.type || collides(s.board, pose)) return false;
     // Key by (x,y) pairs: a flat x + y * WIDTH key aliases off-board cells.
@@ -614,7 +616,14 @@ export class Game {
       landing,
       this.pieceStart?.type === p.type ? this.pieceStart : undefined,
     );
-    const view = playerView(this.state, this.time, this.options);
+    const placed = this.log.map((entry) => entry.type);
+    const view = playerView(
+      this.state,
+      placed,
+      this.time,
+      this.options,
+      this.noHold,
+    );
     this.history.push({
       state: structuredClone(this.state),
       rng: this.rng,

@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { emptyBoard, TYPES } from "../src/core/board";
 import type { Tetromino } from "../src/core/board";
 import { toFast } from "../src/core/fastBoard";
+import { findDrill } from "../src/core/drillLookup";
+import { DrillSession } from "../src/core/drillSession";
 import { Game } from "../src/core/game";
 import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
 import { PuzzleSession } from "../src/core/puzzle";
@@ -9,6 +11,7 @@ import { defaultSettings } from "../src/core/settings";
 import type { Action } from "../src/core/settings";
 import { toSearch } from "../src/core/playerView";
 import type { PlayerView } from "../src/core/playerView";
+import { VisionGame } from "../src/core/visionGame";
 
 function watch(seed: number) {
   const game = new Game(seed);
@@ -144,10 +147,54 @@ it("does not reveal what a fixed queue holds after the previews", () => {
   expect(views[1].unseen).toEqual(views[0].unseen);
 });
 
+/** The view as `game` drops its first piece. */
+function firstView(game: Game) {
+  let seen!: PlayerView;
+  game.listenToLocks(({ view }) => (seen = view));
+  press(game, "hardDrop");
+  return seen;
+}
+
+it("tells only what the player could count, whatever is hidden", () => {
+  // The two games show the same six pieces but would deal different ones next.
+  const [a, b] = [8, 41].map((seed) =>
+    firstView(new VisionGame(seed, defaultSettings(), emptyBoard(), ["T"], 9)));
+  expect(a.queue.join("")).toBe("ISLZO");
+  expect([a.unseen, b]).toEqual([["J"], a]);
+  const swapped = (at: number, type: Tetromino) => {
+    const game = new Game(8);
+    game.state.queue[at] = type;
+    return firstView(game);
+  };
+  const plain = firstView(new Game(8));
+  expect(swapped(5, "O")).toEqual(plain); // Out of sight.
+  // Two of a type among six pieces is no bag, so nothing can be counted.
+  expect(swapped(0, plain.queue[1]).unseen).toEqual(TYPES);
+});
+
 it("knows when the rules forbid hold", () => {
   expect(puzzleView("OLJTZIS").canHold).toBe(true);
   expect(puzzleView("OLJTZIS", false).canHold).toBe(false);
+  const drill = findDrill("no-hold-40l")!.drill;
+  const session = new DrillSession(drill, 8, defaultSettings());
+  expect(firstView(session.game).canHold).toBe(false);
+  session.restart();
+  expect(firstView(session.game).canHold).toBe(false);
+  const vision = new VisionGame(8, defaultSettings(), emptyBoard(), ["T"], 9);
+  vision.noHold = true;
+  expect(firstView(vision).canHold).toBe(false);
   const { game, views } = watch(9);
   press(game, "hold", "hardDrop");
   expect(views[0].canHold).toBe(true); // Used this turn, not forbidden.
+});
+
+it("refuses hold in a game that forbids it", () => {
+  const game = new Game(8);
+  game.noHold = true;
+  const before = start(game);
+  press(game, "hold");
+  expect(start(game)).toEqual(before);
+  const next = { type: game.state.queue[0], x: 3, y: 1, rotation: 0 } as const;
+  expect(game.placeAt(next, true, null)).toBe(false);
+  expect(start(game)).toEqual(before);
 });

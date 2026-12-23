@@ -114,11 +114,18 @@ it("is forbidden on the first move only when canHold is false", () => {
   expect(scoreMove(s, firstMoves(s).find((m) => m.held)!)).toBeNull();
 });
 
-it("never holds when the rules forbid it", () => {
-  const s = state(WELL, { current: "O", hold: "I", canHold: false, noHold: true });
-  expect(best(s).moves).toHaveLength(6);
-  for (const line of searchLines(s).lines)
-    expect(line.moves.some((m) => m.held)).toBe(false);
+it("never holds when the rules forbid it, whatever canHold says", () => {
+  const forbid = (hold: "I" | null, canHold: boolean) =>
+    state(WELL, { current: "O", hold, canHold, noHold: true });
+  for (const s of [forbid("I", false), forbid("I", true), forbid(null, true)]) {
+    expect(best(s).moves).toHaveLength(6);
+    for (const line of searchLines(s, { moves: 99 }).lines)
+      expect(line.moves.some((m) => m.held)).toBe(false);
+    const allowed = { ...s, canHold: true, noHold: false };
+    const held = heldFirst(allowed)[0].moves[0];
+    expect(scoreMove(allowed, held)).not.toBeNull();
+    expect(scoreMove(s, held)).toBeNull();
+  }
 });
 
 it("does not list a swap with a stored piece of the same type", () => {
@@ -175,6 +182,18 @@ it("lands garbage due at the very moment of the lock", () => {
   const at = 1000 / 30; // Taking a pace off and adding it back misses this.
   const s = state([], { lockAt: at, incoming: [{ lines: 3, readyAt: at }] });
   expect(best(s).moves[0].tanked).toBe(3);
+});
+
+it("adds up a fractional pace like the game's clock does", () => {
+  const [lockAt, msPerPiece] = [210000, 1000 / 2.4];
+  let fourth = lockAt;
+  for (let i = 0; i < 3; i++) fourth += msPerPiece;
+  expect(fourth).toBeLessThan(lockAt + 3 * msPerPiece);
+  // Due a hair after the fourth lock, so it waits for the fifth.
+  const readyAt = lockAt + 3 * msPerPiece;
+  const s = state([], { lockAt, msPerPiece, incoming: [{ lines: 3, readyAt }] });
+  const rose = best(s).moves.map((m) => m.tanked);
+  expect(rose.slice(0, 5)).toEqual([0, 0, 0, 0, 3]);
 });
 
 it("raises the garbage multiplier with the clock, like the real game", () => {
