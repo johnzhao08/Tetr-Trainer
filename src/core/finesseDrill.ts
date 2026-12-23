@@ -36,6 +36,8 @@ export class FinesseDrill extends Game {
     readonly mode: FinesseMode = { length: 20, hints: true, use180: true },
   ) {
     super(seed, settings);
+    this.noHold = true;
+    this.previews = 3;
     // Game.restart runs before fields exist; run it again now they do.
     this.restart(seed);
   }
@@ -66,7 +68,6 @@ export class FinesseDrill extends Game {
     this.results = [];
     this.down = new Set();
     this.targetRng = seed >>> 0 || 1;
-    this.state.canHold = false;
     this.nextTarget();
   }
 
@@ -107,7 +108,6 @@ export class FinesseDrill extends Game {
     });
     super.keyDown(action);
     this.state.board = emptyBoard();
-    this.state.canHold = false;
     this.nextTarget();
     if (this.done) {
       this.pause();

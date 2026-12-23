@@ -22,6 +22,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, storage } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useBotPlanner } from "./useBotPlanner";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -138,6 +139,7 @@ function DrillRun({
     // A fresh run like Retry, since the last one may have changed the rank.
     onRestart: onRetry,
   });
+  useBotPlanner(session.game);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const runId = useRef<string | null>(null);
@@ -192,7 +194,7 @@ function DrillRun({
                 <PiecePreview type={state.hold} muted={!state.canHold || !!def.noHold} />
               </div>
               <div className={garbageOn ? "board-wrap with-meter" : "board-wrap"}>
-                {garbageOn && <IncomingMeter state={state} />}
+                {garbageOn && <IncomingMeter state={state} now={session.game.elapsedMs} />}
                 <div
                   className="board-frame"
                   ref={board}

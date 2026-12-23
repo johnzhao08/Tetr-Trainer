@@ -94,6 +94,7 @@ export class DrillSession {
       ...def.options,
       ...this.seeded(seed),
     });
+    this.game.noHold = !!def.noHold;
     this.game.onLock = ({ before, after, placement }) => {
       const base = reviewPlacement(before, after, {
         cleared: placement.cleared,
