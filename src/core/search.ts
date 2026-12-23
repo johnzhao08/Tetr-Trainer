@@ -14,7 +14,7 @@ import type { Weights } from "./evaluate";
 import { hashBoard, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
-import { garbageMultiplierAt, settleAttack } from "./incoming";
+import { garbageMultiplierAt, isReady, settleAttack } from "./incoming";
 import type { GarbageRamp, Incoming } from "./incoming";
 
 /** `queue` holds the visible previews only. */
@@ -110,7 +110,7 @@ type Node = Pick<
 function land(queue: Incoming[], now: number, cap: number): number {
   let landed = 0;
   for (const entry of queue) {
-    if (entry.readyAt > now) continue;
+    if (!isReady(entry, now)) continue;
     const rows = Math.min(entry.lines, cap - landed);
     entry.lines -= rows;
     landed += rows;

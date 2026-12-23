@@ -114,6 +114,9 @@ export const newGarbageRng = (seed: number): GarbageRng => ({
 export const pendingLines = (queue: readonly Incoming[]) =>
   queue.reduce((sum, entry) => sum + entry.lines, 0);
 
+/** Whether a packet can land. Times are sums, so they may be off by a hair. */
+export const isReady = ({ readyAt }: Incoming, now: number) => readyAt <= now + 1e-6;
+
 /** The meter starts to fill a packet this long before it is ready. */
 const METER_LEAD_MS = 1000;
 /** How full the meter shows a packet at game time `now`; 1 can land. */
@@ -124,7 +127,7 @@ export const readiness = ({ readyAt }: Incoming, now: number) =>
 export function incomingText(queue: readonly Incoming[], now: number): string {
   const lines = pendingLines(queue);
   if (!lines) return "No garbage incoming";
-  const later = queue.filter((entry) => entry.readyAt > now);
+  const later = queue.filter((entry) => !isReady(entry, now));
   const ready = lines - pendingLines(later);
   // Rounded up, so a packet that is not ready never says 0.0 s.
   const wait = (ms: number) => (Math.ceil(ms / 100) / 10).toFixed(1);
@@ -207,7 +210,7 @@ export function dealGarbage(
   // blocking.
   for (let i = 0; i < queue.length && rows.length < cap; ) {
     const entry = queue[i];
-    if (entry.readyAt > now) {
+    if (!isReady(entry, now)) {
       i++;
       continue;
     }
