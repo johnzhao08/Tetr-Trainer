@@ -17,16 +17,18 @@ export function createJudge(
     pauseMs: 100,
   });
   return {
+    /** Undefined when dropped, null when the move cannot be judged. */
     judge: (view: PlayerView, placement: Placement, msPerPiece: number) =>
       asker
         .ask({ view, placement, msPerPiece })
-        .then((reply) => (reply && "verdict" in reply ? reply.verdict : null)),
+        .then((reply) => (reply && "verdict" in reply ? reply.verdict : undefined)),
     best: (view: PlayerView, msPerPiece: number) =>
       asker
         .ask({ view, msPerPiece })
         .then((reply) => (reply && "best" in reply ? reply.best : null)),
     /** False while judging would hold up the page. */
     offThread: asker.offThread,
+    drop: asker.drop,
     dispose: asker.dispose,
   };
 }

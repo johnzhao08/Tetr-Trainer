@@ -33,9 +33,14 @@ export function useCoach(
   // After every render: a lock, a rewind or an answer may leave work to do.
   useEffect(() => {
     const current = judge.current;
-    if (!current || busy.current) return;
+    if (!current) return;
     // Judging takes too long to do it here during play; the results can wait.
-    if (playing && !current.offThread()) return;
+    // Only the judging is dropped: nobody asked for a best move yet.
+    if (playing && !current.offThread()) {
+      if (busy.current) current.drop();
+      return;
+    }
+    if (busy.current) return;
     const entry = log.next();
     if (!entry) return;
     busy.current = true;
@@ -43,7 +48,7 @@ export function useCoach(
     void current.judge(view, placement, msPerPiece).then((verdict) => {
       if (judge.current !== current) return;
       busy.current = false;
-      log.settle(entry, verdict);
+      if (verdict !== undefined) log.settle(entry, verdict);
       setJudged((n) => n + 1);
     });
   });

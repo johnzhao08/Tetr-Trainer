@@ -5,7 +5,7 @@ import type { LineMove } from "./search";
 import type { Fact, Spot, Verdict } from "./verdict";
 
 export const FACT_LABELS: Record<Fact["kind"], string> = {
-  topOut: "Moves that led to a top out", payoff: "Big attacks missed",
+  topOut: "Moves that led to a top out", finish: "Quicker finishes missed", payoff: "Big attacks missed",
   tanked: "Garbage you could have held back",
   brokeB2b: "Back-to-back chains broken",
   wastedT: "T pieces used without a clearing spin", buriedHole: "Garbage holes covered",
@@ -17,6 +17,7 @@ export const FACT_LABELS: Record<Fact["kind"], string> = {
 /** What to do about each kind of leak. */
 export const FACT_TIPS: Record<Fact["kind"], string> = {
   topOut: "Keep the stack low and clear lines early when it gets tall.",
+  finish: "Look for the move that reaches the goal, and play toward it.",
   payoff: "Build toward a quad or T-spin double a few pieces ahead.",
   tanked: "Clear a line when garbage is about to rise, to hold it back.",
   brokeB2b: "While a chain is running, clear with a quad or a spin.",
@@ -121,7 +122,14 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "topOut":
       return [
         `${after} tops out within ${count(fact.pieces, "piece")}.`,
-        `The better plan is still alive after ${count(best.length, "piece")}.`,
+        `The better plan is still alive after ${count(fact.alive, "piece")}.`,
+      ];
+    case "finish":
+      return [
+        put,
+        fact.at
+          ? `The best plan found finishes the run on your ${ordinal(fact.at + 1)} piece from here. After your move, it takes longer.`
+          : "This finishes the run right away.",
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
@@ -205,7 +213,7 @@ export function advice(
     footprint(my.piece) === footprint(better.piece);
   // The words for the place would be the same ones, so say what differs.
   const instead = same && clearingSpin(my) && !clearingSpin(better)
-    ? `Put the ${my.piece.type} in the same place, but rotate it before its last move, so that it is no spin`
+    ? `${better.held ? "Hold, then put" : "Put"} the ${my.piece.type} in the same place, but rotate it before its last move, so that it is no spin`
     : placeText(better, v);
   return { did, instead, why };
 }
