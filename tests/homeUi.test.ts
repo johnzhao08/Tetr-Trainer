@@ -15,7 +15,7 @@ const home = (tab: HomeTab) =>
       tab, onTab: noop, freeplayActive: false, onFreeplay: noop, onOpen: noop,
       instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
       onDrill: noop, onVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop,
-      onSettings: noop,
+      onSettings: noop, onSpinVision: noop,
     }),
   );
 
