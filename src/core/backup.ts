@@ -6,10 +6,11 @@ import {
   writeStored,
 } from "./harvest";
 import type { PuzzleStore } from "./harvest";
-import { parsePlayer, PLAYER_KEY, savePlayer } from "./player";
+import { NO_PLAYER, parsePlayer, PLAYER_KEY, savePlayer } from "./player";
 import type { Player } from "./player";
 import {
   PROGRESS_KEY,
+  emptyProgress,
   exportProgress,
   importProgressCounted,
   saveProgress,
@@ -17,6 +18,7 @@ import {
 import type { ImportResult, Progress } from "./progress";
 import {
   TRAINING_KEY,
+  emptyTraining,
   exportTraining,
   importTraining,
   saveTraining,
@@ -57,6 +59,14 @@ export type BackupResult = {
   /** Null when the file has none: keep the current player. */
   player: Player | null;
 };
+
+/** What a reset writes: nothing saved, and no picked rank. */
+export const emptyData = () => ({
+  progress: emptyProgress(),
+  training: emptyTraining(),
+  puzzles: emptyPuzzleStore(),
+  player: NO_PLAYER,
+});
 
 /** Null when nothing usable was found; a bad file never replaces data. */
 export function importBackup(text: string): BackupResult | null {
