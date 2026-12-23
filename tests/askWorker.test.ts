@@ -69,7 +69,7 @@ describe("askWorker", () => {
     void asker.ask({ n: 2 }).then((n) => done.push(n!));
     await vi.advanceTimersByTimeAsync(4);
     expect(done).toEqual([]);
-    expect(vi.getTimerCount()).toBe(2);
+    expect(vi.getTimerCount()).toBe(1);
     await vi.advanceTimersToNextTimerAsync();
     expect(done).toEqual([1]);
     await vi.advanceTimersToNextTimerAsync();
