@@ -65,9 +65,10 @@ export function trendSeries(progress: Progress): {
   drills: WeekPoint[];
 } {
   const isFree = (s: SessionRecord) => s.drillId === FREEPLAY_ID;
+  const counted = progress.sessions.filter((s) => !s.assisted);
   return {
-    freeplay: weeklyTrend(progress.sessions.filter(isFree)),
-    drills: weeklyTrend(progress.sessions.filter((s) => !isFree(s))),
+    freeplay: weeklyTrend(counted.filter(isFree)),
+    drills: weeklyTrend(counted.filter((s) => !isFree(s))),
   };
 }
 

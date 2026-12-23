@@ -17,6 +17,8 @@ export type PlayerView = {
   hold: Tetromino | null;
   /** False only when the rules forbid hold; a turn starts with it ready. */
   canHold: boolean;
+  /** Set only mid-turn after a hold: `canHold` is then false for this turn alone. */
+  noHold?: boolean;
   queue: Tetromino[];
   /** What the 7-bag can still deal after the previews, in TYPES order. */
   unseen: readonly Tetromino[];
@@ -62,6 +64,33 @@ export function playerView(
     // From an empty hold, the piece that came out was the next preview.
     if (hold === null) queue = [active, ...queue];
   }
+  const canHold = !noHold && (state.canHold || state.usedHold);
+  const turn = { current, hold, queue, canHold };
+  return viewOf(state, placed, ms, options, turn);
+}
+
+/** `state` as it stands mid-turn, with any hold this turn left in place. */
+export function liveView(
+  state: GameState,
+  placed: readonly Tetromino[],
+  ms: number,
+  options: GameOptions,
+  noHold: boolean,
+): PlayerView {
+  const { hold, queue, usedHold } = state;
+  const canHold = !noHold && state.canHold;
+  const turn = { current: state.active!.type, hold, queue, canHold };
+  const view = viewOf(state, placed, ms, options, turn);
+  return usedHold && !noHold ? { ...view, noHold: false } : view;
+}
+
+function viewOf(
+  state: GameState,
+  placed: readonly Tetromino[],
+  ms: number,
+  options: GameOptions,
+  { current, hold, queue, canHold }: Pick<PlayerView, "current" | "hold" | "queue" | "canHold">,
+): PlayerView {
   const previews = queue.slice(0, PREVIEWS);
   const seen = [...placed, current, ...(hold ? [hold] : []), ...previews];
   // Pieces added by hand break the bags, so then nothing can be counted.
@@ -72,7 +101,7 @@ export function playerView(
   return {
     ...{ board, current, hold, b2b, combo, pieces, openerPhase, garbageCap },
     queue: previews,
-    canHold: !noHold && (state.canHold || state.usedHold),
+    canHold,
     unseen: counted ? leftInBag(seen) : TYPES,
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
@@ -87,7 +116,7 @@ export const toSearch = (
 ): SearchState => ({
   ...view,
   board: toFast(board),
-  noHold: !view.canHold,
+  noHold: view.noHold ?? !view.canHold,
   lockAt,
   msPerPiece,
 });

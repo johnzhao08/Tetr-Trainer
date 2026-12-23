@@ -38,7 +38,7 @@ import { Bot } from "./bot";
 import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
-import { playerView } from "./playerView";
+import { liveView, playerView } from "./playerView";
 import type { PlayerView } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
@@ -125,6 +125,12 @@ export class Game {
   }
   /** True when the rules forbid hold for the whole game. */
   noHold = false;
+  /** What the player can see right now; null once there is no piece in play. */
+  view(): PlayerView | null {
+    if (!this.state.active) return null;
+    const placed = this.log.map((entry) => entry.type);
+    return liveView(this.state, placed, this.time, this.options, this.noHold);
+  }
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();

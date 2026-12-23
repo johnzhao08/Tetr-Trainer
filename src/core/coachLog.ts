@@ -1,10 +1,17 @@
 // The placements of a run, waiting for the coach's verdicts.
-import type { Placement } from "./game";
+import type { Game, Placement } from "./game";
 import type { PlayerView } from "./playerView";
 import type { Verdict } from "./verdict";
 
 /** The pace the search assumes is kept within what a player can really do. */
 const [FASTEST, SLOWEST] = [200, 3000];
+
+/** A long freeplay game keeps only its newest placements. */
+export const FREEPLAY_KEPT = 300;
+
+/** The pace the search assumes, from the average over `pieces` so far. */
+export const paceOf = (elapsedMs: number, pieces: number) =>
+  Math.min(SLOWEST, Math.max(FASTEST, elapsedMs / pieces));
 
 export type CoachEntry = {
   view: PlayerView;
@@ -15,19 +22,21 @@ export type CoachEntry = {
 };
 
 export class CoachLog {
-  /** By placement index. */
+  /** Consecutive placements, oldest first. */
   entries: CoachEntry[] = [];
+  constructor(private readonly kept = Infinity) {}
 
   /** `elapsedMs` is the run's time at this lock. */
   add(view: PlayerView, placement: Placement, elapsedMs: number) {
-    const pace = elapsedMs / (placement.index + 1);
-    const msPerPiece = Math.min(SLOWEST, Math.max(FASTEST, pace));
+    const msPerPiece = paceOf(elapsedMs, placement.index + 1);
     this.truncate(placement.index);
     this.entries.push({ view, placement, msPerPiece, verdict: undefined });
+    if (this.entries.length > this.kept) this.entries.shift();
   }
   /** Keep only the first `pieces`, after an undo, retry or restart. */
   truncate(pieces: number) {
-    if (pieces < this.entries.length) this.entries.length = pieces;
+    const keep = Math.max(0, pieces - (this.entries[0]?.placement.index ?? 0));
+    if (keep < this.entries.length) this.entries.length = keep;
   }
   /** The next entry to judge, which is also the ticket for its answer. */
   next(): CoachEntry | null {
@@ -35,6 +44,17 @@ export class CoachLog {
   }
   /** Ignores answers for entries that were since dropped or replaced. */
   settle(ticket: CoachEntry, verdict: Verdict | null) {
-    if (this.entries[ticket.placement.index] === ticket) ticket.verdict = verdict;
+    if (this.entries.includes(ticket)) ticket.verdict = verdict;
   }
+}
+
+/**
+ * Logs a game's locks until the returned function is called. After an undo or
+ * restart, `truncate` to the game's piece count.
+ */
+export function followGame(log: CoachLog, game: Game): () => void {
+  game.listenToLocks(({ view, placement }) =>
+    log.add(view, placement, game.elapsedMs),
+  );
+  return () => game.listenToLocks();
 }

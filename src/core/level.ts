@@ -20,7 +20,7 @@ export function recentSkill(
 ): { pps: number; app: number; runs: number } | null {
   const usable = progress.sessions
     // Freeplay is zero-gravity and unscored; it has its own trend chart.
-    .filter((s) => s.drillId !== FREEPLAY_ID)
+    .filter((s) => s.drillId !== FREEPLAY_ID && !s.assisted)
     .filter((s) => (s.metrics.pps ?? 0) > 0 && s.metrics.app !== undefined)
     .slice(-n);
   if (usable.length === 0) return null;
@@ -42,7 +42,7 @@ export function drillPassed(
     (g) => g.drillId === drill.id && g.label !== STRETCH,
   );
   if (gates.length > 0) return gates.every((g) => evaluateGate(progress, g).met);
-  return progress.sessions.some((s) => s.drillId === drill.id && s.completed);
+  return progress.sessions.some((s) => s.drillId === drill.id && s.completed && !s.assisted);
 }
 
 /** The first drill of the stage not yet passed; the first drill once all are. */
