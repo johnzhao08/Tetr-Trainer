@@ -1,8 +1,8 @@
 // Seeding the search above the stack is adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
-import { HEIGHT, spawn, TYPES, WIDTH } from "./board";
+import { HEIGHT, SHAPES, spawn, TYPES, WIDTH } from "./board";
 import type { Piece, Rotation, Tetromino } from "./board";
 import type { Spin } from "./attack";
-import { stackHeight } from "./fastBoard";
+import { FULL_ROW, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { TABLES } from "./reach";
 
@@ -62,21 +62,34 @@ const seen = new Uint8Array(POSES);
 const plain = new Uint8Array(POSES);
 const queue = new Int32Array(POSES);
 
-export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
+/**
+ * Whether a piece can enter. `rise` counts garbage lines that have come up but
+ * are not in `board`, so the piece enters that much lower on it.
+ */
+export function canSpawn({ rows }: FastBoard, type: Tetromino, rise = 0) {
+  const { x, y, rotation } = spawn(type);
+  return SHAPES[type][rotation].every(
+    ([dx, dy]) => !((rows[y - rise + dy] ?? FULL_ROW) & (1 << (x + dx))),
+  );
+}
+
+export function fastMoves(board: FastBoard, type: Tetromino, rise = 0): Move[] {
   const { rows } = board;
   const { cells, kicks } = TABLES[type];
+  const ceiling = HEIGHT - rise;
   const hits = (x: number, y: number, r: number) => {
     const o = cells[r];
     for (let i = 0; i < 8; i += 2) {
       const cx = x + o[i];
       const cy = y + o[i + 1];
-      if (cx < 0 || cx >= WIDTH || cy < 0 || cy >= HEIGHT) return true;
+      if (cx < 0 || cx >= WIDTH || cy < 0 || cy >= ceiling) return true;
       if (rows[cy] & (1 << cx)) return true;
     }
     return false;
   };
+  if (!canSpawn(board, type, rise)) return [];
   const start = spawn(type);
-  if (hits(start.x, start.y, 0)) return [];
+  start.y -= rise;
   seen.fill(0);
   plain.fill(0);
   let head = 0;
@@ -142,7 +155,7 @@ export function fastMoves(board: FastBoard, type: Tetromino): Move[] {
           const cx = x + dx;
           const cy = y + dy;
           const open =
-            cx >= 0 && cx < WIDTH && cy >= 0 && cy < HEIGHT &&
+            cx >= 0 && cx < WIDTH && cy >= 0 && cy < ceiling &&
             !(rows[cy] & (1 << cx));
           if (open) continue;
           corners++;

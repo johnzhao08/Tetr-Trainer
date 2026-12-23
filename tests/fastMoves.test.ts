@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { emptyBoard, lock, TYPES } from "../src/core/board";
-import type { Board } from "../src/core/board";
-import { hashBoard, lockFast, toFast } from "../src/core/fastBoard";
+import { emptyBoard, HEIGHT, lock, TYPES } from "../src/core/board";
+import type { Board, Tetromino } from "../src/core/board";
+import { FULL_ROW, hashBoard, lockFast, stackHeight, toFast } from "../src/core/fastBoard";
+import type { FastBoard } from "../src/core/fastBoard";
 import { fastMoves, footprint } from "../src/core/fastMoves";
 import { boardFromRows } from "../src/core/position";
 import { nextRandom } from "../src/core/rng";
@@ -11,13 +12,13 @@ import { boardOf, STRUCTURES } from "../src/core/structures";
 import match from "./fixtures/real-match.json";
 
 /** Seeded columns of random heights with holes, as in spins.test.ts. */
-function messy(seed: number, rows: number): Board {
+function messy(seed: number, rows: number, gaps = 0.25): Board {
   const rng = { rng: seed };
   const board = emptyBoard();
   for (let x = 0; x < 10; x++) {
     const h = 3 + Math.floor(nextRandom(rng) * (rows - 3));
     for (let y = 0; y < h; y++)
-      if (nextRandom(rng) > 0.25) board[y][x] = y % 3 ? "X" : "J";
+      if (nextRandom(rng) > gaps) board[y][x] = y % 3 ? "X" : "J";
   }
   return board;
 }
@@ -70,6 +71,30 @@ describe("fastMoves", () => {
     expect(cleared).toBeGreaterThan(100);
     expect(garbage).toBeGreaterThan(10);
     expect(allClears).toBeGreaterThan(0);
+  }, 30000);
+
+  it("moves as if garbage that has risen lay under the board", () => {
+    const list = (fast: FastBoard, type: Tetromino, rise: number, up: number) =>
+      fastMoves(fast, type, rise)
+        .map(({ piece, spin }) => {
+          const y = piece.y + up;
+          return `${footprint({ ...piece, y })} ${spin}`;
+        })
+        .sort();
+    // Loose stacks up to the ceiling let pieces climb all the way to it.
+    const loose = Array.from({ length: 40 }, (_, i) => messy(i, 23, 0.75));
+    for (const [i, board] of [...BOARDS, ...loose].entries())
+      for (const rise of [3, 8, 18]) {
+        const fast = toFast(board);
+        if (stackHeight(fast) + rise > HEIGHT) continue;
+        const raised = toFast(board);
+        raised.rows.copyWithin(rise, 0);
+        raised.rows.fill(FULL_ROW, 0, rise);
+        for (const type of TYPES)
+          expect(list(fast, type, rise, rise), `${i} ${type} ${rise}`).toEqual(
+            list(raised, type, 0, 0),
+          );
+      }
   }, 30000);
 
   it("hashes board cells and extra values apart", () => {
