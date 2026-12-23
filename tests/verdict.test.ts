@@ -198,9 +198,9 @@ it("promises only what the hole of new garbage cannot change", () => {
   expect(after(piece("T", 4, 1))).toEqual(["payoff"]);
   expect(after(piece("T", 4, 1), "mini")).toEqual([]);
   // The spin of a wasted T may not come either, so it is not promised.
-  const spun = move(piece("T", 8, 2, 1), { spin: "full", lines: 2 });
-  expect(facts(line(0, move(T)), line(1, wait, spun)))
-    .toEqual([{ kind: "wastedT", at: null, kept: false }]);
+  const spun = move(piece("T", 8, 2, 1), { spin: "full", lines: 2, attack: 4 });
+  expect(kinds(line(0, move(T)), line(1, wait, spun))).toEqual([]);
+  expect(kinds(line(0, move(T)), line(1, move(O), spun))).toEqual(["wastedT"]);
 });
 
 it("knows that a dig drill pushes new rows in", () => {
@@ -222,39 +222,65 @@ it("reports garbage that rose when it could have been held back", () => {
   expect(kinds(mine(1), best)).toEqual([]);
   expect(kinds(mine(3), line(1, move(FLAT_I, { tanked: 1 })))).toEqual([]);
   expect(kinds(mine(3), { ...best, score: 0.5 })).toEqual([]);
+  // Letting the same lines rise on the next piece holds nothing back.
+  const next = (tanked: number) => line(1, ...best.moves, move(O, { tanked }));
+  const waits = line(0, ...mine(3).moves, move(O));
+  expect(kinds(waits, next(3))).toEqual([]);
+  expect(facts(waits, next(1))).toEqual([rose]);
 });
 
 it("reports a back-to-back chain my clear ended", () => {
   const mine = line(0, move(O, { lines: 3 }));
   const best = line(1, move(FLAT_I));
-  const ended = { kind: "brokeB2b", chain: 1 };
+  const ended = { kind: "brokeB2b", chain: 1, at: null };
   expect(facts(mine, best, [], { b2b: 1 })).toEqual([ended]);
   expect(kinds(mine, best, [], { b2b: 0 })).toEqual([]);
   const both = line(1, move(FLAT_I, { lines: 3 }));
   expect(kinds(mine, both, [], { b2b: 1 })).toEqual([]);
 });
 
+it("blames a broken chain only on a plan that has a use for it", () => {
+  const chain = { b2b: 4 };
+  const mine = line(0, move(O, { lines: 1, attack: 5, surge: 4 }), move(FLAT_I));
+  const later = (over: Partial<LineMove>) => line(1, move(FLAT_I), move(O, over));
+  // It goes on with a clear that keeps the chain.
+  expect(facts(mine, later({ lines: 1, spin: "mini", b2b: 5 }), [], chain))
+    .toEqual([{ kind: "brokeB2b", chain: 4, at: 1 }]);
+  // Or it ends it as well, for nothing, or for the Surge I had already.
+  expect(kinds(mine, later({ lines: 1 }), [], chain)).toEqual([]);
+  expect(kinds(mine, later({ lines: 1, attack: 5, surge: 4 }), [], chain)).toEqual([]);
+  // Unless that brings in more than mine did by then.
+  expect(facts(mine, later({ lines: 3, attack: 8, surge: 4 }), [], chain))
+    .toContainEqual({ kind: "brokeB2b", chain: 4, at: 1 });
+});
+
 it("reports a T used without a clearing spin", () => {
   const mine = line(0, move(T));
-  const tsd = move(T, { spin: "full", lines: 2 });
+  const tsd = move(T, { spin: "full", lines: 2, attack: 4 });
   const best = line(1, move(FLAT_I), move(O), tsd);
   expect(facts(mine, best)).toEqual([{ kind: "wastedT", at: 2, kept: false }]);
-  const never = line(1, move(FLAT_I));
-  expect(facts(mine, never)).toEqual([{ kind: "wastedT", at: null, kept: false }]);
   expect(kinds(line(0, tsd), best)).toEqual([]);
   expect(kinds(mine, line(1, move(T)))).toEqual([]);
+  // No spin follows, so the T was not wasted on anything.
+  expect(kinds(mine, line(1, move(FLAT_I)))).toEqual([]);
+  // The next T does the same for me by then, or something else does more.
+  const [i, o] = [move(FLAT_I), move(O)];
+  expect(kinds(line(0, move(T), i, tsd), best)).toEqual([]);
+  expect(kinds(line(0, move(T), { ...o, lines: 2, attack: 3 }, { ...o, lines: 3, attack: 2 }), best))
+    .toEqual([]);
+  expect(kinds(line(0, move(T), i, o, tsd), best)).toEqual(["wastedT"]);
 });
 
 it("knows whether the wasted T itself would have waited in hold", () => {
   const [i, o] = [move(FLAT_I), move(O)];
-  const tsd = move(T, { spin: "full", lines: 2 });
+  const tsd = move(T, { spin: "full", lines: 2, attack: 4 });
   const held = (m: LineMove) => ({ ...m, held: true });
   const kept = (hold: Tetromino | null, mine: LineMove, ...best: LineMove[]) =>
     facts(line(0, mine), line(1, ...best), [], { hold })
       .flatMap((f) => (f.kind === "wastedT" ? [f.kept] : []));
-  // The current T goes into hold and comes back out for the spin, or stays.
+  // The current T goes into hold and comes back out for the spin.
   expect(kept("I", move(T), held(i), o, held(tsd))).toEqual([true]);
-  expect(kept(null, move(T), held(i), o)).toEqual([true]);
+  expect(kept(null, move(T), held(i), o, held(tsd))).toEqual([true]);
   // Another hold takes that T out first, or the spin uses a T from the queue.
   expect(kept("I", move(T), held(i), held(o), held(tsd))).toEqual([false]);
   expect(kept("I", move(T), held(i), o, tsd)).toEqual([false]);
@@ -271,15 +297,31 @@ it("reports a covered garbage hole", () => {
   const mine = line(0, move(piece("O", 8, 1)));
   const best = line(1, move(piece("O", 0, 1)));
   expect(facts(mine, best, DIG)).toEqual([
-    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 },
+    { kind: "buriedHole", rows: 2, before: 0, best: 0, cleared: 0 },
   ]);
   const dig = line(1, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }));
   expect(facts(mine, dig, DIG)).toContainEqual(
-    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
+    { kind: "buriedHole", rows: 2, before: 0, best: 0, cleared: 1 });
   // Both leave the hole covered just as deep.
   const covered = ["........OO", "........OO", ...DIG];
   expect(kinds(line(0, move(piece("O", 0, 1))),
     line(1, move(piece("O", 2, 1))), covered)).toEqual([]);
+  // One more on top of it is not what covered it.
+  expect(facts(line(0, move(piece("O", 8, 3))), line(1, move(piece("O", 0, 1))), covered))
+    .toEqual([{ kind: "buriedHole", rows: 4, before: 2, best: 2, cleared: 0 }]);
+});
+
+it("does not blame a covered hole that the better plan covers next", () => {
+  const O_AT = (x: number, y = 1) => move(piece("O", x, y));
+  const mine = line(0, O_AT(8), O_AT(0), O_AT(2));
+  const leaves = line(1, O_AT(0), O_AT(2), O_AT(4));
+  expect(kinds(mine, leaves, DIG)).toEqual(["buriedHole"]);
+  expect(kinds(mine, line(1, O_AT(0), O_AT(8), O_AT(8, 3)), DIG)).toEqual([]);
+  // Nor one that the next piece of my plan opens as well.
+  const covered = ["JJJJJJ..JJ", ...DIG];
+  const [open, side] = [move(piece("O", 6, 1), { lines: 1 }), O_AT(0, 2)];
+  expect(kinds(line(0, side, side), line(1, open, side), covered)).toEqual(["buriedHole"]);
+  expect(kinds(line(0, side, open), line(1, open, side), covered)).toEqual([]);
 });
 
 it("compares the same garbage hole before and after a clear", () => {
@@ -293,7 +335,7 @@ it("compares the same garbage hole before and after a clear", () => {
     .not.toContain("buriedHole");
   // The better move digs it, however deep the next hole is.
   expect(facts(line(0, cover), line(1, dig), under)).toContainEqual(
-    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
+    { kind: "buriedHole", rows: 2, before: 0, best: 0, cleared: 1 });
 });
 
 it("says nothing about a garbage row with two holes", () => {
@@ -324,7 +366,7 @@ it("counts the garbage that rises on the lock among the gaps", () => {
 it("does not call a clear small when it sends a lot", () => {
   const single = (attack: number) =>
     line(0, move(piece("O", 8, 0), { lines: 1, attack }));
-  const best = line(1, move(piece("O", 0, 1)));
+  const best = line(1, move(piece("O", 0, 1)), move(FLAT_I, { lines: 4, attack: 10 }));
   expect(kinds(single(2), best, ["JJJJJJJJ.."])).toContain("smallClear");
   expect(kinds(single(9), best, ["JJJJJJJJ.."])).not.toContain("smallClear");
 });
@@ -332,12 +374,30 @@ it("does not call a clear small when it sends a lot", () => {
 it("reports a small clear that is not a spin", () => {
   const rows = ["JJJJJJJJ.."];
   const single = move(piece("O", 8, 0), { lines: 1 });
-  const best = line(1, move(piece("O", 0, 1)));
-  const cleared = { kind: "smallClear", lines: 1, attack: 0 };
+  const wait = move(piece("O", 0, 1));
+  const quad = move(FLAT_I, { lines: 4, attack: 4 });
+  const best = line(1, wait, quad);
+  const cleared = { kind: "smallClear", lines: 1, attack: 0, at: 1 };
   expect(facts(line(0, single), best, rows)).toContainEqual(cleared);
   const spun = line(0, { ...single, spin: "mini" });
   expect(kinds(spun, best, rows)).not.toContain("smallClear");
   expect(kinds(line(0, single), line(1, single), rows)).toEqual([]);
+  // The clear to wait for has to come, and mine has to lack one as good by then.
+  const never = [line(1, wait), line(1, wait, { ...single, attack: 1 })];
+  for (const plan of never) expect(kinds(line(0, single), plan, rows)).toEqual([]);
+  expect(kinds(line(0, single, quad), best, rows)).toEqual([]);
+  expect(kinds(line(0, single, wait, quad), best, rows)).toEqual(["smallClear"]);
+  // A bigger clear right now is one too, however little it sends.
+  const now = line(1, move(FLAT_I, { lines: 3, attack: 1 }));
+  expect(facts(line(0, single), now, rows)).toEqual([{ ...cleared, at: 0 }]);
+});
+
+it("calls no attack missed when my plan makes more in all", () => {
+  const mine = (attack: number) =>
+    line(0, move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I, { attack, lines: 4 }));
+  const best = line(3, move(FLAT_I), move(FLAT_I, { attack: 4, lines: 4 }));
+  expect([3, 4, 5].map((attack) => kinds(mine(attack), best)))
+    .toEqual([["payoff"], ["payoff"], []]);
 });
 
 it("reports extra holes", () => {
@@ -386,7 +446,7 @@ it("reports more attack only when nothing else explains the loss", () => {
   expect(facts(mine, best(2))).toEqual([more]);
   expect(kinds(mine, best(1))).toEqual([]);
   expect(kinds(mine, best(2, 2))).toEqual([]);
-  expect(kinds(line(0, move(T)), best(3))).toEqual(["wastedT"]);
+  expect(kinds(line(0, move(piece("S", 1, 0))), best(3))).toEqual(["hole"]);
   // New garbage could make my own last quad worth more, so there is no number.
   const quad = (y: number) => move(piece("I", 8, y, 1), { attack: 4, lines: 4 });
   const plenty = line(9, move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I, { attack: 9 }));
@@ -495,6 +555,21 @@ it("says which of two landings the player's was", () => {
     [{ tucked: true, row: null }, { tucked: false, row: null }]);
 });
 
+it("gives no reason that my own plan shares", () => {
+  const all = (i: number) => {
+    const { input, placement } = fromMatch(i);
+    return judge(input, placement, 500)!.facts;
+  };
+  const kindsAt = (i: number) => all(i).map((f) => f.kind);
+  // The plan for these clears nothing bigger, or mine has a clear as good by then.
+  for (const i of [28, 106, 31, 225]) expect(kindsAt(i), `placement ${i}`).not.toContain("smallClear");
+  // The plan for these ends the chain with a small clear as well.
+  for (const i of [79, 249]) expect(kindsAt(i), `placement ${i}`).not.toContain("brokeB2b");
+  // Mine has a T-spin double for 4 before the plan's T-spin single for 3, but not its quad.
+  const quad = all(229).find((f) => f.kind === "smallClear");
+  expect(quad).toMatchObject({ at: 5 });
+}, 30000);
+
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
 
@@ -502,6 +577,9 @@ const total = (moves: LineMove[]) => moves.reduce((a, m) => a + m.attack, 0);
 const small = (m: LineMove) => !m.spin && (m.lines === 1 || m.lines === 2);
 const broke = (m: LineMove) => m.lines > 0 && m.b2b < 0;
 const waste = (m: LineMove) => m.piece.type === "T" && !(m.spin && m.lines);
+/** The plan's clear at `at` alone sends more than everything of mine by then. */
+const alone = ({ mine, best }: Verdict, at: number) =>
+  best.moves[at].attack > total(mine.moves.slice(0, at + 1));
 
 /** Each fact read back from the two lines, without the code under test. */
 function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
@@ -519,13 +597,17 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
     case "tanked":
       return my.tanked === f.lines && their.tanked === 0;
     case "brokeB2b":
-      return broke(my) && !broke(their);
+      if (!broke(my) || broke(their)) return false;
+      if (f.at === null) return v.best.moves.every((m) => !m.lines);
+      if (v.best.moves.slice(0, f.at).some((m) => m.lines)) return false;
+      return !broke(v.best.moves[f.at]) || (v.best.moves[f.at].surge > 0 && alone(v, f.at));
     case "wastedT":
-      return !!waste(my) && !waste(their);
+      return !!waste(my) && !waste(their) && !!v.best.moves[f.at].spin && alone(v, f.at);
     case "smallClear":
-      return small(my) && !small(their);
+      return small(my) && !small(their) && alone(v, f.at);
     case "buriedHole":
       if (my.garbage || feature(mine, "overHole") !== f.rows + 1) return false;
+      if (Math.max(0, feature(toFast(input.board), "overHole") - 1) !== f.before) return false;
       if (f.cleared) return their.garbage === f.cleared;
       return f.best < f.rows && Math.max(0, feature(best, "overHole") - 1) === f.best;
     case "hole":

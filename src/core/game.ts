@@ -182,6 +182,8 @@ export class Game {
     this.state = previous.state;
     this.state.allClearId = null;
     this.state.status = paused ? "paused" : "playing";
+    // The hold rule may have changed since; it is not part of the state.
+    this.state.canHold = !this.noHold && !this.state.usedHold;
     this.rng = previous.rng;
     // Restore the game clock too, so queued garbage, gravity ramp and the
     // opponent replay exactly as the first time.
@@ -464,7 +466,11 @@ export class Game {
         this.setTime(end);
         continue;
       }
-      if (!this.setTime(Math.max(this.time, boundary))) continue;
+      // A knockout can stop the clock before the frame ends, or end a drill.
+      const on = this.setTime(Math.max(this.time, boundary));
+      if (!on && (this.time < boundary - FRAME_EPS || this.stopTick?.())) continue;
+      // A knockout a hair before the end of a frame is on that frame.
+      this.time = Math.max(this.time, boundary);
       this.frames++;
       this.pressure(FRAME_MS);
     }
