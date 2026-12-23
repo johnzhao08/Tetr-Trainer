@@ -180,7 +180,7 @@ function DrillRun({
                 <PiecePreview type={state.hold} muted={!state.canHold || !!def.noHold} />
               </div>
               <div className={garbageOn ? "board-wrap with-meter" : "board-wrap"}>
-                {garbageOn && <IncomingMeter state={state} />}
+                {garbageOn && <IncomingMeter state={state} now={session.game.elapsedMs} />}
                 <div
                   className="board-frame"
                   ref={board}
