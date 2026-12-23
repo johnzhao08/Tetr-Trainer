@@ -1,4 +1,5 @@
 import type { Board } from "./board";
+import { CoachLog } from "./coachLog";
 import { drillController } from "./controller";
 import type { Controller } from "./controller";
 import type { DrillDef } from "./drill";
@@ -33,6 +34,8 @@ export type DrillRun = {
   before: Board[];
   /** True once undo or retry-from-here rewound the run. */
   assisted: boolean;
+  /** Placements for the coach, rewound along with the run. */
+  coach: CoachLog;
   retryFrom(index: number): void;
 };
 
@@ -46,18 +49,22 @@ export function createRun(
     session,
     before: [],
     assisted: false,
+    coach: new CoachLog(),
     controller: drillController(session, {
       onRewind: () => {
         run.assisted = true;
+        run.coach.truncate(session.game.state.pieces);
       },
       onRestart: () => {
         run.before.length = 0;
+        run.coach.truncate(0);
         run.assisted = false;
       },
     }),
     retryFrom(index) {
       if (index < 0 || index >= session.game.state.pieces) return;
       session.retryFrom(index);
+      run.coach.truncate(session.game.state.pieces);
       // A paused game would otherwise stay paused after the rewind.
       session.game.resume();
       run.assisted = true;
@@ -68,6 +75,9 @@ export function createRun(
   session.game.onLock = (info) => {
     run.before[info.placement.index] = info.before;
     grade?.(info);
+    // Grading has just recorded this lock's drill time.
+    const { view, placement } = info;
+    run.coach.add(view, placement, session.lockTimes[placement.index]);
   };
   return run;
 }
