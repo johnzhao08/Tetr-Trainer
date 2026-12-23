@@ -61,7 +61,8 @@ export function placeText(move: LineMove, tucked = false): string {
 /** The clear at move `at` of the better line, and when it comes. */
 function reach(moves: LineMove[], at: number, lead: string): string {
   const when = at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
-  const worth = attackLines(moves[at].attack);
+  const surge = moves[at].surge ? " with the Surge it releases" : "";
+  const worth = attackLines(moves[at].attack) + surge;
   return `${lead} ${aClear(moves[at])} ${when}, worth ${worth}.`;
 }
 

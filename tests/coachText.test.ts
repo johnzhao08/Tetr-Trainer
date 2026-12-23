@@ -79,6 +79,12 @@ it("explains a missed payoff, later or right away", () => {
   });
 });
 
+it("names the Surge when that is where the attack comes from", () => {
+  const triple = move("I", 0, { lines: 3, attack: 24, surge: 22 });
+  expect(say({ kind: "payoff", at: 0, attack: 24, mine: 0 }, [S, O], [triple]).why)
+    .toContain("a triple right away, worth 24 lines of attack with the Surge it releases.");
+});
+
 it("explains garbage that rose", () => {
   const rose = (cancelled: number) =>
     say({ kind: "tanked", lines: 4, cancelled }, [S], [O]);
