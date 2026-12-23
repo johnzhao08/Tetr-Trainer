@@ -25,7 +25,7 @@ const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String((ms / 1000) %
 const PHRASES: Partial<Record<MetricId, (target: number) => string>> = {
   lastingHoles: (n) => `leave at most ${n} lasting holes per 100 pieces`,
   wastedT: (n) => `waste at most ${percent(n)} of your T pieces`,
-  vsPro: (n) => `use at most ${n.toFixed(2)}x the pieces the real player used on the same board`,
+  vsPro: (n) => `use at most ${n}x the pieces the real player used on the same board`,
   proAttack: (n) => `send at least ${percent(n)} of the attack the real player sent from the same board`,
   attack7: (n) => `send at least ${n} lines in your first 7 pieces`,
   digPerPiece: (n) => `clear at least ${n} garbage lines per piece`,
@@ -57,9 +57,9 @@ function level(title: string, ...gates: Gate[]): SkillLevel {
 }
 
 function tierLevel(title: string, tiers: string[]): SkillLevel {
-  const names = tiers.map((id) => TIERS.find((t) => t.id === id)!.title);
+  const names = tiers.map((id) => `"${TIERS.find((t) => t.id === id)!.title}"`);
   const list = `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  const goal = `Pass ${list}: solve ${TIER_PASS} of your last ${TIER_TRIES} first try`;
+  const goal = `Pass ${list}: solve ${TIER_PASS} of your last ${TIER_TRIES} on the first try`;
   return { title, goal, start: { kind: "spin", tier: tiers[0] }, tiers };
 }
 
