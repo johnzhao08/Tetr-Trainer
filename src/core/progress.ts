@@ -275,14 +275,14 @@ export const METRIC_INFO: Record<
     better: "lower",
     format: fixed(1),
     explain:
-      "Holes still there 14 pieces after you made them, per 100 pieces. In matches B players leave 1.9 and X+ players 0.4. Without garbage on the board every rank leaves 2 to 4.",
+      "Holes still there 14 pieces after you made them, per 100 pieces. In matches B players leave 1.6 and X+ players 0.4. Without garbage on the board it is 1.7 to 3.3, whatever the rank.",
   },
   best7: {
     label: "Best 7 pieces",
     better: "higher",
     format: whole,
     explain:
-      "Most attack sent by any 7 pieces in a row. In real rounds the best is about 9 lines at B rank and 20 at X+.",
+      "Most attack made by any 7 pieces in a row, counting what cancels garbage. In real rounds the best is about 9 lines at B rank and 20 at X+.",
   },
   digPerPiece: {
     label: "Dug per piece",

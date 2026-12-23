@@ -80,7 +80,7 @@ export function rankLine(
       case "plainClears":
         return `At ${next} rank, ${share(goal.plainClears)} of clears are singles, doubles or triples without a spin. Yours: ${share(you)}.`;
       case "lastingHoles":
-        // Without garbage all ranks leave more, 2 to 3, and rank matters little.
+        // Without garbage all ranks leave more, 1.7 to 3.3, and rank matters little.
         return garbage
           ? `${next} rank players leave ${goal.lastingHoles.toFixed(1)} lasting holes per 100 pieces in matches. You left ${you.toFixed(1)}.`
           : `Without garbage on the board, U rank and up leave about 2 lasting holes per 100 pieces. You left ${you.toFixed(1)}.`;
