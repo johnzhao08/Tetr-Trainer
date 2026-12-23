@@ -183,9 +183,20 @@ it("claims a quicker finish only when it can be trusted", () => {
   const get = (n: number, score = 3) =>
     facts(line(0, move(piece("S", 1, 1)), ...wait), line(score, ...wait.slice(0, n - 1), well),
       ["XXXXXXXXX."], { ends: { garbage: true } });
-  expect(get(4)).toEqual(["finish"]);
-  expect(get(5)).toContain("hole");
-  expect(get(5)).not.toContain("finish");
+  expect(get(3)).toEqual(["finish"]);
+  expect(get(4)).toContain("hole");
+  expect(get(4)).not.toContain("finish");
+});
+
+it("measures the loss of a later finish in pieces", () => {
+  // Laid flat, the I leaves the well to the next one, four pieces later.
+  const rows = Array<string>(4).fill("XXXXXXXXX.");
+  const seen = view(rows, { current: "I", hold: null, queue: ["S", "Z", "O", "T", "I"],
+    ends: { garbage: true } });
+  const v = judge(seen, put(piece("I", 1, 4, 2)), 500)!;
+  expect([v.best.moves.length, v.facts]).toEqual([1, [{ kind: "finish", at: 0 }]]);
+  expect(v.mine.moves.findIndex((m) => m.lines === 4)).toBe(4);
+  expect(v.loss).toBe(4);
 });
 
 it("wants attack from the last pieces, not a chain or a stack for later", () => {
@@ -214,21 +225,61 @@ it("still counts what the drill is scored on at the very end", () => {
   expect(facts(...holes, [], ends({ scores: "holes" }))).toEqual(["hole"]);
   const breaks = [line(0, move(FLAT, { lines: 3 })), line(3, move(FLAT))] as const;
   expect(facts(...breaks, [], ends({}))).toEqual([]);
-  expect(facts(...breaks, [], ends({ scores: "chain" }))).toEqual(["brokeB2b"]);
+  expect(facts(...breaks, [], ends({ scores: "breaks" }))).toEqual(["brokeB2b"]);
+  // The longest chain is what it is, unless the plan still makes it longer.
+  expect(facts(...breaks, [], ends({ scores: "chain" }))).toEqual([]);
+  const longer = move(FLAT, { lines: 1, spin: "mini", b2b: 3 });
+  expect(facts(breaks[0], line(3, longer), [], ends({ scores: "chain" }))).toEqual(["brokeB2b"]);
   // Keeping the chain matters more than finishing first when it is the score.
   const [quick, slow] = [move(piece("I", 8, 1, 1), { lines: 1 }), move(FLAT, { b2b: 2 })];
-  const dig = (scores?: "chain") =>
-    facts(line(0, quick), line(3, slow, quick), ["XXXXXXXXX."], { ends: { garbage: true, scores }, b2b: 2 });
+  const kept = { ...quick, spin: "mini" as const, b2b: 3 };
+  const dig = (scores?: "breaks") =>
+    facts(line(0, quick), line(3, slow, kept), ["XXXXXXXXX."], { ends: { garbage: true, scores }, b2b: 2 });
   expect(dig()).toEqual([]);
-  expect(dig("chain")).toEqual(["brokeB2b"]);
+  expect(dig("breaks")).toEqual(["brokeB2b"]);
   expect(facts(line(0, slow, slow), line(3, slow, quick), ["XXXXXXXXX."],
-    { ends: { garbage: true, scores: "chain" }, b2b: 2 })).toEqual([]);
+    { ends: { garbage: true, scores: "breaks" }, b2b: 2 })).toEqual([]);
   const scores = (id: string) => {
     const { seen, drop } = watch(id);
     drop();
     return seen[0].view.ends!.scores;
   };
-  expect(["clean-100", "mini-keeper", "app-100"].map(scores)).toEqual(["holes", "chain", undefined]);
+  expect(["clean-100", "mini-keeper", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100"].map(scores))
+    .toEqual(["holes", "breaks", "chain", "tsd", "other", undefined]);
+});
+
+it("asks a T-spin double hunt for nothing but T-spin doubles at the end", () => {
+  const T = piece("T", 4, 0);
+  const tsd = move(T, { spin: "full", lines: 2, attack: 4, b2b: 0 });
+  const quad = move(FLAT, { lines: 4, attack: 9 });
+  const hunt = { ends: { pieces: 2, scores: "tsd" } } as const;
+  expect(facts(line(0, tsd, move(FLAT)), line(9, move(FLAT), quad), [], hunt)).toEqual([]);
+  expect(facts(line(0, move(T), move(FLAT)), line(9, move(FLAT), quad), [], hunt)).toEqual([]);
+  expect(facts(line(0, move(T), move(FLAT)), line(3, move(FLAT), tsd), [], hunt))
+    .toEqual(["payoff", "wastedT"]);
+  // One that my plan makes as well counts for nothing.
+  expect(facts(line(0, tsd, move(FLAT)), line(3, move(FLAT), { ...tsd, attack: 9 }), [], hunt))
+    .toEqual([]);
+});
+
+it("claims nothing about a score it cannot judge", () => {
+  // Clean cheese counts attack too, so the slower T-spin double can be worth more.
+  const rows = ["...J......", "XXX...XXXX", "XXXX.XXXXX"];
+  const v = (ends: PlayerView["ends"]) =>
+    judge(view(rows, { current: "L", hold: "T", ends }), put(piece("L", 8, 2)), 500)!;
+  expect(v({ garbage: true }).facts.map((f) => f.kind)).toEqual(["finish"]);
+  expect(v({ garbage: true, scores: "other" }).facts.map((f) => f.kind)).not.toContain("finish");
+  const last = v({ pieces: 1, scores: "other" });
+  expect(last.facts).toEqual([]);
+});
+
+it("does not speak of attack in a run that fails either way", () => {
+  // Six garbage rows are too many for three pieces.
+  const rows = Array<string>(6).fill("XXXXXXXXX.");
+  const v = (ends: PlayerView["ends"]) => judge(view(rows, { current: "O", hold: "Z", ends }),
+    put(piece("O", 8, 6)), 500)!.facts.map((f) => f.kind);
+  expect(v({ pieces: 3 })).toContain("payoff");
+  expect(v({ garbage: true, pieces: 3 })).toEqual([]);
 });
 
 it("knows that a match drill fails after too many pieces", () => {
@@ -254,18 +305,23 @@ it("does not blame the move that finishes the run", () => {
 
 it("does not ask to save something for after the run", () => {
   const T = piece("T", 4, 0);
-  const wastes = [line(0, move(T)), line(1, move(FLAT))] as const;
+  const spin = move(T, { spin: "full", lines: 1, attack: 2 });
+  const wastes = [line(0, move(T)), line(1, move(FLAT), spin)] as const;
   const rows: string[] = [];
   expect(facts(...wastes, rows, {})).toEqual(["wastedT"]);
-  expect(facts(...wastes, rows, { ends: { pieces: 1 } })).toEqual([]);
+  expect(facts(...wastes, rows, { ends: { pieces: 2 } })).toEqual(["wastedT"]);
+  // Two lines now beat a T laid flat, but no T-spin is left in the run.
+  const two = ["J.........", "JJJJJJJJ..", "JJJJJJJJ.."];
+  for (const pieces of [1, 2])
+    expect(judge(view(two, { current: "T", hold: "O", ends: { pieces } }), put(piece("T", 4, 2)), 500)!
+      .facts.map((f) => f.kind)).toEqual([]);
   const breaks = [line(0, move(FLAT, { lines: 3 })), line(1, move(FLAT))] as const;
   expect(facts(...breaks, rows, { b2b: 2 })).toEqual(["brokeB2b"]);
   expect(facts(...breaks, rows, { b2b: 2, ends: { pieces: 1 } })).toEqual([]);
-  const small = [line(0, move(FLAT, { lines: 1 })), line(1, move(FLAT))] as const;
-  expect(facts(...small, rows, {})).toEqual(["smallClear"]);
-  expect(facts(...small, rows, { ends: { pieces: 1 } })).toEqual([]);
-  // With pieces to come after the plan, they still count.
-  expect(facts(...wastes, rows, { ends: { pieces: 2 } })).toEqual(["wastedT"]);
+  // The stack is worth nothing any more, unless there are pieces after the plan.
+  const gap = [line(0, move(piece("S", 1, 0)), move(FLAT)), line(2, move(piece("O", 5, 0)), spin)] as const;
+  expect(facts(...gap, rows, { ends: { pieces: 3 } })).toEqual(["hole"]);
+  expect(facts(...gap, rows, { ends: { pieces: 2 } })).toEqual([]);
 });
 
 it("shows a best move for the pieces the run still has", () => {

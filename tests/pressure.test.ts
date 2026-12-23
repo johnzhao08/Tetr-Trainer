@@ -9,6 +9,7 @@ import {
 } from "../src/core/board";
 import type { Board } from "../src/core/board";
 import { Game } from "../src/core/game";
+import { isReady, readiness } from "../src/core/incoming";
 import type { GameOptions } from "../src/core/incoming";
 import { Opponent } from "../src/core/opponent";
 import { paceDelta } from "../src/core/stats";
@@ -377,6 +378,15 @@ describe("frame clock and undo clock", () => {
 });
 
 describe("unready incoming entries", () => {
+  it("fills the meter whenever a packet can land", () => {
+    // Times are sums, so a packet may be ready a hair after "now".
+    for (const off of [-1, 0, 5e-7, 1e-6, 2e-6, 1, 400]) {
+      const packet = { lines: 4, readyAt: 1000 + off };
+      expect(readiness(packet, 1000) === 1).toBe(isReady(packet, 1000));
+    }
+    expect(readiness({ lines: 4, readyAt: 1500 }, 1000)).toBe(0.5);
+    expect(readiness({ lines: 4, readyAt: 9000 }, 1000)).toBe(0);
+  });
   it("do not block later ready entries", () => {
     const g = make();
     g.receive(2, 100);

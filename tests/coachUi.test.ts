@@ -23,10 +23,12 @@ const html = (node: ReturnType<typeof createElement>) =>
 const game = new Game(5);
 const view = playerView(game.state, [], 0, defaultOptions(), game);
 const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).lines[0];
+const tsd = { ...line.moves[1], piece: { type: "T", x: 4, y: 0, rotation: 2 },
+  spin: "full", lines: 2, attack: 4 } as const;
 const verdict: Verdict = {
-  index: 0, loss: 3, best: line, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
+  index: 0, loss: 3, missed: 0, best: { ...line, moves: [line.moves[0], tsd] }, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
   yours: { tucked: false, row: null },
-  facts: [{ kind: "wastedT", at: null, kept: false }],
+  facts: [{ kind: "wastedT", at: 1, kept: false }],
 };
 const report = (done: number, total: number, list: Verdict[]): CoachReport =>
   ({ done, total, summary: summarize(list), views: list.map(() => view) });
@@ -67,7 +69,7 @@ it("shows leaks and moments with both boards and the three sentences", () => {
   expect(out).toContain('aria-label="Better, piece 1"');
   expect(out).toMatch(/You (used|spun) the T/);
   expect(out).toMatch(/<strong>(Put|Spin|Hold)/);
-  expect(out).toContain("The best plan found plays another piece here first.");
+  expect(out).toContain("The best plan found gets a T-spin double 1 piece later.");
   for (const label of ["Show the line", "Retry from here", "Practise this later"])
     expect(out).toContain(label);
 });

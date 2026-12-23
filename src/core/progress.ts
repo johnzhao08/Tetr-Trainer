@@ -560,6 +560,8 @@ export type Gate = {
   requireZero?: MetricId[];
   // Matches that were lost (`win` saved as 0) count too, not only completed runs.
   countLosses?: boolean;
+  // What a run that failed counts as. Without it, failed runs are left out.
+  failedAs?: number;
 };
 export type GateStatus = {
   gate: Gate;
@@ -571,11 +573,16 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions, plus lost matches when asked. A recent-N gate
-// has no value until N qualifying sessions exist.
+// Gates count completed sessions, plus lost matches or failed runs when asked. A
+// recent-N gate has no value until N qualifying sessions exist.
 export function evaluateGate(p: Progress, gate: Gate): GateStatus {
-  const minPps = gate.minPps;
-  const eligible = sessionsFor(p, gate.drillId).filter(
+  const { minPps, failedAs } = gate;
+  const runs = sessionsFor(p, gate.drillId).map((s) =>
+    s.completed || failedAs === undefined
+      ? s
+      : { ...s, completed: true, metrics: { ...s.metrics, [gate.metric]: failedAs } },
+  );
+  const eligible = runs.filter(
     (s) =>
       (s.completed || (gate.countLosses && s.metrics.win === 0)) &&
       (minPps === undefined ||

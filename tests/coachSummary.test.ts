@@ -10,14 +10,14 @@ import type { LineMove } from "../src/core/search";
 import type { Fact, Verdict } from "../src/core/verdict";
 
 const FACTS: Partial<Record<Fact["kind"], Fact>> = {
-  wastedT: { kind: "wastedT", at: null, kept: false },
+  wastedT: { kind: "wastedT", at: 1, kept: false },
   hole: { kind: "hole", cells: 1 },
   payoff: { kind: "payoff", at: 1, attack: 6, mine: 1 },
   moreAttack: { kind: "moreAttack", attack: 5, mine: 2 },
   topOut: { kind: "topOut", pieces: 2, alive: 2 },
 };
 const v = (index: number, loss: number, ...kinds: (keyof typeof FACTS)[]) =>
-  ({ index, loss, facts: kinds.map((k) => FACTS[k]!),
+  ({ index, loss, facts: kinds.map((k) => FACTS[k]!), missed: 9,
     best: { score: 0, moves: Array(6).fill(null) } }) as Verdict;
 
 it("shares out the pieces that were as good as the best", () => {
@@ -41,6 +41,21 @@ it("adds up the attack of the counted chances", () => {
   // The first plan runs over pieces 1 to 6, so the chance at piece 5 is part of it.
   const same = summarize([v(0, 2, "moreAttack"), v(4, 2, "payoff"), v(8, 2, "payoff")]);
   expect(same.attackMissed).toBe(3 + 5);
+});
+
+it("counts only attack that my plan does not make up for later", () => {
+  const late = (index: number, missed: number) => ({ ...v(index, 2, "payoff"), missed });
+  expect(summarize([late(0, 2)]).attackMissed).toBe(2);
+  // Nothing was lost at piece 1, so the chance at piece 2 is not part of it.
+  expect(summarize([late(0, 0), v(1, 2, "payoff")]).attackMissed).toBe(5);
+  expect(summarize([late(0, -3)]).attackMissed).toBe(0);
+});
+
+it("names the leak that cost the most when two came up as often", () => {
+  const first = (...list: Verdict[]) => summarize(list).leaks[0];
+  expect(first(v(0, 1, "hole"), v(9, 4, "payoff"))).toEqual({ kind: "payoff", count: 1 });
+  expect(first(v(0, 4, "hole"), v(9, 1, "payoff"))).toEqual({ kind: "hole", count: 1 });
+  expect(first(v(0, 1, "hole"), v(9, 9, "payoff"), v(20, 1, "hole"))).toEqual({ kind: "hole", count: 2 });
 });
 
 it("picks up to five moments, worst first, apart, then in piece order", () => {
