@@ -24,10 +24,10 @@ const FULL = 4;
  * Anything driven by the clock cannot be rebuilt from placements alone, since
  * a replay never advances time: opponent or queued garbage, a sparring bot,
  * gravity (a base rate or a ramp, which moves and locks pieces on its own) and
- * a pace cap (which delays locks).
+ * a pace cap (which delays locks). Survive starts carry queued garbage.
  */
 export function replayable(
-  def: Pick<DrillDef, "options" | "startIncoming">,
+  def: Pick<DrillDef, "options" | "startIncoming" | "start">,
 ): boolean {
   const o = def.options;
   return (
@@ -35,12 +35,14 @@ export function replayable(
     !(o as { bot?: unknown } | undefined)?.bot &&
     !(o && gravityEnabled(o)) &&
     o?.ppsCap === undefined &&
-    !def.startIncoming?.length
+    !def.startIncoming?.length &&
+    !o?.start?.incoming?.length &&
+    def.start !== "survive"
   );
 }
 
 export function encodeReplay(
-  def: Pick<DrillDef, "options" | "startIncoming">,
+  def: Pick<DrillDef, "options" | "startIncoming" | "start">,
   seed: number,
   log: readonly Placement[],
 ): Replay | undefined {

@@ -22,6 +22,8 @@ export type Goal =
   | { kind: "dig"; lines: number }
   /** Hold B2B of at least `min` when the piece limit is reached. */
   | { kind: "keepB2b"; min: number }
+  /** A placement that clears lines and leaves the board empty. */
+  | { kind: "allClear" }
   /** Steps in order, each starting after the previous one's lock. */
   | { kind: "chain"; steps: Goal[] }
   /** End with a reachable TSD slot on the board. */
@@ -51,6 +53,8 @@ export type PuzzleDef = {
   allowHold?: boolean;
   /** Graded as a cheese drill grades: the coach plus the dig penalty. */
   dig?: true;
+  /** Where the position came from, shown to the player. */
+  credit?: string;
   /** Harvested from the player's own drill runs, not a built-in puzzle. */
   source?: "session";
   /** Set when the mirrored position is not solvable (kick asymmetry). */
@@ -84,6 +88,8 @@ export function goalLabel(goal: Goal): string {
       return `Clear ${goal.lines} garbage lines`;
     case "keepB2b":
       return `End with B2B ${goal.min}+`;
+    case "allClear":
+      return "All clear";
     case "buildSlot":
       return "End with a T-spin double slot";
     case "noFlag":
@@ -180,7 +186,9 @@ export function evaluateGoal(
       if (at < 0) break;
       cursor = at + 1;
     } else {
-      at = ctx.log.findIndex((p, i) => i >= cursor && spinMatches(step, p));
+      const met = (p: Placement) =>
+        step.kind === "allClear" ? !!p.allClear : spinMatches(step, p);
+      at = ctx.log.findIndex((p, i) => i >= cursor && met(p));
       if (at < 0) break;
       cursor = at + 1;
     }
@@ -236,6 +244,10 @@ export class PuzzleSession {
   status: PuzzleStatus = "playing";
   failReason: FailReason | null = null;
   attempts = 1;
+  /** When the last attempt ended, by the caller's clock. */
+  endedAt = 0;
+  /** Undos used since the puzzle was opened. */
+  undos = 0;
   /** reviews[i] grades placement i; always as long as game.log. */
   reviews: DrillReview[] = [];
   // Same bookkeeping as DrillSession: undo restores the game clock to the
@@ -248,6 +260,7 @@ export class PuzzleSession {
     readonly def: PuzzleDef,
     readonly seed: number,
     settings: Settings,
+    private readonly clock: () => number = () => 0,
   ) {
     const errors = validatePosition(def.position);
     if (errors.length) throw new Error(`Puzzle ${def.id}: ${errors[0]}`);
@@ -309,6 +322,7 @@ export class PuzzleSession {
     this.finishedMs = this.game.elapsedMs - this.discarded;
     this.status = "failed";
     this.failReason = "gaveUp";
+    this.endedAt = this.clock();
   }
   /** Start the same position again; counts as another attempt. */
   retry() {
@@ -323,6 +337,7 @@ export class PuzzleSession {
   }
   undo() {
     if (!this.canUndo) return;
+    this.undos++;
     this.game.undo();
     const pieces = this.game.state.pieces;
     this.reviews.length = pieces;
@@ -339,6 +354,7 @@ export class PuzzleSession {
       this.finishedMs = game.elapsedMs - this.discarded;
       this.status = status;
       this.failReason = reason;
+      this.endedAt = this.clock();
     };
     const progress = this.progress;
     if (progress.solved) return finish("solved");
@@ -388,11 +404,19 @@ export class PuzzleSession {
 
   /** One line on what happened: the matched placements, then the verdict. */
   explainResult(): string {
+    const text = this.resultText();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+  private resultText(): string {
     const { game, def } = this;
     const { matched, met, steps } = this.progress;
     const names = matched
       .filter((i) => i >= 0)
       .map((i) => placementLabel(game.log[i]));
+    if (this.status === "solved" && def.credit) {
+      const { pieces } = game.state;
+      return `${names.join(", then ")} in ${pieces} piece${pieces === 1 ? "" : "s"}.`;
+    }
     if (this.status === "solved")
       return `${names.length ? `${names.join(", then ")}: ` : ""}${def.title} complete.`;
     if (this.status === "playing") return "";

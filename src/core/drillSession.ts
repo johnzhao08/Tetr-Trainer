@@ -1,5 +1,5 @@
 import type { Board } from "./board";
-import { COACH_CONFIG, reviewPlacement } from "./coach";
+import { analyzeBoard, COACH_CONFIG, reviewPlacement } from "./coach";
 import type { Band } from "./coach";
 import { digText, isDigFlag, reviewDig, withDig } from "./dig";
 import type { DrillFlag, DrillReview } from "./dig";
@@ -7,6 +7,8 @@ import type { DrillDef } from "./drill";
 import { Game } from "./game";
 import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
+import { pickStart } from "./matchStarts";
+import type { MatchStart } from "./matchStarts";
 import type { MetricId, SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
 import { encodeReplay } from "./replayFormat";
@@ -31,6 +33,8 @@ export type EndReason =
   | "pieces"
   | "lines"
   | "garbage"
+  | "clean"
+  | "tooSlow"
   | "time"
   | "timeout"
   | "opponentKO"
@@ -64,6 +68,8 @@ const DIG_PER_PIECE = 0.4;
 
 export class DrillSession {
   game: Game;
+  /** The real match position this run started from, for drills that have one. */
+  start?: MatchStart;
   status: DrillStatus = "playing";
   endReason: EndReason | null = null;
   /** reviews[i] grades placement i; it is always as long as game.log. */
@@ -84,7 +90,7 @@ export class DrillSession {
   ) {
     this.game = new Game(seed, settings, {
       ...def.options,
-      ...this.rivals(seed),
+      ...this.seeded(seed),
     });
     this.game.noHold = !!def.noHold;
     this.game.onLock = ({ before, after, placement }) => {
@@ -120,17 +126,23 @@ export class DrillSession {
     };
   }
 
-  // Each run faces a different but reproducible attacker.
-  private rivals(seed: number): Partial<GameOptions> {
+  // Each run faces a different but reproducible attacker and start.
+  private seeded(seed: number): Partial<GameOptions> {
     const { opponent, bot } = this.def.options ?? {};
+    this.start = this.def.start && pickStart(this.def.start, seed);
     return {
+      ...(this.start && { start: this.start }),
       ...(opponent && { opponent: { ...opponent, seed: seed ^ 0x5bd1e995 } }),
       ...(bot && { bot: { ...bot, seed: seed ^ 0x2f6b9d1b } }),
     };
   }
 
   private queueStart() {
-    if (this.def.startB2b !== undefined) this.game.state.b2b = this.def.startB2b;
+    const { startB2b } = this.def;
+    if (startB2b !== undefined) {
+      this.game.state.b2b = startB2b;
+      this.game.state.stats.maxB2b = Math.max(0, startB2b);
+    }
     for (const e of this.def.startIncoming ?? [])
       this.game.receive(e.lines, e.delayMs);
   }
@@ -178,7 +190,7 @@ export class DrillSession {
     this.evaluate();
   }
   restart(seed = this.seed) {
-    this.game.setOptions(this.rivals(seed));
+    this.game.setOptions(this.seeded(seed));
     this.game.restart(seed);
     this.queueStart();
     this.discarded = 0;
@@ -237,19 +249,20 @@ export class DrillSession {
     if (end.lines !== undefined && state.lines >= end.lines)
       return finish("complete", "lines");
     const cheese = def.options?.cheese;
-    if (
-      end.garbage &&
-      cheese &&
-      state.cheese &&
-      state.cheese.dealt >= cheese.total &&
-      !state.board.some(hasGarbage)
-    )
+    const dealt = !cheese || (state.cheese?.dealt ?? 0) >= cheese.total;
+    if (end.garbage && dealt && !state.board.some(hasGarbage))
       return finish("complete", "garbage");
+    if (end.clean && analyzeBoard(state.board).holes === 0)
+      return finish("complete", "clean");
     if (end.timeMs !== undefined && this.elapsedMs >= end.timeMs - 1e-6)
       // A knockout drill that runs out of time was not won.
       return end.opponentKO
         ? finish("failed", "timeout")
         : finish("complete", "time");
+    const over = def.failOn?.overPro;
+    const pro = this.start?.pieces;
+    if (over !== undefined && pro !== undefined && state.pieces >= over * pro)
+      return finish("failed", "tooSlow");
   }
 
   // Time the results use: the full limit, the last lock, or now.
@@ -286,7 +299,8 @@ export class DrillSession {
     ).length;
     // A break is a clear that ends a live chain (counter 0 or more).
     let b2bBreaks = 0;
-    let chain = this.def.startB2b ?? -1;
+    const start = this.start ?? this.def.options?.start;
+    let chain = this.def.startB2b ?? start?.b2b ?? -1;
     for (const p of log) {
       if (chain >= 0 && p.b2b < 0) b2bBreaks++;
       chain = p.b2b;
@@ -325,6 +339,14 @@ export class DrillSession {
       out.digEfficiency =
         (state.stats.attack + state.stats.garbageCleared) /
         (pieces * DIG_PER_PIECE);
+    }
+    if (this.start) {
+      out.attack7 = log.slice(0, 7).reduce((sum, p) => sum + p.attack, 0);
+      // A survive start has no piece count: its attack covers 7 pieces only.
+      if (this.start.pieces !== undefined && pieces > 0) {
+        out.vsPro = pieces / this.start.pieces;
+        out.proAttack = state.stats.attack / this.start.attack;
+      }
     }
     if (state.lines > 0)
       out.garbageShare = state.stats.garbageCleared / state.lines;
