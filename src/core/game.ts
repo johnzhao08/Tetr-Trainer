@@ -30,7 +30,8 @@ import {
   newGarbageRng,
   pendingLines,
 } from "./incoming";
-import type { GameOptions, GarbageRng, Incoming } from "./incoming";
+import type { GameOptions, GarbageRng, Incoming, StartPosition } from "./incoming";
+import { boardFromRows } from "./position";
 import { newCheeseState, refillCheese } from "./cheese";
 import type { CheeseState } from "./cheese";
 import { Bot } from "./bot";
@@ -273,8 +274,18 @@ export class Game {
         this.state.cheese!,
         this.options.cheese,
       ).board;
+    if (this.options.start) this.applyStart(this.options.start);
     this.fillQueue();
     this.spawnNext();
+  }
+  private applyStart(start: StartPosition) {
+    const s = this.state;
+    s.board = boardFromRows(start.rows.split("/"));
+    s.queue = [...start.queue] as Tetromino[];
+    s.hold = start.hold;
+    s.b2b = start.b2b;
+    s.combo = start.combo;
+    for (const [lines, ms] of start.incoming ?? []) this.receive(lines, ms);
   }
   private random() {
     this.rng = (this.rng + 0x6d2b79f5) >>> 0;
