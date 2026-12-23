@@ -1,3 +1,4 @@
+import { botLabel } from "./bot";
 import { cells } from "./board";
 import type { Board, Piece } from "./board";
 import type { Band } from "./coach";
@@ -60,6 +61,10 @@ export function endText(end: DrillDef["end"]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** One decimal, or two when the speed needs them: 2.0, 1.98. */
+export const ppsText = (pps: number) =>
+  pps.toFixed(Number(pps.toFixed(1)) === pps ? 1 : 2);
+
 /** Rules that change how the drill plays, one short line each. */
 export function constraintLines(def: DrillDef): string[] {
   const out: string[] = [];
@@ -74,7 +79,7 @@ export function constraintLines(def: DrillDef): string[] {
     );
   if (def.targetPps !== undefined)
     out.push(
-      `Pacer at ${def.targetPps.toFixed(1)} PPS. Slower runs do not count toward speed gates.`,
+      `Pacer at ${ppsText(def.targetPps)} PPS${def.paceRank ? `, the average of ${def.paceRank} rank players` : ""}. When a goal names a speed, only runs at that speed or faster count.`,
     );
   const o = def.options;
   if (o?.ppsCap)
@@ -84,9 +89,7 @@ export function constraintLines(def: DrillDef): string[] {
   if (o?.gravity) out.push("Gravity is on and pieces lock by themselves.");
   if (o?.cheese) out.push(`Garbage: ${o.cheese.total} lines to dig.`);
   if (o?.bot)
-    out.push(
-      `A bot plays its own board at ${o.bot.pps.toFixed(1)} PPS and sends you garbage.`,
-    );
+    out.push(`${botLabel(o.bot)} It has its own board and sends you garbage.`);
   if (o?.opponent)
     out.push(`An opponent sends garbage at about ${o.opponent.apm} APM.`);
   if (o?.openerPhase)

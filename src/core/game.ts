@@ -139,6 +139,12 @@ export class Game {
   private options: GameOptions = defaultOptions();
   private opponent: Opponent | null = null;
   private bot: Bot | null = null;
+  // Outlives restart and undo, so the bot's plan tickets are never reused.
+  private readonly botTickets = { last: 0 };
+  /** The bot's open plan, for deciding it off the main thread. */
+  get planner(): Pick<Bot, "planAsk" | "offer"> | null {
+    return this.bot;
+  }
   // Per-piece gravity state; spawnNext resets it, so undo needs none of it.
   private fall = 0;
   private lockAt = Infinity;
@@ -181,6 +187,7 @@ export class Game {
     this.frames = previous.frames;
     if (this.opponent) this.opponent.state = this.state.opponent!;
     if (this.bot) this.bot.state = this.state.bot!;
+    this.bot?.refresh();
     this.log.length = this.state.pieces;
     this.keptAt.length = this.state.pieces;
     this.refunded = this.time - (this.keptAt.at(-1) ?? 0);
@@ -243,6 +250,7 @@ export class Game {
   setOptions(options: Partial<GameOptions>) {
     this.options = { ...this.options, ...options };
     if (this.bot) this.bot.rules = this.options;
+    this.bot?.refresh();
     if (this.lockAt !== Infinity)
       this.lockAt = this.lockSince + this.options.lockDelayMs;
     // A held drop follows the new cap; with no cap it locks on the next tick.
@@ -268,7 +276,7 @@ export class Game {
     // One rival per game: the bot outranks a scripted opponent.
     const opp = bot ? undefined : this.options.opponent;
     this.opponent = opp ? new Opponent(opp.seed, opp) : null;
-    this.bot = bot ? new Bot(bot, this.options) : null;
+    this.bot = bot ? new Bot(bot, this.options, this.botTickets) : null;
     this.state = {
       board: emptyBoard(),
       active: null,
@@ -392,12 +400,6 @@ export class Game {
         garbageMultiplierAt(this.options, this.time),
       ))
         this.receive(lines);
-    if (this.bot)
-      for (const lines of this.bot.advance(
-        dt,
-        garbageMultiplierAt(this.options, this.time),
-      ))
-        this.receive(lines);
     if (!this.state.active) return;
     if (this.gravityOn) {
       this.fall += (this.gravityAt(this.time) * 60 * dt) / 1000;
@@ -422,6 +424,21 @@ export class Game {
       // A hard drop held to this deadline wins the tie and counts as a press.
       this.lockPiece(this.state.active, { hard: this.dropAt !== Infinity });
   }
+  /**
+   * Move the clock. The bot plays up to that moment first, so what the player
+   * does now cannot reach a placement that was due earlier, or the other way.
+   * False when it topped out on the way: the clock stops there, so that a drill
+   * can end at that moment.
+   */
+  private setTime(time: number): boolean {
+    const { bot } = this;
+    const alive = bot?.state.alive;
+    for (const { lines, at } of bot?.advance(time - bot.state.clock) ?? [])
+      this.state.incoming.push({ lines, readyAt: at + LEAGUE_GARBAGE_DELAY_MS });
+    const out = bot && alive && !bot.state.alive;
+    this.time = out ? Math.min(time, bot.state.clock) : time;
+    return !out;
+  }
   // Pressure steps run on a persistent 60 Hz clock: frame k ends at
   // k * 1000 / 60 ms of game time, whatever the tick sizes were.
   private advanceTo(end: number) {
@@ -442,11 +459,11 @@ export class Game {
         return;
       }
       if (boundary > end + FRAME_EPS) {
-        this.time = end;
-        return;
+        this.setTime(end);
+        continue;
       }
+      if (!this.setTime(Math.max(this.time, boundary))) continue;
       this.frames++;
-      this.time = Math.max(this.time, boundary);
       this.pressure(FRAME_MS);
     }
   }
@@ -809,7 +826,7 @@ export class Game {
           Math.min(this.nextShift, this.nextSoft, this.dropAt),
         ),
       );
-      if (this.state.status !== "playing") return;
+      if (this.state.status !== "playing" || this.stopTick?.()) return;
       if (this.dropAt <= this.time && this.state.active) {
         this.dropAt = Infinity;
         this.lockPiece(this.state.active, { hard: true });
