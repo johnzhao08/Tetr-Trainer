@@ -239,7 +239,6 @@ function counts(
   mine: readonly LineMove[],
 ) {
   const { kind } = fact;
-  if (kind === "topOut") return true;
   switch (ends.scores) {
     case "holes":
       return kind === "hole";
@@ -335,6 +334,29 @@ function depths(board: FastBoard, moves: readonly LineMove[]) {
   });
 }
 
+/** Whether one of `moves` ends a chain, which is the score of some drills. */
+const endsChain = (b2b: number, moves: readonly LineMove[]) =>
+  moves.some((move, i) => broke(move) && (i ? moves[i - 1].b2b : b2b) >= 1);
+
+/** What a line adds to the score of the drill, higher is better; 0 when it cannot be said. */
+function scored({ ends, board }: Seen, { moves }: Line) {
+  const holes = (after: After) => feature(after.board, "holes");
+  const left = () => [{ board, risen: 0 }, ...boardsAfter(board, moves)].map(holes);
+  switch (ends?.scores) {
+    case "holes": // Every new one counts, even when a later piece opens it again.
+      return left().reduce((sum, n, i, all) => sum - Math.max(0, n - (all[i - 1] ?? n)), 0);
+    case "lasting":
+      return -left().at(-1)!;
+    case "chain":
+      return Math.max(...moves.map((move) => move.b2b));
+    case "cancel":
+      return total(moves, "cancelled");
+    case "tsd":
+      return tsds(moves);
+  }
+  return 0;
+}
+
 /** What the best line does better, most important first. */
 export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const loss = best.score - mine.score;
@@ -378,9 +400,10 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   if (state.b2b >= 1 && broke(my) && !broke(their)) {
     const at = sure.findIndex((move) => move.lines > 0);
     // Keeping it is worth something unless the plan ends it for no more, or I
-    // cashed in its Surge and send more in all.
+    // cashed in its Surge, send more in all and do not play for the chain.
     const used = at < 0 || !broke(sure[at]) || (!!sure[at].surge && ahead(sure, mine.moves, at));
-    if (used && (!my.surge || atLeast)) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
+    if (used && (!my.surge || atLeast || state.keepChain))
+      facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
   }
   if (wasted(my) && !wasted(their)) {
     const spins = (m: LineMove, i: number) =>
@@ -428,8 +451,14 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     }
   }
   const late = ends?.scores === "lasting" ? HOLE_WINDOW : best.moves.length;
-  const last = ends && (near || piecesLeft(state) <= late);
-  const matters = (fact: Fact) => !last || counts(fact, ends, sure, mine.moves);
+  // A plan that ends a long chain ends what a run for the longest one is about.
+  const cashes = ends?.scores === "chain" && endsChain(state.b2b, best.moves);
+  const over = near || (done && mineSure <= FINISH_SOON) || piecesLeft(state) <= late;
+  const last = ends && (over || cashes);
+  // A plan that does worse than mine on the score is not better in such a drill.
+  const worse = scored(state, best) < scored(state, mine);
+  const matters = (fact: Fact) => fact.kind === "topOut" ||
+    (!worse && (!last || counts(fact, ends, sure, mine.moves)));
   const kept = facts.filter(matters);
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
   const all: Fact = { kind: "moreAttack", attack: total(sure), mine: total(mine.moves) };
@@ -472,10 +501,15 @@ function compare(
 ): Verdict | null {
   const mine = scoreMove(state, { piece, held, spin }, mineOpts);
   if (!mine) return null;
-  const top = searchLines(state, opts).lines[0];
+  const { lines } = searchLines(state, opts);
+  // In a drill with a score of its own, only a plan that does as well on it is
+  // better. Anything beats a top out, though.
+  const [own, alive] = [scored(state, mine), mine.score >= DEAD_BELOW];
+  const top = (alive && lines.find((line) => scored(state, line) >= own)) || lines[0];
   const first = goalAt(state, mine);
   const asSoon = first < Infinity && first <= goalAt(state, top);
-  const best = top.score > mine.score && !asSoon ? top : mine;
+  const worse = alive && scored(state, top) < own;
+  const best = top.score > mine.score && !asSoon && !worse ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   // When only the best line reaches the goal soon, the loss is in pieces: up to
@@ -501,6 +535,8 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   const left = piecesLeft(state);
   const depth = Math.min(opts.depth ?? DEFAULT_OPTIONS.depth, left);
   const { ends } = state;
+  // Every piece can add one to the chain, so past this the longest one stands.
+  state.keepChain = ends?.scores === "chain" && state.b2b + left > (ends.longest ?? 0);
   if (!ends || ends.scores) return { state, opts: { ...opts, depth } };
   if (hasGoal(ends)) state.reached = (board, lines, pieces) =>
       pieces <= FINISH_SOON && reached(state, board, lines);
