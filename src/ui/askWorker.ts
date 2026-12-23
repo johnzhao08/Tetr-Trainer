@@ -1,10 +1,10 @@
 export type AskWorker<Ask, Reply> = {
-  /** Resolves to null only after `drop` or `dispose`. */
+  /** Resolves to null only once dropped or disposed. */
   ask(ask: Ask): Promise<Reply | null>;
   /** Whether a worker answers, and not the main thread. */
   offThread(): boolean;
-  /** Give up on every open ask. */
-  drop(): void;
+  /** Give up on the open asks that match. */
+  drop(match: (ask: Ask) => boolean): void;
   dispose(): void;
 };
 
@@ -43,13 +43,20 @@ export function askWorker<Ask extends object, Reply>({
     queue.push(open);
     schedule();
   };
-  const drop = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    const open = [...queue, ...pending.values()];
-    queue.length = 0;
-    pending.clear();
-    for (const { done } of open) done(null);
+  const drop = (match: (ask: Ask) => boolean) => {
+    const open = queue.splice(0);
+    queue.push(...open.filter((o) => !match(o.ask)));
+    const gone = open.filter((o) => match(o.ask));
+    for (const [id, o] of pending)
+      if (match(o.ask)) {
+        pending.delete(id);
+        gone.push(o);
+      }
+    if (!queue.length) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    for (const { done } of gone) done(null);
   };
   try {
     if (typeof Worker !== "undefined") worker = make();
@@ -85,7 +92,7 @@ export function askWorker<Ask extends object, Reply>({
     dispose() {
       disposed = true;
       worker?.terminate();
-      drop();
+      drop(() => true);
     },
   };
 }

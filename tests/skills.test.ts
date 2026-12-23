@@ -3,7 +3,7 @@ import { RANK_BENCHMARKS } from "../src/core/curriculum";
 import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
 import { createRun, finishRun } from "../src/core/drillRun";
-import { emptyProgress, evaluateGate, recordSession } from "../src/core/progress";
+import { emptyProgress, evaluateGate, MAX_PER_DRILL, recordSession } from "../src/core/progress";
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { nextRank, RANK_NUMBERS } from "../src/core/rankGoals";
 import { activeSkills, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
@@ -97,24 +97,24 @@ describe("skills", () => {
   const wording = (n: Record<string, string>) => [
     `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 finished runs`,
     `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 finished runs at ${n.pps} or more pieces per second`,
-    "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 matches",
+    "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 \"Spar\" matches. Matches with nothing to measure are left out",
     'Pass "In your hand" and "One setup piece": solve 8 of your last 10 on the first try',
     'Pass "Two setup pieces", "T-spin triples" and "All-spin in hand": solve 8 of your last 10 on the first try',
-    `Waste at most ${n.t} of your T pieces, averaged over your last 3 matches`,
+    `Waste at most ${n.t} of your T pieces, averaged over your last 3 "Spar" matches. Matches with nothing to measure are left out`,
     ...shared(n.pps),
-    `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 matches`,
+    `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 "Spar" matches. Matches with nothing to measure are left out`,
     ...shared(n.pps),
-    `Keep singles, doubles and triples without a spin to at most ${n.plain} of your clears, averaged over your last 3 matches`,
+    `Keep singles, doubles and triples without a spin to at most ${n.plain} of your clears, averaged over your last 3 "Spar" matches. Matches with nothing to measure are left out`,
     "Make at least 60% of the attack the real player made from the same board, averaged over your last 5 runs. A run that fails counts as 0",
     `Make at least 80% of the attack the real player made from the same board, averaged over your last 5 runs at ${n.pps} or more pieces per second. A run that fails counts as 0`,
-    `Make at least ${n.best} lines of attack with 7 pieces in a row, averaged over your last 3 matches`,
+    `Make at least ${n.best} lines of attack with 7 pieces in a row, averaged over your last 3 "Spar" matches. Matches with nothing to measure are left out`,
     `Make at least ${n.own} lines of attack in your first 7 pieces, averaged over your last 5 runs. A run that fails counts as 0`,
     `Make at least ${n.answer} lines of attack in your first 7 pieces, averaged over your last 5 runs at ${n.pps} or more pieces per second. A run that fails counts as 0`,
-    `Make at least ${n.app} lines of attack per piece, averaged over your last 3 matches`,
+    `Make at least ${n.app} lines of attack per piece, averaged over your last 3 "Spar" matches`,
     `Clear 40 lines in ${n.one} or faster, in one run`,
     `Clear 40 lines in ${n.two} or faster, in one run`,
-    "Win a match against the bot",
-    "Win 3 of your last 5 matches against the bot",
+    'Win a "Spar" match against the bot',
+    'Win 3 of your last 5 "Spar" matches against the bot',
   ];
   it("says each goal in plain words with the gate's numbers", () => {
     const goals = (rank: Rank) => skillsFor(rank).flatMap((s) => s.levels.map((l) => l.goal));
@@ -137,6 +137,30 @@ describe("skill status", () => {
     status = skillStatus(flat, flat2(flat1(spar)));
     expect([status.levels.every((l) => l.passed), status.current, status.done]).toEqual([true, 2, true]);
   });
+  it("keeps a level passed once it was met, however the next one goes", () => {
+    const met = times(5, emptyProgress(), "match-dig", { vsPro: 1.4, pps: 0.8 });
+    const later = times(5, met, "match-dig", { vsPro: 2.5, pps: 1.5 });
+    const { levels, current } = skillStatus(skill("dig"), later);
+    expect([levels[0].passed, levels[0].checks[0].value, current]).toEqual([true, 2.5, 1]);
+    expect(activeSkills(skillsFor("B"), later).open).toHaveLength(3);
+    // Both goals of a level have to be met by the same runs.
+    const holes = times(3, emptyProgress(), "flat-stack", { lastingHoles: 1, wastedT: 1 });
+    const split = times(3, holes, "flat-stack", { lastingHoles: 9, wastedT: 0.5 });
+    expect(skillStatus(skill("flat"), split).levels[0].passed).toBe(false);
+    const missed = times(10, vision1(emptyProgress()), "spin:hand", { accuracy: 0 });
+    expect(skillStatus(skill("vision"), missed).current).toBe(1);
+  });
+  it("keeps a fast time and a win past the 40 runs saved for a drill", () => {
+    const fast = add(emptyProgress(), "sprint-40", { timeMs: 50_000 });
+    const slow = times(45, fast, "sprint-40", { timeMs: 100_000 });
+    expect(slow.sessions).toHaveLength(MAX_PER_DRILL + 1);
+    expect(skillStatus(skill("sprint"), slow).done).toBe(true);
+    const lost = times(45, add(emptyProgress(), "spar", { win: 1 }), "spar", { win: 0 }, false);
+    expect(skillStatus(skill("match"), lost).current).toBe(1);
+    // A rewound or failed run is no best.
+    const failed = times(45, add(emptyProgress(), "sprint-40", { timeMs: 1 }, false), "sprint-40", { timeMs: 9e4 });
+    expect(failed.sessions).toHaveLength(MAX_PER_DRILL);
+  });
   it("counts only runs at pace for level 2", () => {
     const slow = times(3, flat1(emptyProgress()), "flat-pace", { ...clean, pps: 1 });
     expect(skillStatus(skill("flat"), slow).current).toBe(1);
@@ -152,7 +176,7 @@ describe("skill status", () => {
     const lost = (p: Progress, n: number) => times(n, p, "spar", { win: 0 }, false);
     const passed = (p: Progress) => skillStatus(skill("match"), p).levels.map((l) => l.passed);
     expect(passed(lost(won(emptyProgress(), 3), 2))).toEqual([true, true]);
-    expect(passed(lost(won(emptyProgress(), 5), 3))).toEqual([true, false]);
+    expect(passed(won(lost(emptyProgress(), 3), 2))).toEqual([true, false]);
     const rewound = times(5, emptyProgress(), "spar", { win: 1 }, false);
     expect(passed(rewound)).toEqual([false, false]);
   });
@@ -234,22 +258,26 @@ describe("active skills", () => {
 describe("weakest area", () => {
   // A B player aims at A.
   const good = { lastingHoles: 0.9, wastedT: 0.89, digPerPiece: 0.11, plainClears: 0.81, best7: 10, app: 0.36 };
-  it("is the number furthest toward the player's own rank", () => {
+  it("is the number furthest off, on one scale for all ranks", () => {
+    const poor = { lastingHoles: 1.7, wastedT: 0.89, digPerPiece: 0.11, plainClears: 0.81, best7: 2, app: 0.36 };
+    expect(weakestArea(poor, "B")).toBe("spike");
+    const x = RANK_NUMBERS.find((r) => r.rank === "X")!;
+    expect(weakestArea({ ...x, lastingHoles: 0.5, best7: 4, app: 0.6 }, "U")).toBe("spike");
     expect(weakestArea({ ...good, app: 0.33, best7: 9.2 }, "B")).toBe("spike");
     expect(weakestArea({ ...good, app: 0.32, best7: 9.5 }, "B")).toBe("survive");
   });
-  it("measures the miss itself when no rank lies between", () => {
+  it("works where no rank lies between", () => {
     // C and D aim at B, X+ at itself.
     const b = RANK_NUMBERS[0];
     expect(weakestArea({ ...b, wastedT: 0.95, app: 0.15 }, "C")).toBe("survive");
     expect(weakestArea({ ...b, best7: 3, app: 0.29 }, "D")).toBe("spike");
     expect(weakestArea(b, "C")).toBeNull();
   });
-  it("clamps both ends", () => {
-    // Both are past the player's own rank, so the first skill in order wins.
-    expect(weakestArea({ ...good, app: 0.01, wastedT: 0.94 }, "B")).toBe("vision");
+  it("does not cap a big miss, or count a number that is better", () => {
+    expect(weakestArea({ ...good, app: 0.01, wastedT: 0.94 }, "B")).toBe("survive");
     expect(weakestArea({ ...good, app: 9, best7: 9.9 }, "B")).toBe("spike");
-    expect(weakestArea({ ...good, lastingHoles: 1 }, "A")).toBe("flat");
+    // A and S share their lasting holes, which does not make a small miss a big one.
+    expect(weakestArea({ ...good, lastingHoles: 1 }, "A")).toBe("dig");
   });
   it("is null when all are reached, and skips missing numbers", () => {
     expect(weakestArea(good, "B")).toBeNull();

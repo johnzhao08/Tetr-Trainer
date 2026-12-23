@@ -71,13 +71,20 @@ const DIG_PER_PIECE = 0.4;
 /** Metrics that count something else than attack or reaching the goal. */
 const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
   holesPer100: "holes",
-  lastingHoles: "holes",
+  lastingHoles: "lasting",
   maxB2b: "chain",
-  b2bBreaks: "breaks",
+  // The coach breaks a chain when that sends more, which is a mistake there.
+  b2bBreaks: "rules",
+  cancelled: "cancel",
   tsdRate: "tsd",
+  // About the first 7 pieces only, and the drill has more than that.
+  attack7: "other",
   digEfficiency: "other",
   finesse: "other",
 };
+
+export const scoredOn = ({ quadsOnly, primary }: DrillDef): RunEnd["scores"] =>
+  quadsOnly ? "rules" : SCORES[primary];
 
 export class DrillSession {
   game: Game;
@@ -149,11 +156,11 @@ export class DrillSession {
   }
 
   private tellEnd() {
-    const { end, primary } = this.def;
+    const { end } = this.def;
     const { garbage, clean, lines, timeMs } = end;
     const pieces = end.pieces ?? this.tooMany;
     this.game.runEnd = {
-      ...{ garbage, clean, lines, pieces, scores: SCORES[primary] },
+      ...{ garbage, clean, lines, pieces, scores: scoredOn(this.def) },
       // The game's clock is ahead of the drill's by the time of undone pieces.
       ...(timeMs !== undefined && { timeMs: timeMs + this.discarded }),
     };

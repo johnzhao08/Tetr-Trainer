@@ -22,7 +22,7 @@ export type PlayPiece = {
 };
 
 /** A rise in the number of holes counts when it lasts for this many pieces. */
-const HOLE_WINDOW = 14;
+export const HOLE_WINDOW = 14;
 const HOLES = Object.keys(BOARD_FEATURES).indexOf("holes");
 
 const holes = (board: Board) => boardFeatures(toFast(board), 0, null, -1)[HOLES];

@@ -225,27 +225,62 @@ it("still counts what the drill is scored on at the very end", () => {
   expect(facts(...holes, [], ends({ scores: "holes" }))).toEqual(["hole"]);
   const breaks = [line(0, move(FLAT, { lines: 3 })), line(3, move(FLAT))] as const;
   expect(facts(...breaks, [], ends({}))).toEqual([]);
-  expect(facts(...breaks, [], ends({ scores: "breaks" }))).toEqual(["brokeB2b"]);
-  // The longest chain is what it is, unless the plan still makes it longer.
-  expect(facts(...breaks, [], ends({ scores: "chain" }))).toEqual([]);
-  const longer = move(FLAT, { lines: 1, spin: "mini", b2b: 3 });
-  expect(facts(breaks[0], line(3, longer), [], ends({ scores: "chain" }))).toEqual(["brokeB2b"]);
-  // Keeping the chain matters more than finishing first when it is the score.
-  const [quick, slow] = [move(piece("I", 8, 1, 1), { lines: 1 }), move(FLAT, { b2b: 2 })];
-  const kept = { ...quick, spin: "mini" as const, b2b: 3 };
-  const dig = (scores?: "breaks") =>
-    facts(line(0, quick), line(3, slow, kept), ["XXXXXXXXX."], { ends: { garbage: true, scores }, b2b: 2 });
-  expect(dig()).toEqual([]);
-  expect(dig("breaks")).toEqual(["brokeB2b"]);
-  expect(facts(line(0, slow, slow), line(3, slow, quick), ["XXXXXXXXX."],
-    { ends: { garbage: true, scores: "breaks" }, b2b: 2 })).toEqual([]);
+  // The longest chain of the run is what it is, unless the plan still beats it.
+  const chain = (longest: number) => ends({ scores: "chain", longest });
+  expect(facts(...breaks, [], chain(2))).toEqual([]);
+  const longer = line(3, move(FLAT, { lines: 1, spin: "mini", b2b: 3 }));
+  expect(facts(breaks[0], longer, [], chain(2))).toEqual(["brokeB2b"]);
+  expect(facts(breaks[0], longer, [], chain(12))).toEqual([]);
+  // Attack with nothing left to cancel adds nothing to a score of cancelled lines.
+  const cancel = ends({ scores: "cancel" });
+  const quad = { lines: 4, attack: 5 };
+  expect(facts(line(0, move(S)), line(9, move(FLAT, quad)), [], ends({}))).toEqual(["payoff"]);
+  expect(facts(line(0, move(S)), line(9, move(FLAT, quad)), [], cancel)).toEqual([]);
+  expect(facts(line(0, move(S)), line(9, move(FLAT, { ...quad, cancelled: 5 })), [], cancel))
+    .toEqual(["payoff"]);
   const scores = (id: string) => {
     const { seen, drop } = watch(id);
     drop();
     return seen[0].view.ends!.scores;
   };
-  expect(["clean-100", "mini-keeper", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100"].map(scores))
-    .toEqual(["holes", "breaks", "chain", "tsd", "other", undefined]);
+  expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send"].map(scores))
+    .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel"]);
+  // Only the first 7 of its 14 pieces are measured.
+  expect(scores("match-survive")).toBe("other");
+});
+
+it("blames no new gap that comes too late to be a lasting one", () => {
+  const gap = [line(0, move(piece("S", 1, 0))), line(3, move(piece("O", 0, 0)))] as const;
+  const left = (pieces: number) => facts(...gap, [], { ends: { pieces, scores: "lasting" } });
+  // It has to stay for 14 pieces after this one to count.
+  expect([left(15), left(14)]).toEqual([["hole"], []]);
+  // A T still counts among the wasted ones, right to the end.
+  const T = piece("T", 4, 0);
+  const spin = move(T, { spin: "full", lines: 2, attack: 4 });
+  expect(facts(line(0, move(T)), line(9, spin), [], { ends: { pieces: 1, scores: "lasting" } }))
+    .toEqual(["wastedT"]);
+});
+
+it("has nothing to say where a drill forbids clears it would advise", () => {
+  // Three rows are ready, but anything smaller than a quad is a violation.
+  const rows = Array<string>(3).fill("JJJJJJJJJ.");
+  const seen = (ends: PlayerView["ends"]) => view(rows, { current: "I", hold: "O", ends });
+  const flat = put(piece("I", 1, 3, 2));
+  expect(judge(seen({ lines: 2 }), flat, 500)!.facts).toEqual([{ kind: "finish", at: 0 }]);
+  expect(judge(seen({ lines: 2, scores: "rules" }), flat, 500)).toBeNull();
+  // In one drill only quads are allowed, in the other the chain may not end.
+  for (const id of ["quads-40l", "mini-keeper"]) {
+    const { seen: locks, drop } = watch(id);
+    drop();
+    expect(locks[0].view.ends!.scores, id).toBe("rules");
+  }
+});
+
+it("knows the longest chain of the run so far", () => {
+  const { session, seen, drop } = watch("b2b-chain");
+  session.game.state.stats.maxB2b = 12;
+  drop();
+  expect(seen[0].view.ends).toMatchObject({ scores: "chain", longest: 12 });
 });
 
 it("asks a T-spin double hunt for nothing but T-spin doubles at the end", () => {

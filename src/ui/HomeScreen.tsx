@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { REFERENCE, SIDE_TRACK } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
-import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
+import { HARVEST_EXPLAIN, practiceSets, themeCounts } from "../core/harvest";
 import { chosenRank } from "../core/player";
 import type { Player } from "../core/player";
 import type { Progress } from "../core/progress";
@@ -215,7 +215,8 @@ function YourPuzzles({
   // Re-runs after an import, so restored sessions get harvested too.
   const puzzles = useMemo(() => readPuzzles(progress), [progress]);
   const counts = themeCounts(puzzles);
-  const set = puzzles.slice(0, SET_SIZE);
+  const { saved, mistakes } = practiceSets(puzzles, progress.sessions);
+  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   return (
     <section className="level-section" aria-labelledby="your-puzzles">
       <div className="level-heading">
@@ -235,9 +236,16 @@ function YourPuzzles({
               </li>
             ))}
           </ul>
-          <button className="button primary" onClick={() => onSet(set)}>
-            Practise your last {set.length} mistake{set.length === 1 ? "" : "s"}
-          </button>
+          {saved.length > 0 && (
+            <button className="button primary" onClick={() => onSet(saved)}>
+              Practise {plural(saved.length, "saved moment")}
+            </button>
+          )}{" "}
+          {mistakes.length > 0 && (
+            <button className={`button ${saved.length ? "" : "primary"}`} onClick={() => onSet(mistakes)}>
+              Practise your last {plural(mistakes.length, "mistake")}
+            </button>
+          )}
         </>
       )}
     </section>

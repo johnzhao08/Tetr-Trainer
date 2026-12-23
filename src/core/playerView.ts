@@ -37,6 +37,8 @@ export type PlayerView = {
     lines?: number;
     /** From the lock of this piece. */
     ms?: number;
+    /** The longest chain so far, where that is the score. */
+    longest?: number;
   } & Pick<RunEnd, "garbage" | "clean" | "scores">;
 };
 
@@ -49,13 +51,15 @@ export type RunEnd = {
   clean?: true;
   /**
    * What the run is scored on, when that is not attack or reaching the goal:
-   * gaps, the longest chain, chains broken, or T-spin doubles. "other" is for
-   * what the coach has no view on.
+   * new gaps, only those that last, the longest chain, lines cancelled or
+   * T-spin doubles. "other" is for what the coach has no view on, and "rules"
+   * for drills that forbid clears it would advise.
    */
-  scores?: "holes" | "chain" | "breaks" | "tsd" | "other";
+  scores?: "holes" | "lasting" | "chain" | "cancel" | "tsd" | "other" | "rules";
 };
 
-function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerView["ends"] {
+function leftOf(end: RunEnd, state: GameState, now: number): PlayerView["ends"] {
+  const { pieces, lines, stats } = state;
   const { garbage, clean, scores, timeMs } = end;
   return {
     ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
@@ -64,6 +68,7 @@ function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerV
     ...(garbage && { garbage }),
     ...(clean && { clean }),
     ...(scores && { scores }),
+    ...(scores === "chain" && { longest: stats.maxB2b }),
   };
 }
 

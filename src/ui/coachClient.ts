@@ -28,7 +28,8 @@ export function createJudge(
         .then((reply) => (reply && "best" in reply ? reply.best : null)),
     /** False while judging would hold up the page. */
     offThread: asker.offThread,
-    drop: asker.drop,
+    /** Gives up on the judging, not on a best move the player asked for. */
+    dropJudging: () => asker.drop((ask) => "placement" in ask),
     dispose: asker.dispose,
   };
 }
