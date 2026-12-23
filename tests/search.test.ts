@@ -5,7 +5,7 @@ import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { Game } from "../src/core/game";
-import { pendingLines } from "../src/core/incoming";
+import { defaultOptions, FLAT_RAMP, pendingLines } from "../src/core/incoming";
 import { boardFromRows } from "../src/core/position";
 import { scoreMove, searchLines } from "../src/core/search";
 import type { Line, SearchState } from "../src/core/search";
@@ -24,12 +24,12 @@ function state(rows: string[], over: Partial<SearchState> = {}): SearchState {
     b2b: -1,
     combo: -1,
     incoming: [],
-    now: 0,
+    lockAt: over.msPerPiece ?? 500,
     msPerPiece: 500,
     pieces: 100,
     openerPhase: 14,
     garbageCap: 8,
-    multiplier: 1,
+    ramp: FLAT_RAMP,
     ...over,
   };
 }
@@ -114,6 +114,13 @@ it("is forbidden on the first move only when canHold is false", () => {
   expect(scoreMove(s, firstMoves(s).find((m) => m.held)!)).toBeNull();
 });
 
+it("never holds when the rules forbid it", () => {
+  const s = state(WELL, { current: "O", hold: "I", canHold: false, noHold: true });
+  expect(best(s).moves).toHaveLength(6);
+  for (const line of searchLines(s).lines)
+    expect(line.moves.some((m) => m.held)).toBe(false);
+});
+
 it("does not list a swap with a stored piece of the same type", () => {
   expect(heldFirst(state([], { current: "T", hold: "T" }))).toEqual([]);
 });
@@ -162,6 +169,33 @@ it("lands garbage with the first lock after it is ready", () => {
   expect(tanks([{ lines: 10, readyAt: 0 }]).slice(0, 3)).toEqual([8, 2, 0]);
   const uncapped = state([], { incoming: ready(10), garbageCap: Infinity });
   expect(best(uncapped).moves[0].tanked).toBe(10);
+});
+
+it("lands garbage due at the very moment of the lock", () => {
+  const at = 1000 / 30; // Taking a pace off and adding it back misses this.
+  const s = state([], { lockAt: at, incoming: [{ lines: 3, readyAt: at }] });
+  expect(best(s).moves[0].tanked).toBe(3);
+});
+
+it("raises the garbage multiplier with the clock, like the real game", () => {
+  const options = { ...defaultOptions(), garbageIncrease: 0.008 };
+  const lockAt = 221500; // 1.332 now and 1.336 a piece later: 9 becomes 12.
+  const rows = ["JJJJJJJ...", "JJJJJJJ...", "JJJJJJJJJ.", "JJJJJJJJJ."];
+  const s = state(rows, { current: "O", queue: ["I"], lockAt, ramp: options });
+  const plan = scoreMove(s, { piece: { type: "O", x: 7, y: 2, rotation: 0 },
+    held: false, spin: null }, { depth: 2 })!;
+  const game = new Game(1, undefined, options);
+  game.state.board = boardFromRows(rows);
+  game.state.queue = ["I", ...game.state.queue];
+  game.state.active = spawn("O");
+  game.tick(lockAt);
+  for (const m of plan.moves) {
+    expect(game.placeAt(m.piece, m.held, m.spin)).toBe(true);
+    game.tick(s.msPerPiece);
+  }
+  expect(plan.moves.map((m) => m.attack)).toEqual([0, 12]);
+  expect(game.log.at(-1)).toMatchObject({ cleared: 4 });
+  expect(game.state.stats.sent).toBe(12);
 });
 
 it("sees that garbage still on its way can be survived", () => {
