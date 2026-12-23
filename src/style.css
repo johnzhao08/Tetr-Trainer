@@ -1152,6 +1152,8 @@ kbd {
 .moment { display: flex; gap: 12px; align-items: flex-start; }
 .moment .mini-board { width: 90px; flex-shrink: 0; }
 .moment p { margin: 6px 0; }
+.pro-replay .mini-board { max-width: 200px; }
+.pro-replay [aria-disabled="true"] { opacity: 0.4; cursor: default; }
 @media (max-width: 700px) {
   .drill-hud { width: min(100%, 420px); }
   .moment .mini-board { width: 72px; }

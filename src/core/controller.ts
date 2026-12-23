@@ -63,8 +63,11 @@ export function drillController(
   };
 }
 
-/** Adapts a PuzzleSession; Restart retries the same position. */
-export function puzzleController(session: PuzzleSession): Controller {
+/**
+ * Adapts a PuzzleSession; Restart retries the same position. In a `rush` there
+ * is no undo and no retry.
+ */
+export function puzzleController(session: PuzzleSession, rush = false): Controller {
   const { game } = session;
   return {
     get state() {
@@ -74,7 +77,7 @@ export function puzzleController(session: PuzzleSession): Controller {
       return game.settings;
     },
     get canUndo() {
-      return session.canUndo;
+      return !rush && session.canUndo;
     },
     get elapsedMs() {
       return session.elapsedMs;
@@ -85,9 +88,13 @@ export function puzzleController(session: PuzzleSession): Controller {
     keyDown: (a) => session.keyDown(a),
     keyUp: (a) => session.keyUp(a),
     tick: (dt) => session.tick(dt),
-    undo: () => session.undo(),
+    undo: () => {
+      if (!rush) session.undo();
+    },
     // Retry replays the original seed, so the continuation queue is the same.
-    restart: () => session.retry(),
+    restart: () => {
+      if (!rush) session.retry();
+    },
     pause: () => game.pause(),
     resume: () => game.resume(),
     clearInput: () => game.clearInput(),

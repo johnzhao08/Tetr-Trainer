@@ -30,7 +30,8 @@ import {
   newGarbageRng,
   pendingLines,
 } from "./incoming";
-import type { GameOptions, GarbageRng, Incoming } from "./incoming";
+import type { GameOptions, GarbageRng, Incoming, StartPosition } from "./incoming";
+import { boardFromRows } from "./position";
 import { newCheeseState, refillCheese } from "./cheese";
 import type { CheeseState } from "./cheese";
 import { Bot } from "./bot";
@@ -58,6 +59,8 @@ export type Placement = {
   b2b: number;
   combo: number;
   held: boolean;
+  /** Set when the clear left the board empty. */
+  allClear?: true;
 };
 export type GameState = {
   board: Board;
@@ -267,6 +270,8 @@ export class Game {
       lastAttack: null,
       lastEvent: null,
     };
+    // Before the cheese, which is dealt under the given board.
+    if (this.options.start) this.applyStart(this.options.start);
     if (this.options.cheese)
       this.state.board = refillCheese(
         this.state.board,
@@ -275,6 +280,16 @@ export class Game {
       ).board;
     this.fillQueue();
     this.spawnNext();
+  }
+  private applyStart(start: StartPosition) {
+    const s = this.state;
+    s.board = boardFromRows(start.rows.split("/"));
+    s.queue = [...start.queue] as Tetromino[];
+    s.hold = start.hold;
+    s.b2b = start.b2b;
+    s.stats.maxB2b = Math.max(0, start.b2b);
+    s.combo = start.combo;
+    for (const [lines, ms] of start.incoming ?? []) this.receive(lines, ms);
   }
   private random() {
     this.rng = (this.rng + 0x6d2b79f5) >>> 0;
@@ -678,6 +693,7 @@ export class Game {
       b2b: this.state.b2b,
       combo: this.state.combo,
       held: this.state.usedHold,
+      ...(allClear && { allClear: true as const }),
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);
