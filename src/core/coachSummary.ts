@@ -4,6 +4,7 @@ import type { Board, Piece } from "./board";
 import { clearText, FACT_LABELS, placeText } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillDef } from "./drill";
+import { scoredOn } from "./drillSession";
 import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
 import { COACH_NUMBERS, nextRank } from "./rankGoals";
@@ -29,7 +30,7 @@ export type Summary = {
 };
 
 /** The rules of these drills forbid some of what the coach would advise. */
-export const coachable = (def: DrillDef) => !def.noHold && !def.quadsOnly;
+export const coachable = (def: DrillDef) => !def.noHold && scoredOn(def) !== "rules";
 
 const toppedOut = (v: Verdict) => Number(v.facts[0].kind === "topOut");
 
@@ -42,8 +43,10 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
   for (const { index, facts, best, loss, missed } of judged) {
     const fact = facts[0];
     if (!fact) continue;
+    const chance = fact.kind === "payoff" || fact.kind === "moreAttack";
     // What my plan makes up for later is not lost.
-    if ((fact.kind === "payoff" || fact.kind === "moreAttack") && index >= counted && missed > 0) {
+    if (chance && missed <= 0) continue;
+    if (chance && index >= counted) {
       attackMissed += Math.min(fact.attack - fact.mine, missed);
       counted = index + (fact.kind === "payoff" ? fact.at + 2 : best.moves.length);
     }
@@ -72,7 +75,7 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
   };
 }
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 /** Lower case inside a sentence, but not the name of a piece. */
 export const inline = (label: string) =>
   /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;

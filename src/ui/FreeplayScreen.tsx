@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { freeplayRecord } from "../core/trends";
 import type { SessionRecord } from "../core/progress";
 import {
-  lastActivityAt,
+  freeplaySession,
   markPeeked,
+  markUndone,
   readSavePref,
   saveFreeplayRecord,
   wasPeeked,
+  wasUndone,
   writeSavePref,
 } from "./freeplaySave";
 import { followGame } from "../core/coachLog";
@@ -61,10 +62,10 @@ export function FreeplayScreen({
   onPressure: (pressure: Pressure) => void;
   onHome: () => void;
 }) {
-  // An undo or restart leaves entries to drop before the coach reads on.
+  // A restart leaves entries to drop before the coach reads on.
   useEffect(() => coachLog.truncate(session.state.pieces));
   const coach = useCoach(coachLog, true, session.state.status === "playing");
-  const onShown = useCallback(() => void markPeeked(session), [session]);
+  const onShown = useCallback(() => markPeeked(session), [session]);
   const hint = useBestMove(session, coach.askBest, onShown);
   const {
     state,
@@ -95,15 +96,7 @@ export function FreeplayScreen({
   }, []);
   useEffect(() => {
     saveOn.current = saveGames;
-    const { seed, stats, pieces } = session.state;
-    const record = freeplayRecord(
-      { seed, stats, pieces, elapsedMs: session.elapsedMs },
-      lastActivityAt(session),
-    );
-    latest.current =
-      record && wasPeeked(session)
-        ? { ...record, completed: false, assisted: true }
-        : record;
+    latest.current = freeplaySession(session);
   });
   // A new seed means a restart: the cleanup saves the game that just ended.
   useEffect(() => {
@@ -117,7 +110,10 @@ export function FreeplayScreen({
     flush();
     onHome();
   };
-  useEffect(() => followGame(coachLog, session), [coachLog, session]);
+  useEffect(
+    () => followGame(coachLog, session, () => markUndone(session)),
+    [coachLog, session],
+  );
   const meter = pressure === "opponent" || pressure === "spar" || state.incoming.length > 0;
   const changePressure = (next: Pressure) => {
     applyPressure(session, next);
@@ -259,10 +255,17 @@ export function FreeplayScreen({
               Stuck? Press <kbd>{keyLabel(settings.bindings.bestMove)}</kbd> to
               show the best move.
             </p>
-            {wasPeeked(session) && (
+            {hint.best || wasPeeked(session) ? (
               <p className="step-note" role="note">
                 You looked at the best move, so this run does not count toward your goals.
               </p>
+            ) : (
+              saveGames &&
+              wasUndone(session) && (
+                <p className="step-note" role="note">
+                  You used undo, so this game does not count toward your trends.
+                </p>
+              )
             )}
           </section>
           <aside className="right-panel">

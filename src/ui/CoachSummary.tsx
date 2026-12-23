@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { besideRank, headline, lineBoards } from "../core/coachSummary";
+import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
@@ -160,7 +160,7 @@ export function CoachSummary({
           <ul className="coach-leaks">
             {summary.leaks.map(({ kind, count }) => (
               <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {count}</strong> {FACT_TIPS[kind]}{" "}
+                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}{" "}
                 {beside?.leaks[kind]}
               </li>
             ))}
