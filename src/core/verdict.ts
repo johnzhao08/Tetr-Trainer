@@ -1,11 +1,11 @@
 // Compares a placement with the best line the search finds and names what
 // makes the better line better.
-import { cells, TYPES, WIDTH } from "./board";
+import { cells, HEIGHT, TYPES, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
 import { BOARD_FEATURES, boardFeatures } from "./features";
-import { columnHeights, FULL_ROW, lockFast } from "./fastBoard";
+import { columnHeights, FULL_ROW, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
-import { fastMoves, footprint } from "./fastMoves";
+import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
@@ -13,7 +13,8 @@ import { scoreMove, searchLines } from "./search";
 import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
-  | { kind: "topOut"; pieces: number }
+  /** The better plan is sure to last at least as long: `alive` pieces. */
+  | { kind: "topOut"; pieces: number; alive: number }
   | { kind: "payoff"; at: number; attack: number; mine: number }
   | { kind: "tanked"; lines: number; cancelled: number }
   | { kind: "brokeB2b"; chain: number }
@@ -152,23 +153,40 @@ function dependsOnHole({ rows }: FastBoard, piece: Piece, spin: LineMove["spin"]
  */
 function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
   let risen = 0;
-  let tanked = 0; // The part of it the search knows and counts in `y`.
-  let left = cheese?.left ?? 0;
   for (const [i, move] of moves.entries()) {
-    const piece = { ...move.piece, y: move.piece.y - tanked };
-    const locked = lockFast(board, piece);
+    // The search counts risen garbage in `y`, but this board leaves it out.
+    const piece = { ...move.piece, y: move.piece.y - risen };
     if (risen && dependsOnHole(board, piece, move.spin))
       return move.lines === 4 ? { count: i + 1, more: true } : { count: i, more: false };
-    // The search does not know the new rows of a dig drill.
-    if (risen && locked.allClear) return { count: i, more: false };
-    board = locked.board;
-    tanked += move.tanked;
+    board = lockFast(board, piece).board;
     risen += move.tanked;
-    const fresh = refill(cheese && { ...cheese, left }, garbageRows(board) + risen);
-    left -= fresh;
-    risen += fresh;
+    // The search knows nothing of the rows a dig drill pushes in.
+    if (refill(cheese, garbageRows(board) + risen)) return { count: i + 1, more: false };
   }
   return { count: moves.length, more: false };
+}
+
+/** After how many of `moves` the game goes on, whatever pieces the bag deals. */
+function survived(state: Seen, moves: readonly LineMove[]) {
+  const { queue, unseen, cheese } = state;
+  let { board } = state;
+  let risen = 0;
+  let stored = state.hold !== null;
+  let next = 0; // In the queue, the piece that comes after the active one.
+  for (const [i, move] of moves.entries()) {
+    board = lockFast(board, { ...move.piece, y: move.piece.y - risen }).board;
+    risen += move.tanked;
+    const rise = risen + refill(cheese, garbageRows(board) + risen);
+    // Out of an empty hold comes the next piece, so that turn takes two.
+    next += move.held && !stored ? 2 : 1;
+    stored ||= move.held;
+    // After the previews the bag deals from what is left in it, then anything.
+    const [active] = queue.slice(next - 1, next);
+    const drawn = next - 1 === queue.length ? unseen : TYPES;
+    const enters = (active ? [active] : drawn).every((type) => canSpawn(board, type, rise));
+    if (!enters || stackHeight(board) + rise > HEIGHT) return i;
+  }
+  return moves.length;
 }
 
 const total = (moves: readonly LineMove[]) =>
@@ -196,10 +214,12 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const my = mine.moves[0];
   const their = best.moves[0];
   const facts: Fact[] = [];
-  if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW)
-    facts.push({ kind: "topOut", pieces: mine.moves.length });
-
   const sure = best.moves.slice(0, certain(state, best.moves).count);
+  if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW) {
+    const [pieces, alive] = [mine.moves.length, survived(state, sure)];
+    if (alive >= pieces) facts.push({ kind: "topOut", pieces, alive });
+  }
+
   const mineSure = certain(state, mine.moves).count;
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);

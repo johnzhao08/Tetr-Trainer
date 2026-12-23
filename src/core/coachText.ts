@@ -104,7 +104,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "topOut":
       return [
         `${after} tops out within ${count(fact.pieces, "piece")}.`,
-        `The better plan is still alive after ${count(best.length, "piece")}.`,
+        `The better plan is still alive after ${count(fact.alive, "piece")}.`,
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
@@ -188,7 +188,7 @@ export function advice(
     footprint(my.piece) === footprint(better.piece);
   // The words for the place would be the same ones, so say what differs.
   const instead = same && clearingSpin(my) && !clearingSpin(better)
-    ? `Put the ${my.piece.type} in the same place, but rotate it before its last move, so that it is no spin`
+    ? `${better.held ? "Hold, then put" : "Put"} the ${my.piece.type} in the same place, but rotate it before its last move, so that it is no spin`
     : placeText(better, v);
   return { did, instead, why };
 }
