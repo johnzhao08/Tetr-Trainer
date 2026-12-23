@@ -232,6 +232,8 @@ describe("bot in a game", () => {
     const html = renderToStaticMarkup(createElement(VersusInfo, { state: g.state }));
     expect(html).toContain("Opponent height");
     expect(html).toContain("Bot board");
+    // Both classes, or the small size does not apply and it fills the column.
+    expect(html).toContain('class="mini-board bot-board"');
     expect(html).toContain("Bot: plays like an S rank player at 3.0 pieces per second.");
   });
 });
