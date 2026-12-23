@@ -38,10 +38,6 @@ export function nextRank(rank: Rank): Rank {
   return RANK_BENCHMARKS[i].rank;
 }
 
-/** The rank the goals aim at. Goals are read from B up. */
-export const atLeastB = (rank: Rank): Rank => (rank === "D" || rank === "C" ? "B" : rank);
-export const goalRank = (rank: Rank): Rank => nextRank(atLeastB(rank));
-
 /** The rank the recent runs look like; B before there are any. */
 export function playerRank(progress: Progress): Rank {
   const skill = recentSkill(progress);
@@ -53,7 +49,7 @@ const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 /** The drill as this player runs it: a "next" pace becomes a real target. */
 export function forPlayer(def: DrillDef, rank: Rank, atPace = false): DrillDef {
   if (!atPace && def.pace !== "next") return def;
-  const paceRank = goalRank(rank);
+  const paceRank = nextRank(rank);
   return { ...def, paceRank, targetPps: benchmark(paceRank).pps };
 }
 

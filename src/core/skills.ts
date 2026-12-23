@@ -3,13 +3,15 @@ import { RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import { evaluateGate, METRIC_INFO, SPIN_PREFIX } from "./progress";
 import type { Gate, MetricId, Progress } from "./progress";
-import { atLeastB, goalRank, nextRank, RANK_NUMBERS } from "./rankGoals";
+import { nextRank, RANK_NUMBERS } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
 export type Start = { kind: "drill"; id: string; atPace?: true } | { kind: "spin"; tier?: string };
 export type SkillLevel = { title: string; goal: string; start: Start } & ({ gates: Gate[] } | { tiers: string[] });
 export type Skill = { id: string; title: string; blurb: string; levels: SkillLevel[] };
 
+/** Match numbers start at B, so D and C are measured from there. */
+const atLeastB = (rank: Rank): Rank => (rank === "D" || rank === "C" ? "B" : rank);
 const numbers = (rank: Rank) => RANK_NUMBERS.find((r) => r.rank === rank)!;
 const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 
@@ -17,6 +19,13 @@ const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 function fortyLineMs(rank: Rank) {
   const upTo = RANK_BENCHMARKS.slice(0, RANK_BENCHMARKS.indexOf(benchmark(rank)) + 1);
   return Math.min(...upTo.map((b) => b.median40LSec)) * 1000;
+}
+
+/** This rank and the next one up with a faster time; only itself at the top. */
+function fortyLineRanks(first: Rank): Rank[] {
+  const above = RANK_BENCHMARKS.slice(RANK_BENCHMARKS.indexOf(benchmark(first)) + 1);
+  const faster = above.find((b) => fortyLineMs(b.rank) < fortyLineMs(first));
+  return faster ? [first, faster.rank] : [first];
 }
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -68,8 +77,7 @@ const FAILED_AS: Partial<Record<MetricId, number>> = { vsPro: 3, proAttack: 0, a
 
 export function skillsFor(rank: Rank): Skill[] {
   const own = atLeastB(rank);
-  const next = goalRank(rank);
-  const after = nextRank(next);
+  const next = nextRank(rank);
   const n = numbers(next);
   const pace = Math.round(benchmark(next).pps * 90) / 100;
   const gate = (drillId: string, metric: MetricId, target: number, recent: number, minPps?: number): Gate => ({
@@ -109,7 +117,7 @@ export function skillsFor(rank: Rank): Skill[] {
       level("No clock", gate("match-survive", "attack7", numbers(own).answer7, 5)),
       level("At speed", gate("match-survive", "attack7", n.answer7, 5, pace)),
       inMatch("app", n.app)),
-    skill("sprint", "40 lines", "Build your raw speed.", forty(next), forty(after)),
+    skill("sprint", "40 lines", "Build your raw speed.", ...fortyLineRanks(next).map(forty)),
     skill("match", "Full match", "Play whole games against the bot.",
       level("Win one", { drillId: "spar", metric: "win", target: 1, over: "best" }),
       level("Win most", gate("spar", "win", 0.6, 5))),
@@ -205,10 +213,12 @@ export function activeSkills(skills: Skill[], progress: Progress) {
 
 /**
  * For a finished match: the skill whose number is furthest from the next rank's,
- * as a share of the way from the player's rank. Null when all are reached.
+ * as a share of the way from the player's rank. Null when all are reached. With
+ * no rank between (D, C and X+), a miss is a share of the number itself.
  */
 export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Rank): string | null {
   const own = numbers(atLeastB(rank));
+  const top = own.rank === nextRank(rank);
   let worst: string | null = null;
   let furthest = 0;
   for (const skill of skillsFor(rank)) {
@@ -222,7 +232,7 @@ export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Ra
     if (missing <= 1e-9) continue;
     // Some ranks share a number: any miss then counts as the whole way.
     const step = (target - own[metric as keyof typeof own & MetricId]) * sign;
-    const gap = step > 0 ? Math.min(1, missing / step) : 1;
+    const gap = top ? missing / target : step > 0 ? Math.min(1, missing / step) : 1;
     if (gap > furthest + 1e-9) {
       furthest = gap;
       worst = skill.id;
