@@ -210,7 +210,7 @@ export function IncomingMeter({ state, now }: { state: GameState; now: number })
     >
       {state.incoming.map((entry, i) => (
         <span key={i} style={{ height: `${entry.lines * 5}%` }}>
-          <i style={{ height: `${Math.round(readiness(entry, now) * 100)}%` }} />
+          <i style={{ height: `${Math.floor(readiness(entry, now) * 100)}%` }} />
         </span>
       ))}
     </div>

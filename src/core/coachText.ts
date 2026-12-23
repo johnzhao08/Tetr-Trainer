@@ -1,6 +1,7 @@
 // Plain sentences for a verdict: what happened, what to do instead and why.
 import { cells } from "./board";
-import type { Line, LineMove } from "./search";
+import { footprint } from "./fastMoves";
+import type { LineMove } from "./search";
 import type { Fact, Spot, Verdict } from "./verdict";
 
 export const FACT_LABELS: Record<Fact["kind"], string> = {
@@ -50,6 +51,8 @@ function facing({ piece: { type, rotation } }: LineMove): string {
 const landing = (move: LineMove, ...notes: string[]) =>
   [columns(move), facing(move), ...notes].filter(Boolean).join(", ");
 
+const clearingSpin = ({ spin, lines }: LineMove) => spin !== null && lines > 0;
+
 const OPEN: Spot = { tucked: false, row: null };
 const levelOf = ({ row }: Spot) =>
   row ? `with its lowest block in row ${row} from the bottom` : "";
@@ -59,18 +62,22 @@ export function placeText(move: LineMove, spot = OPEN): string {
   const { type } = move.piece;
   const [level, under] = [levelOf(spot), underOf(spot)];
   const text =
-    move.spin && move.lines
+    clearingSpin(move)
       ? `spin the ${type} into ${landing(move, level, `for ${aClear(move)}`)}`
       : `put the ${type} in ${landing(move, under, level)}`;
   if (move.held) return `Hold, then ${text}`;
   return text[0].toUpperCase() + text.slice(1);
 }
 
-/** The clear at move `at` of the better line, and when it comes. */
-function reach(moves: LineMove[], at: number, lead: string): string {
+/**
+ * The clear at move `at` of the better line, and when it comes. `more` when new
+ * garbage could add to the last one.
+ */
+function reach(moves: LineMove[], at: number, lead: string, more: boolean): string {
   const when = at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
   const surge = moves[at].surge ? " with the Surge it releases" : "";
-  const worth = attackLines(moves[at].attack) + surge;
+  const least = more && at === moves.length - 1 ? " or more" : "";
+  const worth = attackLines(moves[at].attack) + surge + least;
   return `${lead} ${aClear(moves[at])} ${when}, worth ${worth}.`;
 }
 
@@ -85,12 +92,14 @@ function wastedT(at: number | null, kept: boolean, best: LineMove[]) {
 }
 
 /** What happened and why the better line is better. */
-function explain(fact: Fact, { moves: mine }: Line, { moves: best }: Line, yours: Spot) {
+function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, yours, more }: Verdict) {
   const my = mine[0];
   const { type } = my.piece;
   const after = `After your ${type}, the best plan found`;
   const where = landing(my, underOf(yours), levelOf(yours));
-  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${where}.`;
+  const spun = clearingSpin(my);
+  const did = `${my.held ? "held and " : ""}${spun ? "spun" : "put"}`;
+  const put = `You ${did} the ${type} ${spun ? "into" : "in"} ${where}${spun ? `, for ${aClear(my)}` : ""}.`;
   switch (fact.kind) {
     case "topOut":
       return [
@@ -103,7 +112,7 @@ function explain(fact: Fact, { moves: mine }: Line, { moves: best }: Line, yours
       const then = `After your move, the best plan found makes ${made}`;
       const pieces = Math.min(fact.at + 2, mine.length);
       const over = `over the first ${pieces === 1 ? "piece" : `${pieces} pieces`}`;
-      return [put, `${reach(best, fact.at, lead)} ${then} ${over}.`];
+      return [put, `${reach(best, fact.at, lead, more)} ${then} ${over}.`];
     }
     case "tanked":
       return [
@@ -143,7 +152,7 @@ function explain(fact: Fact, { moves: mine }: Line, { moves: best }: Line, yours
         : "This keeps the lines on the board to build a bigger clear.";
       return [
         `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
-        at < 0 ? otherwise : reach(best, at, "This reaches"),
+        at < 0 ? otherwise : reach(best, at, "This reaches", more),
       ];
     }
     case "hole":
@@ -173,6 +182,13 @@ export function advice(
 ): { did: string; instead: string; why: string } | null {
   const fact = v.facts[0];
   if (!fact) return null;
-  const [did, why] = explain(fact, v.mine, v.best, v.yours);
-  return { did, instead: placeText(v.best.moves[0], v), why };
+  const [did, why] = explain(fact, v);
+  const [my, better] = [v.mine.moves[0], v.best.moves[0]];
+  const same = my.piece.type === better.piece.type &&
+    footprint(my.piece) === footprint(better.piece);
+  // The words for the place would be the same ones, so say what differs.
+  const instead = same && clearingSpin(my) && !clearingSpin(better)
+    ? `Put the ${my.piece.type} in the same place, but rotate it before its last move, so that it is no spin`
+    : placeText(better, v);
+  return { did, instead, why };
 }

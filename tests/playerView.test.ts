@@ -160,7 +160,8 @@ it("tells only what the player could count, whatever is hidden", () => {
   const [a, b] = [8, 41].map((seed) =>
     firstView(new VisionGame(seed, defaultSettings(), emptyBoard(), ["T"], 9)));
   expect(a.queue.join("")).toBe("ISLZO");
-  expect([a.unseen, b]).toEqual([["J"], a]);
+  // The T was put there by hand, so the pieces shown are not one whole bag.
+  expect([a.unseen, b]).toEqual([TYPES, a]);
   const swapped = (at: number, type: Tetromino) => {
     const game = new Game(8);
     game.state.queue[at] = type;
@@ -229,6 +230,16 @@ it("keeps hold forbidden after any kind of lock", () => {
   falling.tick(500);
   expect(views.length).toBeGreaterThan(1);
   expect(views.some((v) => v.canHold)).toBe(false);
+});
+
+it("knows the rows a dig drill still pushes in", () => {
+  const cheese = { rows: 4, total: 10, messiness: 0.5 };
+  const { game, views } = { game: new Game(8, defaultSettings(), { cheese }), views: [] as PlayerView[] };
+  game.listenToLocks(({ view }) => views.push(view));
+  drop(game);
+  expect(views[0].cheese).toEqual({ rows: 4, left: 6 });
+  expect(toSearch(views[0], 500).cheese).toEqual({ rows: 4, left: 6 });
+  expect(firstView(new Game(8)).cheese).toBeUndefined();
 });
 
 it("shows only the previews the mode shows", () => {
