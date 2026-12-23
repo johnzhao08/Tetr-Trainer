@@ -36,6 +36,7 @@ export function replayable(
     !(o && gravityEnabled(o)) &&
     o?.ppsCap === undefined &&
     !def.startIncoming?.length &&
+    !o?.start?.incoming?.length &&
     def.start !== "survive"
   );
 }

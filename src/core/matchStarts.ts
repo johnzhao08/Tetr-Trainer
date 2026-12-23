@@ -82,7 +82,11 @@ export function compareText(
   start: MatchStart,
   you: { pieces?: number; attack?: number; attack7?: number },
 ): string {
-  if (start.pieces === undefined)
-    return `You: ${you.attack7 ?? 0} attack in the first 7 pieces. ${start.rank} player: ${start.attack} attack in the first 7 pieces.`;
+  if (start.pieces === undefined) {
+    const n = you.pieces ?? 0;
+    // A run that topped out early has fewer than 7 pieces to count.
+    const span = n >= 7 ? "the first 7 pieces" : `${n} piece${n === 1 ? "" : "s"}`;
+    return `You: ${you.attack7 ?? 0} attack in ${span}. ${start.rank} player: ${start.attack} attack in the first 7 pieces.`;
+  }
   return `You: ${you.pieces ?? 0} pieces, ${you.attack ?? 0} attack. ${start.rank} player: ${start.pieces} pieces, ${start.attack} attack.`;
 }

@@ -294,7 +294,8 @@ export class DrillSession {
     ).length;
     // A break is a clear that ends a live chain (counter 0 or more).
     let b2bBreaks = 0;
-    let chain = this.def.startB2b ?? -1;
+    const start = this.start ?? this.def.options?.start;
+    let chain = this.def.startB2b ?? start?.b2b ?? -1;
     for (const p of log) {
       if (chain >= 0 && p.b2b < 0) b2bBreaks++;
       chain = p.b2b;

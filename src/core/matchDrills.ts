@@ -24,7 +24,7 @@ export const MATCH_REPAIR: DrillDef = {
   end: { clean: true },
   failOn: { overPro: 3 },
   primary: "vsPro",
-  metrics: ["vsPro", "proAttack", "pps"],
+  metrics: ["vsPro", "attack", "pps"],
 };
 
 export const MATCH_SPIKE: DrillDef = {

@@ -268,13 +268,14 @@ export class Game {
       lastAttack: null,
       lastEvent: null,
     };
+    // Before the cheese, which is dealt under the given board.
+    if (this.options.start) this.applyStart(this.options.start);
     if (this.options.cheese)
       this.state.board = refillCheese(
         this.state.board,
         this.state.cheese!,
         this.options.cheese,
       ).board;
-    if (this.options.start) this.applyStart(this.options.start);
     this.fillQueue();
     this.spawnNext();
   }
@@ -284,6 +285,7 @@ export class Game {
     s.queue = [...start.queue] as Tetromino[];
     s.hold = start.hold;
     s.b2b = start.b2b;
+    s.stats.maxB2b = Math.max(0, start.b2b);
     s.combo = start.combo;
     for (const [lines, ms] of start.incoming ?? []) this.receive(lines, ms);
   }

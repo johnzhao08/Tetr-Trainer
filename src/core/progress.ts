@@ -285,6 +285,9 @@ function parseSession(value: unknown): SessionRecord | null {
   for (const [key, n] of Object.entries(s.metrics)) {
     if (!Object.hasOwn(METRIC_INFO, key) || !isNonNeg(n)) return null;
     if (FRACTION_METRICS.has(key as MetricId) && n > 1) return null;
+    // A run uses at least one piece and never sends part of a line.
+    if (key === "vsPro" && n === 0) return null;
+    if (key === "attack7" && !Number.isInteger(n)) return null;
     metrics[key as MetricId] = n;
   }
   // A bad replay costs only the replay; the metrics are still good history.
