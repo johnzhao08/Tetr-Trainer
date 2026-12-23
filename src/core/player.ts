@@ -6,6 +6,7 @@ import { playerRank } from "./rankGoals";
 
 export type Player = { version: 1; rank: Rank | null };
 export const PLAYER_KEY = "tetr-trainer.player.v1";
+export const NO_PLAYER: Player = { version: 1, rank: null };
 
 /** Null when this is not a saved player. An unknown rank counts as none. */
 export function parsePlayer(value: unknown): Player | null {
@@ -17,8 +18,7 @@ export function parsePlayer(value: unknown): Player | null {
 }
 
 export function loadPlayer(storage: Pick<Storage, "getItem">): Player {
-  const none: Player = { version: 1, rank: null };
-  try { return parsePlayer(JSON.parse(storage.getItem(PLAYER_KEY) ?? "null")) ?? none; } catch { return none; }
+  try { return parsePlayer(JSON.parse(storage.getItem(PLAYER_KEY) ?? "null")) ?? NO_PLAYER; } catch { return NO_PLAYER; }
 }
 
 export function savePlayer(storage: Pick<Storage, "setItem">, player: Player): boolean {
