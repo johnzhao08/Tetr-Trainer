@@ -2,7 +2,7 @@
 
 ## Afterline
 
-The beam search, board features and default weights in `src/core` (`search.ts`, `evaluate.ts`, `fastBoard.ts`, `fastMoves.ts`) are adapted from Afterline, https://github.com/ddnzcn/afterline, under the MIT License:
+The beam search, the bitboard, the move search and some of the board features in `src/core` (`search.ts`, `fastBoard.ts`, `fastMoves.ts`, `features.ts`) are adapted from Afterline, https://github.com/ddnzcn/afterline, under the MIT License:
 
 ```
 MIT License

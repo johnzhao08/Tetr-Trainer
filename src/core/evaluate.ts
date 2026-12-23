@@ -1,174 +1,148 @@
-// Features and default weights adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
-import { HEIGHT, WIDTH } from "./board";
+// Scores moves and boards with weights trained on real matches. The weights
+// shift with the situation, and a small one-layer network adds to the board's
+// score. Scores only mean something compared within one situation.
+import { TYPES, WIDTH } from "./board";
 import type { Tetromino } from "./board";
-import { columnHeights, FULL_ROW } from "./fastBoard";
+import { stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
+import {
+  BOARD_FEATURES,
+  BOARD_INPUTS,
+  boardFeatures,
+  CHARGED_B2B,
+  MOVE_FEATURES,
+  moveFeatures,
+} from "./features";
+import type { Move } from "./features";
+import type { Incoming } from "./incoming";
+import trained from "./weights.json";
 
-/** One weight per feature returned by `boardFeatures` and `moveFeatures`. */
+/** The situations, in the order `situationOf` flags them. */
+export const SITUATIONS = [
+  "pending", // Garbage is on its way.
+  "tall", // The stack is above row 10.
+  "charged", // B2B level 4 or more.
+  "opener", // The first 14 pieces.
+  "digging", // Garbage is on the board.
+] as const;
+
+export type FeatureName =
+  | keyof typeof MOVE_FEATURES
+  | keyof typeof BOARD_FEATURES;
+
+/** One weight per feature, plus the changes each active situation adds. */
 export type Weights = Record<
-  | keyof ReturnType<typeof boardFeatures>
-  | keyof ReturnType<typeof moveFeatures>,
-  number
->;
-
-/** Scores are in attack lines: one line of attack is worth `attack`. */
-export const DEFAULT_WEIGHTS: Weights = {
-  holes: -1.6,
-  coveredDepth: -0.25,
-  height: -0.06,
-  danger: -0.08,
-  bumpiness: -0.12,
-  extraWells: -0.3,
-  tSlot: 0.4,
-  tSlotLines: 0.9,
-  readyLines: 0.15,
-  heldT: 0.3,
-  b2bChain: 0.9,
-  attack: 1,
-  cancel: 0.6,
-  tanked: -0.5,
-  b2bKeep: 0.6,
-  b2bBreak: -1.5,
-  b2bLost: -0.15,
-  combo: 0.15,
-  wastedClear: -0.4,
-  perfectClear: 4,
+  "base" | (typeof SITUATIONS)[number],
+  Record<FeatureName, number>
+> & {
+  /** Per hidden unit its input weights and bias, then every output weight. */
+  net: number[];
 };
 
-export const DANGER_HEIGHT = 12;
-/** Columns a T can be centred on when it points down. */
-const MIDDLES = FULL_ROW & ~1 & ~(1 << (WIDTH - 1));
+export const DEFAULT_WEIGHTS: Weights = trained;
 
-export function weigh(features: Partial<Weights>, weights: Weights): number {
-  let sum = 0;
-  for (const name in features) {
-    const key = name as keyof Weights;
-    sum += features[key]! * weights[key];
-  }
-  return sum;
-}
+const OPENER_PIECES = 14;
 
-/** What one lock did, as named numbers. */
-export function moveFeatures(move: {
-  lines: number;
-  attack: number;
-  cancelled: number;
-  tanked: number;
-  allClear: boolean;
-  b2bBefore: number;
+/** One flag, 0 or 1, per entry of `SITUATIONS`. */
+export function situationOf(state: {
+  board: FastBoard;
   b2b: number;
-  combo: number;
-}) {
-  const clear = move.lines > 0;
-  const broke = clear && move.b2b < 0 && move.b2bBefore >= 0;
-  return {
-    attack: move.attack,
-    cancel: move.cancelled,
-    tanked: move.tanked,
-    // Clears that extend B2B, break it (losing the level) or send nothing.
-    b2bKeep: clear && move.b2b > move.b2bBefore ? 1 : 0,
-    b2bBreak: broke ? 1 : 0,
-    b2bLost: broke ? move.b2bBefore : 0,
-    combo: clear ? Math.max(0, move.combo) : 0,
-    wastedClear: clear && move.attack === 0 ? 1 : 0,
-    perfectClear: move.allClear ? 1 : 0,
-  };
+  incoming: readonly Incoming[];
+  pieces: number;
+}): number[] {
+  return [
+    state.incoming.some((entry) => entry.lines > 0),
+    stackHeight(state.board) > 10,
+    state.b2b >= CHARGED_B2B,
+    state.pieces < OPENER_PIECES,
+    state.board.garbage.includes(1),
+  ].map(Number);
 }
 
-/** What the position looks like after a line, as named numbers. */
-export function boardFeatures(
+const MOVE_NAMES = Object.keys(MOVE_FEATURES) as FeatureName[];
+const BOARD_NAMES = Object.keys(BOARD_FEATURES) as FeatureName[];
+const UNITS = 32;
+/** The network reads the board inputs, then the situation flags. */
+const NET_INPUTS = BOARD_INPUTS + SITUATIONS.length;
+/** Where each part starts in the compiled weights. */
+const BOARD_AT = MOVE_NAMES.length;
+const BIAS_AT = BOARD_AT + BOARD_NAMES.length;
+const OUTPUT_AT = BIAS_AT + UNITS;
+const HIDDEN_AT = OUTPUT_AT + UNITS;
+
+/** Brings each network input to a similar size, as in training. */
+const SCALE = [
+  ...[1 / 3, 1 / 8, 1 / 10, 1 / 3, 1 / 10, 1 / 8, 1 / 6, 1 / 6, 1 / 6, 1, 1],
+  ...[1 / 4, 1 / 3, 1, 1 / 4, 1, 1, 1, 1, 1, 1, 1 / 2, 1],
+  ...Array<number>(WIDTH - 1).fill(1 / 3), // Column steps.
+  ...Array<number>(TYPES.length).fill(1), // Hold flags.
+];
+
+/**
+ * The weights for one situation as one flat array: move weights, board weights,
+ * the units' biases and output weights, then their scaled input weights grouped
+ * by input, so the score can skip inputs that are zero. The situation cannot
+ * change within a search, so its effect is folded into the biases here.
+ */
+export function compileWeights(
+  weights: Weights,
+  situation: readonly number[],
+): Float64Array {
+  const flat = new Float64Array(HIDDEN_AT + BOARD_INPUTS * UNITS);
+  [...MOVE_NAMES, ...BOARD_NAMES].forEach((name, i) => {
+    flat[i] = weights.base[name];
+    SITUATIONS.forEach((set, k) => {
+      if (situation[k]) flat[i] += weights[set][name];
+    });
+  });
+  const { net } = weights;
+  for (let unit = 0; unit < UNITS; unit++) {
+    const from = unit * (NET_INPUTS + 1);
+    for (let i = 0; i < BOARD_INPUTS; i++)
+      flat[HIDDEN_AT + i * UNITS + unit] = net[from + i] * SCALE[i];
+    let bias = net[from + NET_INPUTS];
+    situation.forEach((on, k) => (bias += on * net[from + BOARD_INPUTS + k]));
+    flat[BIAS_AT + unit] = bias;
+    flat[OUTPUT_AT + unit] = net[UNITS * (NET_INPUTS + 1) + unit];
+  }
+  return flat;
+}
+
+// Reused for every node: a search scores tens of thousands of them.
+const moveBuffer = new Float64Array(MOVE_NAMES.length);
+const boardBuffer = new Float64Array(BOARD_INPUTS);
+const sums = new Float64Array(UNITS);
+
+/** What one lock was worth. */
+export function moveScore(flat: Float64Array, move: Move): number {
+  moveFeatures(move, moveBuffer);
+  let score = 0;
+  for (let i = 0; i < BOARD_AT; i++) score += moveBuffer[i] * flat[i];
+  return score;
+}
+
+/** What the position at the end of a line is worth. */
+export function boardScore(
+  flat: Float64Array,
   board: FastBoard,
   rise: number,
   hold: Tetromino | null,
   b2b: number,
-) {
-  const { rows } = board;
-  const heights = columnHeights(board);
-  const top = Math.max(...heights);
-  let holes = 0;
-  let coveredDepth = 0;
-  let well = 0;
-  for (let x = 0; x < WIDTH; x++) {
-    if (heights[x] < heights[well]) well = x;
-    let above = 0;
-    for (let y = heights[x] - 1; y >= 0; y--) {
-      if (rows[y] & (1 << x)) above++;
-      else {
-        holes++;
-        coveredDepth += Math.min(above, 6);
-      }
-    }
+  pending: number,
+): number {
+  boardFeatures(board, rise, hold, b2b, pending, boardBuffer);
+  let score = 0;
+  for (let i = 0; i < BOARD_NAMES.length; i++)
+    score += boardBuffer[i] * flat[BOARD_AT + i];
+  for (let unit = 0; unit < UNITS; unit++) sums[unit] = flat[BIAS_AT + unit];
+  for (let i = 0; i < BOARD_INPUTS; i++) {
+    const input = boardBuffer[i];
+    if (input === 0) continue;
+    const at = HIDDEN_AT + i * UNITS;
+    for (let unit = 0; unit < UNITS; unit++)
+      sums[unit] += input * flat[at + unit];
   }
-  let bumpiness = 0;
-  let extraWells = 0;
-  for (let x = 0; x < WIDTH; x++) {
-    if (x + 1 < WIDTH && x !== well && x + 1 !== well)
-      bumpiness += Math.abs(heights[x] - heights[x + 1]);
-    if (x === well) continue;
-    const depth =
-      Math.min(heights[x - 1] ?? HEIGHT, heights[x + 1] ?? HEIGHT) - heights[x];
-    if (depth > 2) extraWells += depth;
-  }
-  let readyLines = 0;
-  for (let y = 0; y < top; y++) {
-    const gap = FULL_ROW & ~rows[y];
-    if (gap && !(gap & (gap - 1)) && heights[31 - Math.clz32(gap)] <= y)
-      readyLines++;
-  }
-  const slot = bestTSlot(board, top);
-  const height = top + rise;
-  return {
-    // Empty cells with something above, and the cells stacked over them.
-    holes,
-    coveredDepth,
-    // Tallest column plus garbage risen, and rows past the danger line squared.
-    height,
-    danger: Math.max(0, height - DANGER_HEIGHT) ** 2,
-    // Steps between neighbours and other deep wells, the lowest column aside.
-    bumpiness,
-    extraWells,
-    // A T-spin double shaped slot and the lines it would clear.
-    tSlot: slot < 0 ? 0 : 1,
-    tSlotLines: Math.max(0, slot),
-    // Rows one cell short whose gap is open from above.
-    readyLines,
-    heldT: hold === "T" ? 1 : 0,
-    // The chain is stored attack. `attackFor` pays it out as surge on a break.
-    b2bChain: Math.max(0, b2b),
-  };
-}
-
-/**
- * The most lines a T-spin double shaped slot would clear, or -1 with no slot:
- * a 3-wide gap over a notch, both lower corners filled, an overhang on exactly
- * one side, and open air above the middle or the other side to get in.
- * Each row is tested for all ten columns at once; bit x is the slot's middle.
- */
-function bestTSlot({ rows }: FastBoard, top: number): number {
-  let best = -1;
-  let above = 0;
-  for (let y = top - 2; y >= 1; y--) {
-    const over = rows[y + 1];
-    const row = rows[y];
-    const under = rows[y - 1];
-    above |= over;
-    const left = over << 1; // Set where the cell up and to the left is filled.
-    const right = over >> 1;
-    const wayIn = ~above | (left & ~(above >> 1)) | (right & ~(above << 1));
-    let slots =
-      ~(row | (row << 1) | (row >> 1) | under | over) &
-      ((under << 1) & (under >> 1)) &
-      (left ^ right) &
-      wayIn &
-      MIDDLES;
-    for (; slots; slots &= slots - 1) {
-      const middle = slots & -slots;
-      const wide = middle | (middle << 1) | (middle >> 1);
-      const lines =
-        Number((under | middle) === FULL_ROW) +
-        Number((row | wide) === FULL_ROW);
-      best = Math.max(best, lines);
-    }
-  }
-  return best;
+  for (let unit = 0; unit < UNITS; unit++)
+    if (sums[unit] > 0) score += sums[unit] * flat[OUTPUT_AT + unit];
+  return score;
 }

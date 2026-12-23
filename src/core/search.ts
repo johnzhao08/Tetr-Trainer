@@ -4,10 +4,11 @@ import type { Piece, Tetromino } from "./board";
 import { attackFor } from "./attack";
 import type { Spin } from "./attack";
 import {
-  boardFeatures,
+  boardScore,
+  compileWeights,
   DEFAULT_WEIGHTS,
-  moveFeatures,
-  weigh,
+  moveScore,
+  situationOf,
 } from "./evaluate";
 import type { Weights } from "./evaluate";
 import { hashBoard, lockFast, stackHeight } from "./fastBoard";
@@ -169,7 +170,9 @@ function beam(
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
     ...{ draws: [], parent: null, move: null },
   };
-  const first = expand(root, state, 0, opts.weights, forced);
+  // Judged once from the root, so every line of a search shares one scale.
+  const weights = compileWeights(opts.weights, situationOf(state));
+  const first = expand(root, state, 0, weights, forced);
   let nodes = first.length;
   // One group of lines per first move. Groups never compete for room.
   let groups = distinct(first).map((node) => [node]);
@@ -178,7 +181,7 @@ function beam(
   const room = twice ? 2 * opts.moves : opts.moves;
   for (let depth = 1; depth < opts.depth; depth++) {
     groups = groups.map((group) => {
-      const next = group.flatMap((n) => advance(n, state, depth, opts.weights));
+      const next = group.flatMap((n) => advance(n, state, depth, weights));
       nodes += next.length;
       // Lines that ended early only stay while no longer line survives.
       const longer = next.filter((n) => !n.dead && !group.includes(n));
@@ -206,7 +209,7 @@ function advance(
   node: Node,
   state: SearchState,
   depth: number,
-  weights: Weights,
+  weights: Float64Array,
 ): Node[] {
   const children = node.dead ? [] : expand(node, state, depth, weights);
   return children.length ? children : [node];
@@ -242,7 +245,7 @@ function expand(
   node: Node,
   state: SearchState,
   depth: number,
-  weights: Weights,
+  weights: Float64Array,
   forced?: FirstMove,
 ): Node[] {
   const { queue } = state;
@@ -288,7 +291,7 @@ function place(
   node: Node,
   state: SearchState,
   depth: number,
-  weights: Weights,
+  weights: Float64Array,
   choice: Choice,
 ): Node {
   const { piece, spin, held } = choice;
@@ -334,7 +337,12 @@ function place(
   const reward =
     node.reward +
     DISCOUNT ** depth *
-      weigh(moveFeatures({ ...move, allClear, b2bBefore: node.b2b }), weights);
+      moveScore(weights, {
+        ...move,
+        type: piece.type,
+        allClear,
+        b2bBefore: node.b2b,
+      });
   // The game ends when the next piece cannot enter or cells leave the board.
   // Below the visible top neither can happen.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
@@ -344,8 +352,16 @@ function place(
   const draws = current ? node.draws : [...node.draws, bitsOf(TYPES.filter(fits))];
   const enters = current ? fits(current) : low || canDeal(draws, state.unseen);
   const dead = top > HEIGHT || !enters;
-  const board = boardFeatures(locked.board, rise, choice.hold, result.b2b);
-  const score = reward + weigh(board, weights) + (dead ? DEAD : 0);
+  const pending = incoming.reduce((sum, entry) => sum + entry.lines, 0);
+  const position = boardScore(
+    weights,
+    locked.board,
+    rise,
+    choice.hold,
+    result.b2b,
+    pending,
+  );
+  const score = reward + position + (dead ? DEAD : 0);
   return {
     board: locked.board,
     current,
