@@ -19,7 +19,9 @@ const add = (p: Progress, drillId: string, metrics: Partial<Record<MetricId, num
   recordSession(p, { id: `s${++at}`, drillId, endedAt: at, durationMs: 1, completed, metrics });
 const times = (n: number, p: Progress, ...run: [string, Partial<Record<MetricId, number>>, boolean?]) =>
   Array.from({ length: n }).reduce<Progress>((acc) => add(acc, ...run), p);
-const flat1 = (p: Progress) => times(3, p, "flat-stack", { lastingHoles: 1, wastedT: 0.5 });
+const clean = { lastingHoles: 1, wastedT: 0.5 };
+const flat1 = (p: Progress) => times(3, p, "flat-stack", clean);
+const flat2 = (p: Progress) => times(3, p, "flat-pace", { ...clean, pps: 1.2 });
 const vision1 = (p: Progress) =>
   ["hand", "setup-1"].reduce((acc, t) => times(10, acc, `spin:${t}`, { accuracy: 1 }), p);
 
@@ -116,12 +118,11 @@ describe("skill status", () => {
     status = skillStatus(flat, flat1(spar));
     expect(status.levels.map((l) => l.passed)).toEqual([true, false, false]);
     expect(status.current).toBe(1);
-    const all = times(3, flat1(spar), "flat-pace", { lastingHoles: 1, wastedT: 0.5, pps: 1.2 });
-    status = skillStatus(flat, all);
+    status = skillStatus(flat, flat2(flat1(spar)));
     expect([status.levels.every((l) => l.passed), status.current, status.done]).toEqual([true, 2, true]);
   });
   it("counts only runs at pace for level 2", () => {
-    const slow = times(3, flat1(emptyProgress()), "flat-pace", { lastingHoles: 1, wastedT: 0.5, pps: 1 });
+    const slow = times(3, flat1(emptyProgress()), "flat-pace", { ...clean, pps: 1 });
     expect(skillStatus(skill("flat"), slow).current).toBe(1);
   });
   it("checks spin tiers as 8 of the last 10", () => {
@@ -162,8 +163,7 @@ describe("active skills", () => {
     expect(view(add(two, "spar", { win: 1 })).active[0]).toBe("vision");
   });
   it("leaves out skills that are done", () => {
-    let p = times(3, flat1(emptyProgress()), "flat-pace", { lastingHoles: 1, wastedT: 0.5, pps: 1.2 });
-    p = times(3, p, "spar", { lastingHoles: 0.5, win: 1 });
+    const p = times(3, flat2(flat1(emptyProgress())), "spar", { lastingHoles: 0.5, win: 1 });
     expect(view(p).active).toEqual(["vision", "dig"]);
   });
 });

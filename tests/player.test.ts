@@ -11,10 +11,7 @@ const memory = (failKey = "") => {
   return {
     m,
     getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      if (k === failKey) throw new Error("quota");
-      m.set(k, v);
-    },
+    setItem: (k: string, v: string) => { if (k === failKey) throw new Error("quota"); m.set(k, v); },
     removeItem: (k: string) => void m.delete(k),
   };
 };
