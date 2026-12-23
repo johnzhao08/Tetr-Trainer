@@ -13,6 +13,7 @@ import {
   loadProgress,
   recordSession,
   saveProgress,
+  METRIC_INFO,
 } from "../src/core/progress";
 import type { MetricId } from "../src/core/progress";
 import { forPlayer, nextRank, playerRank, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
@@ -35,6 +36,20 @@ describe("rank numbers", () => {
       for (const k of higher)
         expect(RANK_NUMBERS[i][k], k).toBeGreaterThanOrEqual(RANK_NUMBERS[i - 1][k]);
     }
+  });
+  it("match the numbers the metric help gives for B and X+", () => {
+    const text = {
+      wastedT: (n: number) => `${Math.round(n * 100)}%`,
+      plainClears: (n: number) => `${Math.round(n * 100)}%`,
+      lastingHoles: (n: number) => n.toFixed(1),
+      digPerPiece: (n: number) => n.toFixed(2),
+      best7: String,
+    };
+    for (const [id, show] of Object.entries(text) as [keyof typeof text, (n: number) => string][])
+      for (const row of [RANK_NUMBERS[0], RANK_NUMBERS.at(-1)!])
+        expect(METRIC_INFO[id].explain, `${id} at ${row.rank}`).toContain(` ${show(row[id])}`);
+    // Best 7 counts what the attack cancels too, so it is not only what is sent.
+    expect(METRIC_INFO.best7.explain).toContain("cancel");
   });
   it("aims every rank at the next one", () => {
     const ranks = RANK_BENCHMARKS.map((r) => r.rank);
