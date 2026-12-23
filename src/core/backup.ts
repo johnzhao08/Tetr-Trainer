@@ -97,8 +97,9 @@ export function importBackup(text: string): BackupResult | null {
 type RestoreStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
- * Writes progress, training, the puzzle store and, if given, the player together. If any write fails, all keys go
- * back to what they held before, so storage is never half-restored.
+ * Writes progress, training, the puzzle store and, if given, the player
+ * together. If any write fails, all keys go back to what they held before, so
+ * storage is never half-restored.
  */
 export function restoreBoth(
   storage: RestoreStorage,

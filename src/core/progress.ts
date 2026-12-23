@@ -567,8 +567,8 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions, plus lost matches when asked. A recent-N gate has no value until N
-// qualifying sessions exist.
+// Gates count completed sessions, plus lost matches when asked. A recent-N gate
+// has no value until N qualifying sessions exist.
 export function evaluateGate(p: Progress, gate: Gate): GateStatus {
   const minPps = gate.minPps;
   const eligible = sessionsFor(p, gate.drillId).filter(
