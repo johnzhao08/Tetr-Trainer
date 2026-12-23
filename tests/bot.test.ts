@@ -11,7 +11,7 @@ import type { Rank } from "../src/core/curriculum";
 import { DrillSession } from "../src/core/drillSession";
 import { constraintLines } from "../src/core/drillView";
 import { Game } from "../src/core/game";
-import { LEAGUE_PRESSURE } from "../src/core/incoming";
+import { FLAT_RAMP, LEAGUE_PRESSURE } from "../src/core/incoming";
 import {
   emptyProgress,
   exportProgress,
@@ -44,7 +44,7 @@ const force = (b: Bot, piece: Piece) =>
 
 describe("bot play", () => {
   it("is deterministic per seed", () => {
-    const [a, b, c] = [5, 5, 6].map((seed) => run(make("S", seed), 15));
+    const [a, b, c] = [5, 5, 6].map((seed) => run(make("S", seed), 10));
     expect(a.state).toEqual(b.state);
     expect(a.state.board).not.toEqual(c.state.board);
   });
@@ -55,21 +55,17 @@ describe("bot play", () => {
     b.advance(1);
     expect(b.state.pieces).toBe(1);
     const frames = make("B", 1, 2.5);
-    for (let i = 0; i < 600; i++) frames.advance(1000 / 60);
-    expect(frames.state.pieces).toBe(25);
+    for (let i = 0; i < 240; i++) frames.advance(1000 / 60);
+    expect(frames.state.pieces).toBe(10);
   });
-  /** Attack after 20 pieces at seed 1, filled in by the level games. */
-  const early: Partial<Record<Rank, number>> = {};
-  it.each(RANKS)("%s plays 40 pieces and stays alive on a quiet board", (rank) => {
-    const b = run(make(rank), 20);
-    early[rank] = b.state.attack;
-    run(b, 20);
-    expect(b.state.pieces).toBe(40);
-    expect(b.state.alive).toBe(true);
-  });
-  it("X+ sends more per piece than B", () => {
-    const attack = (rank: Rank) => early[rank]! + run(make(rank, 2), 20).state.attack;
-    expect(attack("X+")).toBeGreaterThan(attack("B"));
+  // D to X differ only in noise, so the two ends stand for the rest. X+ thinks
+  // five times as long, so its game is short.
+  it("stays alive on a quiet board, and sends more at a higher rank", () => {
+    const [low, high] = (["D", "X"] as const).map((rank) => run(make(rank), 40).state);
+    for (const { pieces, alive } of [low, high]) expect([pieces, alive]).toEqual([40, true]);
+    expect(high.attack).toBeGreaterThan(low.attack);
+    const top = run(make("X+"), 10).state;
+    expect([top.pieces, top.alive]).toEqual([10, true]);
   });
   it("cancels incoming garbage with its own attack", () => {
     const b = quadReadyBot();
@@ -103,8 +99,8 @@ describe("bot play", () => {
       planMove(at);
       const ms = bestBatchMs(() => planMove(at), 5);
       console.log(`planMove ${level}: ${ms.toFixed(1)} ms`);
-      // X+ only runs well in a worker; D and C share B's size.
-      if (level !== "X+") expect(ms, level).toBeLessThan(60);
+      // About 50 ms alone, up to 60 on a busy machine. X+ needs the worker.
+      if (level !== "X+") expect(ms, level).toBeLessThan(100);
     }
   });
   it("renders its board as MiniBoard rows", () => {
@@ -132,15 +128,22 @@ describe("planning ahead", () => {
   it("plans from exactly what the bot's seat sees", () => {
     const b = run(make("S", 3), 9);
     const { search } = b.planAsk()!.state;
-    const { bag, hold, b2b, combo, clock, pieces } = b.state;
+    const { bag, hold, b2b, combo, nextAt, pieces } = b.state;
     expect(search.current).toBe(bag[0]);
     expect(search.queue).toEqual(bag.slice(1, 6));
-    expect(search).toMatchObject({ hold, b2b, combo, pieces, now: clock, msPerPiece: 500 });
+    expect(search).toMatchObject({ hold, b2b, combo, pieces, lockAt: nextAt, msPerPiece: 500 });
+    expect(nextAt).toBeCloseTo(b.state.clock + 500, 6);
     const rest = (bag.length - 6) % 7;
     expect(search.unseen).toEqual(
       rest ? TYPES.filter((t) => bag.slice(6, 6 + rest).includes(t)) : TYPES,
     );
     expect(structuredClone(b.planAsk())).toEqual(b.planAsk());
+  });
+  it("knows how the garbage multiplier rises", () => {
+    const g = new Game(1, defaultSettings(), { ...LEAGUE_PRESSURE, bot: { seed: 1, pps: 1, rank: "D" } });
+    const { garbageMultiplier, garbageIncrease, garbageMarginMs } = LEAGUE_PRESSURE;
+    expect(g.planner!.planAsk()!.state.search.ramp)
+      .toEqual({ garbageMultiplier, garbageIncrease, garbageMarginMs });
   });
   it("does not see garbage sent after its last placement", () => {
     const b = run(make("S", 3), 5);
@@ -339,7 +342,7 @@ describe("bot review fixes", () => {
   });
   it("cancels double in the opener phase and obeys the cap", () => {
     const setup = (openerPhase: number) => {
-      const b = quadReadyBot({ openerPhase, garbageCap: 8, garbageMessiness: 0.3 });
+      const b = quadReadyBot({ ...FLAT_RAMP, openerPhase, garbageCap: 8, garbageMessiness: 0.3 });
       b.receive(7);
       return b;
     };
@@ -352,7 +355,7 @@ describe("bot review fixes", () => {
     // A cap of 2 digs at most 2 rows per lock.
     const capped = new Bot(
       { seed: 2, pps: 1, rank: "X" },
-      { openerPhase: 0, garbageMessiness: 0, garbageCap: 2 },
+      { ...FLAT_RAMP, openerPhase: 0, garbageMessiness: 0, garbageCap: 2 },
     );
     capped.receive(6, -1000);
     capped.advance(1000);

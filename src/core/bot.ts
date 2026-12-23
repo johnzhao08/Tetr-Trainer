@@ -5,11 +5,12 @@ import type { Rank } from "./curriculum";
 import { stackHeight, toFast } from "./fastBoard";
 import {
   dealGarbage,
+  FLAT_RAMP,
   LEAGUE_GARBAGE_DELAY_MS,
   newGarbageRng,
   settleAttack,
 } from "./incoming";
-import type { GameOptions, GarbageRng, Incoming } from "./incoming";
+import type { GameOptions, GarbageRamp, GarbageRng, Incoming } from "./incoming";
 import { nextRandom } from "./rng";
 import { searchLines } from "./search";
 import type { FirstMove, SearchState } from "./search";
@@ -94,9 +95,10 @@ export type BotState = {
 /** The match rules the bot shares with the player. */
 export type BotRules = Pick<
   GameOptions,
-  "garbageCap" | "garbageMessiness" | "openerPhase"
+  "garbageCap" | "garbageMessiness" | "openerPhase" | keyof GarbageRamp
 >;
 const DEFAULT_RULES: BotRules = {
+  ...FLAT_RAMP,
   garbageCap: 8,
   garbageMessiness: 0.3,
   openerPhase: 0,
@@ -148,7 +150,7 @@ export class Bot {
   state: BotState;
   constructor(
     readonly config: BotConfig,
-    /** Garbage cap, messiness and opener phase; the Game keeps these current. */
+    /** Garbage rules and opener phase; the Game keeps these current. */
     public rules: BotRules = DEFAULT_RULES,
     /** Last ticket given out. The Game keeps it across undo and restart. */
     private tickets = { last: 0 },
@@ -180,8 +182,10 @@ export class Bot {
     return 1000 / Math.max(0.1, this.config.pps);
   }
   /** Open a plan for the next piece from the state as it is now. */
-  replan(scale = 1) {
+  replan() {
     const s = this.state;
+    const { openerPhase, garbageCap } = this.rules;
+    const { garbageMultiplier, garbageIncrease, garbageMarginMs } = this.rules;
     refill(s.bag, s);
     // The bag ends on a bag boundary, so this is what is left of the bag that
     // continues after the previews.
@@ -200,12 +204,12 @@ export class Bot {
           b2b: s.b2b,
           combo: s.combo,
           incoming: s.queue.map((entry) => ({ ...entry })),
-          now: s.clock,
+          lockAt: s.nextAt,
           msPerPiece: this.interval,
           pieces: s.pieces,
-          openerPhase: this.rules.openerPhase,
-          garbageCap: this.rules.garbageCap,
-          multiplier: scale,
+          openerPhase,
+          garbageCap,
+          ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
         },
         level: this.config.rank,
         noiseSeed: BOT_LEVELS[this.config.rank].noise
@@ -302,7 +306,7 @@ export class Bot {
     s.height = stackHeight(toFast(s.board));
     // The next piece spawns now, so a blocked spawn is a KO at this time.
     if (s.alive && this.spawnBlocked()) s.alive = false;
-    if (s.alive) this.replan(scale);
+    if (s.alive) this.replan();
     else s.plan = null;
   }
   /**
@@ -317,8 +321,9 @@ export class Bot {
       ms -= step;
       s.clock += step;
       if (s.clock >= s.nextAt - EPS) {
-        this.place(out, scale);
+        // First, so the new plan knows when its piece is due.
         s.nextAt += this.interval;
+        this.place(out, scale);
       }
     }
     return out;
