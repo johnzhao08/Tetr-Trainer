@@ -34,7 +34,7 @@ export function createFreeplay() {
 export function useTrainer(
   session?: Controller,
   /** Metronome pace that overrides the saved one, such as a drill's pacer. */
-  options: { pps?: number } = {},
+  options: { pps?: number; onBestMove?: () => void } = {},
   /** Stops game keys, for a dialog the screen owns. */
   suspended = false,
 ) {
@@ -58,6 +58,11 @@ export function useTrainer(
       }),
     [game],
   );
+  // In a ref: resubscribing the keys mid-play would drop held input.
+  const bestMove = useRef(options.onBestMove);
+  useEffect(() => {
+    bestMove.current = options.onBestMove;
+  });
   // Game time owed to the simulation, shared by frames and input events.
   const pacer = useRef(newPacer(0));
   const restart = useCallback(() => {
@@ -182,6 +187,7 @@ export function useTrainer(
       if (action === "restart") restart();
       else if (action === "pause") togglePause();
       else if (action === "undo") undo();
+      else if (action === "bestMove") bestMove.current?.();
       else {
         game.keyDown(action);
         refresh();

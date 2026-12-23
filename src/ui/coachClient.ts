@@ -1,24 +1,30 @@
 import type { Placement } from "../core/game";
 import type { PlayerView } from "../core/playerView";
 import { askWorker } from "./askWorker";
-import { answerJudge } from "./coachWorker";
-import type { JudgeAsk, JudgeReply } from "./coachWorker";
+import { answer } from "./coachWorker";
+import type { BestAsk, CoachReply, JudgeAsk } from "./coachWorker";
 
-/** Judges placements off the main thread; inline, with pauses, without a worker. */
+type Ask = Omit<JudgeAsk, "id"> | Omit<BestAsk, "id">;
+
+/** Judges placements and finds best moves off the main thread; inline, with pauses, without a worker. */
 export function createJudge(
   makeWorker: () => Worker = () =>
     new Worker(new URL("./coachWorker.ts", import.meta.url), { type: "module" }),
 ) {
-  const asker = askWorker<Omit<JudgeAsk, "id">, JudgeReply>({
+  const asker = askWorker<Ask, CoachReply>({
     make: makeWorker,
-    inline: (ask) => answerJudge({ ...ask, id: 0 }),
+    inline: (ask) => answer({ ...ask, id: 0 }),
     pauseMs: 100,
   });
   return {
     judge: (view: PlayerView, placement: Placement, msPerPiece: number) =>
       asker
         .ask({ view, placement, msPerPiece })
-        .then((reply) => reply && reply.verdict),
+        .then((reply) => (reply && "verdict" in reply ? reply.verdict : null)),
+    best: (view: PlayerView, msPerPiece: number) =>
+      asker
+        .ask({ view, msPerPiece })
+        .then((reply) => (reply && "best" in reply ? reply.best : null)),
     dispose: asker.dispose,
   };
 }

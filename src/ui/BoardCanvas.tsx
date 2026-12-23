@@ -65,11 +65,14 @@ export function BoardCanvas({
   active,
   paused,
   guide,
+  hint,
 }: {
   board: Board;
   active: Piece | null;
   paused: boolean;
   guide?: readonly GuideCell[];
+  /** Where the best move puts its piece: a heavy white outline, unlike the ghost. */
+  hint?: Piece;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -163,6 +166,17 @@ export function BoardCanvas({
         }
       }
 
+      for (const [x, y] of hint ? cells(hint) : []) {
+        if (y >= ROWS) continue;
+        const top = (ROWS - 1 - y) * size;
+        context.strokeStyle = "#ffffff";
+        context.lineWidth = 3;
+        context.strokeRect(x * size + 2.5, top + 2.5, size - 5, size - 5);
+        context.strokeStyle = COLORS[hint!.type];
+        context.lineWidth = 2;
+        context.strokeRect(x * size + 6, top + 6, size - 12, size - 12);
+      }
+
       context.strokeStyle = "#9aa7b332";
       context.lineWidth = 1;
       context.setLineDash([3, 5]);
@@ -185,14 +199,14 @@ export function BoardCanvas({
       observer.disconnect();
       window.removeEventListener("resize", draw);
     };
-  }, [board, active, paused, guide]);
+  }, [board, active, paused, guide, hint]);
 
   return (
     <canvas
       ref={canvasRef}
       className="board-canvas"
       role="img"
-      aria-label={`Free-play board, 10 columns and 20 rows.${active ? ` Active piece: ${active.type}.` : ""}${paused ? " Paused." : ""}`}
+      aria-label={`Free-play board, 10 columns and 20 rows.${active ? ` Active piece: ${active.type}.` : ""}${paused ? " Paused." : ""}${hint ? " Best move outlined." : ""}`}
       style={{
         display: "block",
         width: "100%",

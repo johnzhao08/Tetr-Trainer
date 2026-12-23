@@ -41,6 +41,7 @@ export type DrillRun = {
   /** Placements for the coach, rewound along with the run. */
   coach: CoachLog;
   retryFrom(index: number): void;
+  markPeeked(): void;
 };
 
 export function createRun(
@@ -67,6 +68,9 @@ export function createRun(
         run.peeked = false;
       },
     }),
+    markPeeked() {
+      run.peeked = true;
+    },
     retryFrom(index) {
       if (index < 0 || index >= session.game.state.pieces) return;
       session.retryFrom(index);

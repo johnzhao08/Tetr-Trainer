@@ -31,6 +31,11 @@ export function saveFreeplayRecord(record: SessionRecord | null): boolean {
   return saveProgress(s, recordSession(loadProgress(s), record));
 }
 
+// The seed of each game that was shown a best move; a restart changes it.
+const peeked = new WeakMap<Game, number>();
+export const markPeeked = (game: Game) => peeked.set(game, game.state.seed);
+export const wasPeeked = (game: Game) => peeked.get(game) === game.state.seed;
+
 const activity = new WeakMap<Game, Activity>();
 
 /** Time of the game's last lock or restart; unchanged while the game sits idle. */

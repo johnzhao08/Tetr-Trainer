@@ -95,6 +95,11 @@ export function DrillResults({
             You used undo or retry from here, so this run is not counted toward gates.
           </p>
         )}
+        {outcome.peeked && (
+          <p className="step-note" role="note">
+            You looked at the best move, so this run does not count toward your goals.
+          </p>
+        )}
         {!outcome.saved && (
           <p className="step-note" role="note">
             Browser storage is unavailable, so progress was not saved.

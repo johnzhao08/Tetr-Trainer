@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
+import { coachable } from "../core/coachSummary";
 import { constraintLines, endText } from "../core/drillView";
 import { drillBest } from "../core/drillLookup";
 import { METRIC_INFO } from "../core/progress";
@@ -12,6 +13,7 @@ export function DrillIntro({
   stage,
   progress,
   active,
+  bestKey,
   onStart,
 }: {
   def: DrillDef;
@@ -19,6 +21,8 @@ export function DrillIntro({
   progress: Progress;
   /** False while a dialog is open, so Enter does not start the drill. */
   active: boolean;
+  /** Label of the best move key. */
+  bestKey?: string;
   onStart: () => void;
 }) {
   const start = useRef<HTMLButtonElement>(null);
@@ -64,6 +68,12 @@ export function DrillIntro({
               ))}
             </ul>
           </>
+        )}
+        {bestKey && coachable(def) && (
+          <p className="step-note">
+            Stuck? Press <kbd>{bestKey}</kbd> while playing to see the best move.
+            A run that uses it does not count toward your goals.
+          </p>
         )}
         <p className="drill-best">
           Personal best {info.label}:{" "}

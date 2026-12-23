@@ -11,6 +11,8 @@ import type { Outcome } from "../core/drillRun";
 import { newSessionId } from "./sessionId";
 import { keyLabel, saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
+import { coachable } from "../core/coachSummary";
+import { BestMoveText } from "./BestMoveText";
 import { BoardCanvas } from "./BoardCanvas";
 import { DrillGoal, DrillHud, IncomingMeter } from "./DrillHud";
 import { Icon } from "./Icon";
@@ -20,6 +22,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, storage } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
 import { useCoach } from "./useCoach";
 import { useTrainer } from "./useTrainer";
@@ -62,6 +65,7 @@ export function DrillScreen({
             onSettings={() => setDialog(true)}
           />
           <DrillIntro
+            bestKey={keyLabel(current.bindings.bestMove)}
             def={drill}
             stage={stage}
             progress={readProgress()}
@@ -122,14 +126,16 @@ function DrillRun({
     createRun(def, newSeed(), initial),
   );
   const { session } = run;
+  const coach = useCoach(run.coach, coachable(def));
+  const hint = useBestMove(session.game, coach.askBest, run.markPeeked);
   const {
     state, settings, settingsOpen, refresh, undo, restart, togglePause,
     openSettings, closeSettings, applySettings,
   } = useTrainer(run.controller, {
     pps: def.targetPps ?? def.options?.ppsCap,
+    onBestMove: hint.press,
   });
   useBotPlanner(session.game);
-  const coach = useCoach(run);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const runId = useRef<string | null>(null);
@@ -192,7 +198,7 @@ function DrillRun({
                   aria-label="Drill keyboard controls"
                   onPointerDown={() => board.current?.focus()}
                 >
-                  <BoardCanvas board={state.board} active={state.active} paused={state.status !== "playing"} />
+                  <BoardCanvas board={state.board} active={state.active} paused={state.status !== "playing"} hint={hint.best?.move.piece} />
                   {state.status === "paused" && (
                     <div className="board-overlay">
                       <h2>Paused</h2>
@@ -213,6 +219,7 @@ function DrillRun({
                 ))}
               </div>
             </div>
+            {coach.askBest && <BestMoveText best={hint.best} />}
             {session.start && <p className="step-note">{sourceText(session.start)}</p>}
             <div className="board-actions">
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
@@ -232,6 +239,7 @@ function DrillRun({
               {!def.noHold && <>Hold <kbd>{keyLabel(b.hold)}</kbd> · </>}
               Undo <kbd>{keyLabel(b.undo)}</kbd> (run will not count) · Restart{" "}
               <kbd>{keyLabel(b.restart)}</kbd>
+              {coach.askBest && <> · Best move <kbd>{keyLabel(b.bestMove)}</kbd> (run will not count)</>}
             </p>
           </section>
           <DrillHud session={session} state={state} />
@@ -242,7 +250,7 @@ function DrillRun({
           stage={stage}
           outcome={outcome}
           before={run.before}
-          coach={coach}
+          coach={coach.report}
           onRetry={onRetry}
           onRetryFrom={retryFrom}
           onPractise={practise}

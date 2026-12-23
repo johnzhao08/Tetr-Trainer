@@ -1,10 +1,8 @@
 import { boardRows, botLabel } from "../core/bot";
-import type { Band } from "../core/coach";
-import type { DrillFlag } from "../core/dig";
 import type { DrillSession } from "../core/drillSession";
 import type { Stage } from "../core/curriculum";
 import { drillGates, gateText } from "../core/drillLookup";
-import { BAND_TEXT, endText, flagText, paceText, remaining } from "../core/drillView";
+import { endText, paceText, remaining } from "../core/drillView";
 import type { GameState } from "../core/game";
 import { pendingLines } from "../core/incoming";
 import { METRIC_INFO } from "../core/progress";
@@ -163,28 +161,6 @@ export function VersusInfo({
           <span className="versus-spike">Spike window: send now</span>
         )}
       </p>
-    </div>
-  );
-}
-
-// Small non-blocking feedback for the latest placement.
-export function CoachChip({
-  review,
-  index,
-}: {
-  review: { band: Band; flags: readonly DrillFlag[] } | undefined;
-  index: number;
-}) {
-  return (
-    <div className="coach-slot" role="status" aria-live="polite">
-      {review && (
-        <span key={index} className={`coach-chip band-${review.band}`}>
-          <strong>{BAND_TEXT[review.band]}</strong>
-          {review.flags.length > 0 && (
-            <span>{review.flags.map(flagText).join(", ")}</span>
-          )}
-        </span>
-      )}
     </div>
   );
 }
