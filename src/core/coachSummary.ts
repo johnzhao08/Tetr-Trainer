@@ -6,11 +6,9 @@ import type { DrillDef } from "./drill";
 import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
 import type { Line } from "./search";
-import { garbageRows, refill, spot } from "./verdict";
+import { AS_GOOD, garbageRows, refill, spot } from "./verdict";
 import type { Fact, Verdict } from "./verdict";
 
-/** A loss up to this is as good as the best move. */
-const AS_GOOD = 0.5;
 /** Mistakes this close together are one mistake. */
 const NEAR = 3;
 const MOMENTS = 5;
@@ -69,13 +67,19 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 /** Lower case inside a sentence, but not the name of a piece. */
-const inline = (label: string) =>
+export const inline = (label: string) =>
   /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
 
 /** The top of the summary; `pieces` is how many the run placed. */
 export function headline(summary: Summary, pieces: number): string[] {
   const { judged, asGood, leaks, attackMissed } = summary;
-  if (!judged) return ["No pieces to review."];
+  if (!pieces) return ["No pieces to review."];
+  if (!judged)
+    return [
+      pieces === 1
+        ? "The 1 piece could not be checked."
+        : `None of the ${pieces} pieces could be checked.`,
+    ];
   const of =
     judged < pieces
       ? `the ${plural(judged, "piece")} checked`
