@@ -4,6 +4,8 @@ import type { DrillDef } from "../core/drill";
 import { findDrill } from "../core/drillLookup";
 import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
+import type { Rank } from "../core/curriculum";
+import { forPlayer, playerRank } from "../core/rankGoals";
 import { createRun, finishRun } from "../core/drillRun";
 import { saveMoment } from "../core/harvest";
 import type { MomentResult } from "../core/harvest";
@@ -45,10 +47,12 @@ export function DrillScreen({
   const [current, setCurrent] = useState(settings);
   const [dialog, setDialog] = useState(false);
   const raw = found?.drill;
-  // Calibrate once so the intro and every run share one bot.
+  // Fixed during a run; a retry looks again, since the last run may have moved it.
+  const [rank, setRank] = useState(() => playerRank(readProgress()));
+  // Calibrate once per rank so the intro and the runs share one bot.
   const drill = useMemo(
-    () => raw && calibrateDrill(raw, readProgress()),
-    [raw],
+    () => raw && calibrateDrill(forPlayer(raw, rank), readProgress()),
+    [raw, rank],
   );
   if (!found || !drill) return null;
   const { stage } = found;
@@ -90,9 +94,13 @@ export function DrillScreen({
           key={attempt}
           def={drill}
           stage={stage}
+          rank={rank}
           settings={current}
           onSettingsChange={setCurrent}
-          onRetry={() => setAttempt((n) => n + 1)}
+          onRetry={() => {
+            setRank(playerRank(readProgress()));
+            setAttempt((n) => n + 1);
+          }}
           onNext={onDrill}
           onHome={onHome}
         />
@@ -104,6 +112,7 @@ export function DrillScreen({
 function DrillRun({
   def,
   stage,
+  rank,
   settings: initial,
   onSettingsChange,
   onRetry,
@@ -112,6 +121,7 @@ function DrillRun({
 }: {
   def: DrillDef;
   stage: Stage;
+  rank: Rank;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onRetry: () => void;
@@ -127,6 +137,8 @@ function DrillRun({
     openSettings, closeSettings, applySettings,
   } = useTrainer(run.controller, {
     pps: def.targetPps ?? def.options?.ppsCap,
+    // A fresh run like Retry, since the last one may have changed the rank.
+    onRestart: onRetry,
   });
   useBotPlanner(session.game);
   const coach = useCoach(run);
@@ -240,6 +252,7 @@ function DrillRun({
         <DrillResults
           session={session}
           stage={stage}
+          rank={rank}
           outcome={outcome}
           before={run.before}
           coach={coach}

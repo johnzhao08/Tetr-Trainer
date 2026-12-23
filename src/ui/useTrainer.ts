@@ -33,8 +33,11 @@ export function createFreeplay() {
 }
 export function useTrainer(
   session?: Controller,
-  /** Metronome pace that overrides the saved one, such as a drill's pacer. */
-  options: { pps?: number } = {},
+  /**
+   * `pps` is a metronome pace that overrides the saved one, such as a drill's
+   * pacer. `onRestart` replaces the game's own restart, key and button alike.
+   */
+  options: { pps?: number; onRestart?: () => void } = {},
   /** Stops game keys, for a dialog the screen owns. */
   suspended = false,
 ) {
@@ -58,9 +61,15 @@ export function useTrainer(
       }),
     [game],
   );
+  // In a ref: resubscribing the keys mid-play would drop held input.
+  const onRestart = useRef(options.onRestart);
+  useEffect(() => {
+    onRestart.current = options.onRestart;
+  });
   // Game time owed to the simulation, shared by frames and input events.
   const pacer = useRef(newPacer(0));
   const restart = useCallback(() => {
+    if (onRestart.current) return onRestart.current();
     game.restart(newSeed());
     resetPacer(pacer.current, performance.now());
     refresh();
