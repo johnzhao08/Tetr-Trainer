@@ -34,7 +34,37 @@ export type PlayerView = {
    * in from below, and how many of those are still to come.
    */
   cheese?: { rows: number; left: number };
+  /** What is left until the run ends, when a drill says how it does. */
+  ends?: {
+    /** Pieces to place, this one included. */
+    pieces?: number;
+    lines?: number;
+    /** From the lock of this piece. */
+    ms?: number;
+    garbage?: true;
+    clean?: true;
+  };
 };
+
+/** What ends a run, as `DrillDef.end` has it but with `timeMs` in game time. */
+export type RunEnd = {
+  pieces?: number;
+  lines?: number;
+  timeMs?: number;
+  garbage?: true;
+  clean?: true;
+};
+
+function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerView["ends"] {
+  const { garbage, clean, timeMs } = end;
+  return {
+    ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
+    ...(end.lines !== undefined && { lines: end.lines - lines }),
+    ...(timeMs !== undefined && { ms: timeMs - now }),
+    ...(garbage && { garbage }),
+    ...(clean && { clean }),
+  };
+}
 
 type Placed = readonly Pick<Placement, "type" | "held">[];
 
@@ -73,6 +103,9 @@ function leftInBag(order: readonly Tetromino[]): readonly Tetromino[] {
   return bag.length < TYPES.length ? TYPES.filter((t) => !bag.includes(t)) : TYPES;
 }
 
+/** What the game's mode shows and allows. */
+type Mode = { noHold: boolean; previews: number; runEnd?: RunEnd };
+
 /**
  * `state` just before a lock, at game time `ms`, with this turn's hold undone.
  * `placed` lists the pieces locked so far.
@@ -82,7 +115,7 @@ export function playerView(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  mode: { noHold: boolean; previews: number },
+  mode: Mode,
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -95,7 +128,7 @@ export function playerView(
   }
   const canHold = !mode.noHold && (state.canHold || state.usedHold);
   const turn = { current, hold, queue, canHold, held: false };
-  return viewOf(state, placed, ms, options, mode.previews, turn);
+  return viewOf(state, placed, ms, options, mode, turn);
 }
 
 /** `state` as it stands mid-turn, with any hold this turn left in place. */
@@ -104,12 +137,12 @@ export function liveView(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  mode: { noHold: boolean; previews: number },
+  mode: Mode,
 ): PlayerView {
   const { hold, queue, usedHold: held } = state;
   const canHold = !mode.noHold && state.canHold;
   const turn = { current: state.active!.type, hold, queue, canHold, held };
-  const view = viewOf(state, placed, ms, options, mode.previews, turn);
+  const view = viewOf(state, placed, ms, options, mode, turn);
   return held && !mode.noHold ? { ...view, noHold: false } : view;
 }
 
@@ -119,11 +152,11 @@ function viewOf(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  shown: number,
+  mode: Mode,
   { held, ...turn }: Pick<PlayerView, "current" | "hold" | "queue" | "canHold"> & { held: boolean },
 ): PlayerView {
   const { current, hold, queue } = turn;
-  const previews = queue.slice(0, shown);
+  const previews = queue.slice(0, mode.previews);
   // Pieces added by hand break the bags, so then nothing can be counted.
   const total = placed.length + 1 + (hold ? 1 : 0) + queue.length;
   const order = dealtOrder([...placed, { type: current, held }], hold, previews);
@@ -142,11 +175,12 @@ function viewOf(
     ...(spec && state.cheese && {
       cheese: { rows: spec.rows, left: spec.total - state.cheese.dealt },
     }),
+    ...(mode.runEnd && { ends: leftOf(mode.runEnd, state, ms) }),
   };
 }
 
 /** What the search needs, plus what only the verdict on a move looks at. */
-export type Seen = SearchState & Pick<PlayerView, "cheese">;
+export type Seen = SearchState & Pick<PlayerView, "cheese" | "ends">;
 
 /** A search from this view whose first lock lands at the real lock time. */
 export const toSearch = (
