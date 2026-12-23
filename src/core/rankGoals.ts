@@ -39,13 +39,13 @@ export type CoachNumbers = { rank: Rank } & Record<
 // `asGood` is the share played as well as the best move, the rest are leaks per
 // 100 pieces, counted as in `summarize`. The other leaks do not tell ranks apart.
 export const COACH_NUMBERS: readonly CoachNumbers[] = [
-  { rank: "B", asGood: 0.47, wastedT: 6.3, smallClear: 4, buriedHole: 5.7 },
-  { rank: "A", asGood: 0.47, wastedT: 5.9, smallClear: 2.8, buriedHole: 5.2 },
-  { rank: "S", asGood: 0.5, wastedT: 4.5, smallClear: 3.2, buriedHole: 4.8 },
-  { rank: "SS", asGood: 0.54, wastedT: 3.6, smallClear: 1.6, buriedHole: 5.4 },
-  { rank: "U", asGood: 0.57, wastedT: 3.1, smallClear: 1.7, buriedHole: 4 },
-  { rank: "X", asGood: 0.62, wastedT: 2.4, smallClear: 1.1, buriedHole: 3.5 },
-  { rank: "X+", asGood: 0.63, wastedT: 1.9, smallClear: 0.8, buriedHole: 2.8 },
+  { rank: "B", asGood: 0.47, wastedT: 6.3, smallClear: 4.3, buriedHole: 5.1 },
+  { rank: "A", asGood: 0.47, wastedT: 5.9, smallClear: 3.2, buriedHole: 4.5 },
+  { rank: "S", asGood: 0.5, wastedT: 4.5, smallClear: 3.7, buriedHole: 4.3 },
+  { rank: "SS", asGood: 0.54, wastedT: 3.6, smallClear: 1.7, buriedHole: 5.1 },
+  { rank: "U", asGood: 0.57, wastedT: 3.1, smallClear: 2.2, buriedHole: 3 },
+  { rank: "X", asGood: 0.62, wastedT: 2.4, smallClear: 1.3, buriedHole: 3.1 },
+  { rank: "X+", asGood: 0.63, wastedT: 1.9, smallClear: 0.9, buriedHole: 2.5 },
 ];
 
 /** The rank to aim at: the one above, at least B and at most X+. */
