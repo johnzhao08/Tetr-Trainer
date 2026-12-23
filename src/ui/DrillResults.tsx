@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Stage } from "../core/curriculum";
 import type { Board } from "../core/board";
+import { coachable } from "../core/coachSummary";
 import type { Outcome } from "../core/drillRun";
 import type { MomentResult } from "../core/harvest";
 import type { DrillSession } from "../core/drillSession";
@@ -14,6 +15,8 @@ import {
 } from "../core/drillView";
 import { recommendedStage } from "../core/curriculum";
 import { drillPassed, firstUnpassedDrill } from "../core/level";
+import { CoachSummary, MomentActions } from "./CoachSummary";
+import type { CoachReport } from "./CoachSummary";
 import { METRIC_INFO } from "../core/progress";
 import { DrillGates, GateBars } from "./GateBars";
 import { Icon } from "./Icon";
@@ -27,6 +30,7 @@ export function DrillResults({
   stage,
   outcome,
   before,
+  coach,
   onRetry,
   onRetryFrom,
   onPractise,
@@ -38,6 +42,8 @@ export function DrillResults({
   outcome: Outcome;
   /** Board before each placement, by placement index. */
   before: readonly Board[];
+  /** Replaces the old review where the drill's rules allow the advice. */
+  coach?: CoachReport;
   onRetry: () => void;
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
@@ -48,7 +54,6 @@ export function DrillResults({
 }) {
   const { def } = session;
   const heading = useRef<HTMLHeadingElement>(null);
-  const [practise, setPractise] = useState<Record<number, MomentResult>>({});
   // Move focus off the unmounted board so keyboard users land on the result.
   useEffect(() => heading.current?.focus(), []);
   const metrics = session.metrics();
@@ -57,6 +62,7 @@ export function DrillResults({
   const done = session.status === "complete";
   const counts = bandCounts(session.reviews);
   const moments = session.keyMoments(5);
+  const report = coachable(def) ? coach : undefined;
   const passed = drillPassed(outcome.progress, stage, def);
   const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
   const advance = passed && onNext && next.id !== def.id ? next : null;
@@ -145,19 +151,26 @@ export function DrillResults({
             />
           </>
         )}
-        <h3>Placement quality</h3>
-        <ul className="band-list" aria-label="Placement quality">
-          {BANDS.map((band) => (
-            <li key={band} className={`band-${band}`}>
-              <strong>{counts[band]}</strong> {BAND_TEXT[band]}
-            </li>
-          ))}
-        </ul>
+        {!report && (
+          <>
+            <h3>Placement quality</h3>
+            <ul className="band-list" aria-label="Placement quality">
+              {BANDS.map((band) => (
+                <li key={band} className={`band-${band}`}>
+                  <strong>{counts[band]}</strong> {BAND_TEXT[band]}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
       <section aria-labelledby="gates-result-title">
         <h3 id="gates-result-title">Gates for {stage.title}</h3>
         <GateBars stage={stage} progress={outcome.progress} />
       </section>
+      {report ? (
+        <CoachSummary coach={report} onRetryFrom={onRetryFrom} onPractise={onPractise} />
+      ) : (
       <section className="key-moments" aria-labelledby="moments-title">
         <h3 id="moments-title">Key moments</h3>
         {moments.length === 0 && <p>No placements worth flagging. Clean run.</p>}
@@ -182,30 +195,18 @@ export function DrillResults({
                       m.flags.map(flagText).join(", ") ||
                       "Placement could be better."}
                   </p>
-                  <button className="button" onClick={() => onRetryFrom(m.index)}>
-                    Retry from here
-                  </button>{" "}
-                  <button
-                    className="button"
-                    disabled={practise[m.index] === "saved" || practise[m.index] === "none"}
-                    onClick={() =>
-                      setPractise({ ...practise, [m.index]: onPractise(m.index) })
-                    }
-                  >
-                    {practise[m.index] === undefined
-                      ? "Practise this later"
-                      : practise[m.index] === "saved"
-                        ? "Saved to Your puzzles"
-                        : practise[m.index] === "failed"
-                          ? "Couldn't save, try again"
-                          : "No puzzle for this one"}
-                  </button>
+                  <MomentActions
+                    index={m.index}
+                    onRetryFrom={onRetryFrom}
+                    onPractise={onPractise}
+                  />
                 </div>
               </li>
             );
           })}
         </ul>
       </section>
+      )}
     </main>
   );
 }

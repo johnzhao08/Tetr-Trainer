@@ -21,6 +21,7 @@ import { PiecePreview } from "./PiecePreview";
 import { readProgress, storage } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBotPlanner } from "./useBotPlanner";
+import { useCoach } from "./useCoach";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -128,6 +129,7 @@ function DrillRun({
     pps: def.targetPps ?? def.options?.ppsCap,
   });
   useBotPlanner(session.game);
+  const coach = useCoach(run);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const runId = useRef<string | null>(null);
@@ -240,6 +242,7 @@ function DrillRun({
           stage={stage}
           outcome={outcome}
           before={run.before}
+          coach={coach}
           onRetry={onRetry}
           onRetryFrom={retryFrom}
           onPractise={practise}
