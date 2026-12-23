@@ -10,6 +10,7 @@ import {
 } from "../src/core/features";
 import { boardFromRows } from "../src/core/position";
 import { searchLines } from "../src/core/search";
+import { FLAT_RAMP } from "../src/core/incoming";
 import type { SearchState } from "../src/core/search";
 // Reference scores for real TETRA LEAGUE matches, X+ rank, December 2026.
 import cases from "./fixtures/trained-scores.json";
@@ -26,12 +27,12 @@ const stateOf = (c: Case): SearchState => ({
   b2b: c.b2b,
   combo: c.combo,
   incoming: c.incoming,
-  now: 0,
+  lockAt: 300,
   msPerPiece: 300,
   pieces: c.pieces,
   openerPhase: 14,
   garbageCap: 8,
-  multiplier: c.multiplier,
+  ramp: { ...FLAT_RAMP, garbageMultiplier: c.multiplier },
 });
 
 const close = (actual: ArrayLike<number>, expected: number[], what: string) => {
