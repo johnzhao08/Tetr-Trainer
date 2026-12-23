@@ -9,7 +9,7 @@ import { evaluateGate, emptyProgress, PROGRESS_KEY, recordSession } from "../src
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { forPlayer } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
-import { levelFor, skillsFor, startFor } from "../src/core/skills";
+import { levelFor, playsAtPace, skillsFor, startFor } from "../src/core/skills";
 import { DrillResults } from "../src/ui/DrillResults";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { HomeTab } from "../src/ui/HomeTabs";
@@ -135,6 +135,15 @@ describe("skills home", () => {
     expect(row(calm)).toBe("3 of 5 runs played");
     expect(row(fast)).toBe("1 of 5 runs at this speed played");
   });
+  it("does not round a number up to a goal it missed", () => {
+    const dig = (vsPro: number) => home(times(5, flat1(emptyProgress()), "match-dig", { vsPro, pps: 1 }));
+    expect(dig(1.504)).toContain("Your last 5 runs: just over 1.50x<");
+    expect(dig(1.52)).toContain("Your last 5 runs: 1.52x<");
+    const [level] = skillsFor("B").find((s) => s.id === "spike")!.levels;
+    const row = (value: number, progress: number) => levelRows(level, { passed: false, checks: [
+      { label: "", value, target: 0.6, progress }] }, emptyProgress())[0].text;
+    expect([row(0.5998, 0.9997), row(0.6, 1)]).toEqual(["Your last 5 runs: just under 60.0%", "Your last 5 runs: 60.0%"]);
+  });
   it("says once, in the goal, what a failed run counts as", () => {
     const p = times(5, flat1(emptyProgress()), "match-dig", { vsPro: 2, pps: 1 });
     const html = home(p);
@@ -164,10 +173,13 @@ describe("skills home", () => {
 });
 
 describe("starting a skill", () => {
-  it("gives a level 2 drill the next rank's pace", () => {
-    const levels = skillsFor("B").find((s) => s.id === "dig")!.levels;
-    expect(startFor(levels[0], emptyProgress())).toEqual({ kind: "drill", id: "match-dig" });
-    expect(startFor(levels[1], emptyProgress())).toEqual({ kind: "drill", id: "match-dig", atPace: true });
+  it("gives a level 2 drill the next rank's pace, however it is opened", () => {
+    const paced = (p: Progress, id: string) => playsAtPace("B", p, id);
+    const calm = times(5, emptyProgress(), "match-dig", { vsPro: 1, pps: 0.5 });
+    expect([paced(emptyProgress(), "match-dig"), paced(calm, "match-dig")]).toEqual([false, true]);
+    // Still there once both levels are passed; not in a drill without a speed to reach.
+    expect(paced(everything(), "match-dig")).toBe(true);
+    for (const id of ["flat-stack", "sprint-40", "spar", "cheese-10"]) expect(paced(everything(), id), id).toBe(false);
     const dig = findDrill("match-dig")!.drill;
     expect(forPlayer(dig, "S", true).targetPps).toBe(1.98);
     // D and C aim at B, the same as the goals.
@@ -225,6 +237,19 @@ describe("skill results", () => {
     expect(html).not.toContain("Level 1 passed");
     expect(html).toContain("Start next level");
   });
+  it("names every level a run passed and offers the first one left", () => {
+    const run = (ms: number) => results("sprint-40", add(emptyProgress(), "sprint-40", { timeMs: ms }));
+    // At S rank the two times are 36 and 29 seconds.
+    expect(run(30_000)).toContain("Level 1 passed. Next: toward");
+    const both = run(20_000);
+    expect(both).toContain("Levels 1 and 2 passed. 40 lines is done.");
+    expect(both).not.toContain("Start next level");
+    // Level 2 was already met, and waited for level 1.
+    const fast = times(3, emptyProgress(), "flat-pace", { ...clean, lastingHoles: 0, wastedT: 0, pps: 2 });
+    const flat = (p: Progress) => results("flat-stack", times(3, p, "flat-stack", { lastingHoles: 0, wastedT: 0 }));
+    expect(flat(fast)).toContain("Levels 1 and 2 passed. Next: in a match.");
+    expect(flat(times(3, fast, "spar", { lastingHoles: 0 }))).toContain("Levels 1, 2 and 3 passed. Flat stacking is done.");
+  });
   it("offers no next level before one is passed", () => {
     const html = results("flat-stack", add(emptyProgress(), "flat-stack", clean));
     expect(html).toContain("Flat stacking, level 1 of 3");
@@ -236,6 +261,11 @@ describe("skill results", () => {
     expect(html).toContain("Full match");
     expect(html).toContain("Furthest from SS: T pieces. You wasted 81%, SS players waste 66%.");
     expect(html).toContain("Practise Spin vision");
+  });
+  it("does not call attack sent that was used up by garbage", () => {
+    const metrics = { lastingHoles: 0, wastedT: 0, digPerPiece: 1, plainClears: 0, best7: 6, app: 0.9, win: 0 };
+    const html = results("spar", add(emptyProgress(), "spar", metrics), metrics);
+    expect(html).toContain("Your best 7 pieces made 6 lines of attack, SS players make 13.5.");
   });
   it("says who won a match", () => {
     const title = (end: DrillSession["endReason"]) =>

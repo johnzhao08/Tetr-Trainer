@@ -30,7 +30,7 @@ type View =
   | { kind: "handling" }
   | { kind: "decision" }
   | { kind: "module"; id: string; item?: string }
-  | { kind: "drill"; id: string; atPace?: boolean }
+  | { kind: "drill"; id: string }
   | { kind: "vision" }
   | { kind: "spin"; tier?: string }
   | { kind: "puzzle"; id: string; set?: PuzzleDef[] }
@@ -64,7 +64,7 @@ export default function App() {
   };
   const start = (to: Start, next?: Settings) => {
     adopt(next);
-    setView(to.kind === "spin" ? to : { kind: "drill", id: to.id, atPace: to.atPace });
+    setView(to.kind === "spin" ? to : { kind: "drill", id: to.id });
   };
   const open = (id: string) => setView({ kind: "module", id });
   const applySettings = (next: Settings) => {
@@ -105,9 +105,8 @@ export default function App() {
   if (view.kind === "drill")
     return (
       <DrillScreen
-        key={`${view.id}-${view.atPace ?? false}`}
+        key={view.id}
         id={view.id}
-        atPace={view.atPace}
         player={player}
         settings={settings}
         onDrill={(id, next) => {

@@ -76,11 +76,6 @@ export function DrillResults({
   const report = coachable(def) ? coach : undefined;
   // A skill drill shows its skill goal in place of the old stage gates.
   const skill = skillRun(rank, outcome.progress, def.id);
-  // Starting what is already open changes nothing, so that is a retry.
-  const start = (to: Start) =>
-    to.kind === "drill" && to.id === def.id && !!to.atPace === (def.targetPps !== undefined)
-      ? onRetry()
-      : onStart?.(to);
   const nextLevel = onStart && skill?.next;
   const passed = drillPassed(outcome.progress, stage, def);
   const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
@@ -119,7 +114,7 @@ export function DrillResults({
           />
         )}
         {def.id === "spar" && (
-          <WeakestArea rank={rank} progress={outcome.progress} metrics={metrics} onStart={onStart && start} />
+          <WeakestArea rank={rank} progress={outcome.progress} metrics={metrics} onStart={onStart} />
         )}
         {outcome.assisted && (
           <p className="step-note" role="note">
@@ -166,7 +161,7 @@ export function DrillResults({
           ) : (
             <>
               {nextLevel && (
-                <button className="button primary large" onClick={() => start(nextLevel)}>
+                <button className="button primary large" onClick={() => onStart(nextLevel)}>
                   Start next level
                   <Icon name="arrow" />
                 </button>
