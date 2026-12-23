@@ -80,7 +80,7 @@ export function rankLine(
           : `Without garbage on the board, U rank and up leave about 2 lasting holes per 100 pieces. You left ${you.toFixed(1)}.`;
       case "timeMs":
         return def.end.lines === 40
-          ? `The median ${next} rank player has a best 40 lines of ${minutes(benchmark(next).median40LSec)}.`
+          ? `The typical ${next} rank player's best 40 lines is ${minutes(benchmark(next).median40LSec)}.`
           : [];
       default:
         return [];

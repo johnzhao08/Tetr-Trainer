@@ -90,8 +90,8 @@ describe("rank lines", () => {
   });
   it("gives the median 40-line time, and skips missing numbers", () => {
     const time = (rank: "A" | "B") => rankLine(drill("sprint-40"), { timeMs: 70000 }, rank);
-    expect(time("A")).toEqual(["The median S rank player has a best 40 lines of 0:53."]);
-    expect(time("B")).toEqual(["The median A rank player has a best 40 lines of 1:20."]);
+    expect(time("A")).toEqual(["The typical S rank player's best 40 lines is 0:53."]);
+    expect(time("B")).toEqual(["The typical A rank player's best 40 lines is 1:20."]);
     expect(rankLine(drill("flat-stack"), {}, "S")).toEqual([]);
     expect(rankLine(drill("clean-100"), { pps: 1 }, "S")).toEqual([]);
   });
