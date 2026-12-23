@@ -144,6 +144,8 @@ function DrillRun({
   } = useTrainer(run.controller, {
     pps: def.targetPps ?? def.options?.ppsCap,
     onBestMove: hint.press,
+    // A fresh run like Retry, since the last one may have changed the rank.
+    onRestart: onRetry,
   });
   useBotPlanner(session.game);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
