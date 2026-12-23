@@ -170,6 +170,29 @@ describe("drill session starts", () => {
       expect(replay?.boards[0]).toEqual(boardFromRows(s.start!.rows.split("/")));
     }
   });
+  it("counts a chain carried in from the match", () => {
+    // This start has B2B 7 and the pro's first clear ends it.
+    const s = session(drill("spike"), 42);
+    expect(s.start!.b2b).toBe(7);
+    expect(s.metrics()).toMatchObject({ maxB2b: 7, b2bBreaks: 0 });
+    const [m] = proMoves(s.start!);
+    expect(s.game.placeAt(m.piece, m.held, m.spin)).toBe(true);
+    expect(s.metrics()).toMatchObject({ maxB2b: 7, b2bBreaks: 1 });
+  });
+  const lone = { rows: "J.........", queue: "OOOOOOOO", hold: null, b2b: -1, combo: -1 };
+  it("deals cheese under a start position", () => {
+    const cheese = { rows: 2, total: 2, messiness: 0 };
+    const s = session(custom({ options: { start: lone, cheese }, end: { garbage: true } }));
+    s.tick(0);
+    expect(s.status).toBe("playing");
+    expect(s.game.state.board.filter(hasGarbage)).toHaveLength(2);
+    expect(s.game.state.board[2][0]).toBe("J");
+  });
+  it("does not replay a start with timed garbage", () => {
+    expect(replayable({ options: { start: lone } })).toBe(true);
+    const start = { ...lone, incoming: [[3, 200]] as [number, number][] };
+    expect(replayable({ options: { start } })).toBe(false);
+  });
   it("does not replay a survive run", () => {
     const s = session(drill("survive"), 3);
     press(s, "hardDrop");
@@ -262,6 +285,11 @@ describe("match metrics", () => {
       id: "a", drillId: "match-dig", endedAt: 1, durationMs: 1, completed: true, metrics,
     });
     expect(importProgress(exportProgress(p))?.sessions[0].metrics).toEqual(metrics);
+    // No run can use zero pieces or send part of a line.
+    for (const bad of [{ vsPro: 0 }, { attack7: 4.5 }]) {
+      const broken = { ...p, sessions: [{ ...p.sessions[0], metrics: bad }] };
+      expect(importProgress(JSON.stringify(broken))?.sessions ?? []).toEqual([]);
+    }
   });
   it("writes the you and the pro line", () => {
     const start = { ...STARTS.dig[0], rank: "X+", pieces: 8, attack: 13 };
@@ -272,6 +300,10 @@ describe("match metrics", () => {
     expect(compareText(survive, { pieces: 14, attack: 9, attack7: 5 })).toBe(
       "You: 5 attack in the first 7 pieces. X+ player: 13 attack in the first 7 pieces.",
     );
+    expect(compareText(survive, { pieces: 5, attack: 2, attack7: 2 })).toBe(
+      "You: 2 attack in 5 pieces. X+ player: 13 attack in the first 7 pieces.",
+    );
+    expect(compareText(survive, { pieces: 1 })).toContain("You: 0 attack in 1 piece.");
   });
 });
 
@@ -303,7 +335,7 @@ describe("match drills in the curriculum", () => {
       ["match-dig", "dig", { garbage: true }, { overPro: 3 }, "vsPro",
         ["vsPro", "proAttack", "piecesPerGarbage", "app"]],
       ["match-repair", "repair", { clean: true }, { overPro: 3 }, "vsPro",
-        ["vsPro", "proAttack", "pps"]],
+        ["vsPro", "attack", "pps"]],
       ["match-spike", "spike", { pieces: 7 }, undefined, "proAttack",
         ["proAttack", "attack", "maxB2b"]],
       ["match-survive", "survive", { pieces: 14 }, undefined, "attack7",
