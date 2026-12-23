@@ -18,12 +18,14 @@ export type RankNumbers = { rank: Rank } & Record<
 
 // From 300 real TETRA LEAGUE Season 2 matches (December 2026): 20 for each
 // rank from B to X and 180 for X+. Speed and 40 lines are in RANK_BENCHMARKS.
+// Lasting holes: A (0.8) and S (0.9) share their average, as do X and X+,
+// because the small samples put them out of order.
 export const RANK_NUMBERS: readonly RankNumbers[] = [
-  { rank: "B", wastedT: 0.93, plainClears: 0.85, lastingHoles: 1.9, app: 0.31, digPerPiece: 0.1, best7: 9, answer7: 2.2, digAttack14: 5.8 },
+  { rank: "B", wastedT: 0.93, plainClears: 0.85, lastingHoles: 1.6, app: 0.31, digPerPiece: 0.1, best7: 9, answer7: 2.2, digAttack14: 5.8 },
   { rank: "A", wastedT: 0.89, plainClears: 0.81, lastingHoles: 0.9, app: 0.36, digPerPiece: 0.11, best7: 10, answer7: 2.7, digAttack14: 6.4 },
   { rank: "S", wastedT: 0.79, plainClears: 0.77, lastingHoles: 0.9, app: 0.45, digPerPiece: 0.15, best7: 12, answer7: 3.8, digAttack14: 8.2 },
-  { rank: "SS", wastedT: 0.66, plainClears: 0.64, lastingHoles: 0.6, app: 0.57, digPerPiece: 0.16, best7: 13.5, answer7: 4.6, digAttack14: 10.1 },
-  { rank: "U", wastedT: 0.55, plainClears: 0.55, lastingHoles: 0.6, app: 0.66, digPerPiece: 0.16, best7: 14, answer7: 5.2, digAttack14: 12.2 },
+  { rank: "SS", wastedT: 0.66, plainClears: 0.64, lastingHoles: 0.5, app: 0.57, digPerPiece: 0.16, best7: 13.5, answer7: 4.6, digAttack14: 10.1 },
+  { rank: "U", wastedT: 0.55, plainClears: 0.55, lastingHoles: 0.4, app: 0.66, digPerPiece: 0.16, best7: 14, answer7: 5.2, digAttack14: 12.2 },
   { rank: "X", wastedT: 0.49, plainClears: 0.48, lastingHoles: 0.4, app: 0.76, digPerPiece: 0.17, best7: 16, answer7: 6.6, digAttack14: 14.6 },
   { rank: "X+", wastedT: 0.41, plainClears: 0.38, lastingHoles: 0.4, app: 0.88, digPerPiece: 0.18, best7: 20, answer7: 8.5, digAttack14: 16.8 },
 ];
@@ -74,7 +76,7 @@ export function rankLine(
       case "plainClears":
         return `At ${next} rank, ${share(goal.plainClears)} of clears are singles, doubles or triples without a spin. Yours: ${share(you)}.`;
       case "lastingHoles":
-        // Without garbage all ranks leave more, 2 to 4, and rank matters little.
+        // Without garbage all ranks leave more, 2 to 3, and rank matters little.
         return garbage
           ? `${next} rank players leave ${goal.lastingHoles.toFixed(1)} lasting holes per 100 pieces in matches. You left ${you.toFixed(1)}.`
           : `Without garbage on the board, U rank and up leave about 2 lasting holes per 100 pieces. You left ${you.toFixed(1)}.`;
