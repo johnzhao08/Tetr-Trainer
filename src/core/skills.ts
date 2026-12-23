@@ -3,15 +3,13 @@ import { RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import { evaluateGate, METRIC_INFO, SPIN_PREFIX } from "./progress";
 import type { Gate, MetricId, Progress } from "./progress";
-import { nextRank, RANK_NUMBERS } from "./rankGoals";
+import { atLeastB, goalRank, nextRank, RANK_NUMBERS } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
-export type Start = { kind: "drill"; id: string } | { kind: "spin"; tier?: string };
+export type Start = { kind: "drill"; id: string; atPace?: true } | { kind: "spin"; tier?: string };
 export type SkillLevel = { title: string; goal: string; start: Start } & ({ gates: Gate[] } | { tiers: string[] });
 export type Skill = { id: string; title: string; blurb: string; levels: SkillLevel[] };
 
-/** Goals are read from B up. */
-const atLeastB = (rank: Rank): Rank => (rank === "D" || rank === "C" ? "B" : rank);
 const numbers = (rank: Rank) => RANK_NUMBERS.find((r) => r.rank === rank)!;
 const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 
@@ -53,7 +51,8 @@ function goalText(gates: Gate[]): string {
 function level(title: string, ...gates: Gate[]): SkillLevel {
   // A lost match is saved as not completed, but it still counts.
   const counted = gates.map((g) => (g.drillId === "spar" ? { ...g, countLosses: true } : g));
-  const start: Start = { kind: "drill", id: gates[0].drillId };
+  const paced = gates.some((g) => g.minPps !== undefined);
+  const start: Start = { kind: "drill", id: gates[0].drillId, ...(paced && { atPace: true }) };
   return { title, goal: goalText(counted), start, gates: counted };
 }
 
@@ -64,14 +63,18 @@ function tierLevel(title: string, tiers: string[]): SkillLevel {
   return { title, goal, start: { kind: "spin", tier: tiers[0] }, tiers };
 }
 
+// A failed board drill counts as the worst result. These drills stop at 3x the pro's pieces.
+const FAILED_AS: Partial<Record<MetricId, number>> = { vsPro: 3, proAttack: 0, attack7: 0 };
+
 export function skillsFor(rank: Rank): Skill[] {
   const own = atLeastB(rank);
-  const next = nextRank(own);
+  const next = goalRank(rank);
   const after = nextRank(next);
   const n = numbers(next);
   const pace = Math.round(benchmark(next).pps * 90) / 100;
   const gate = (drillId: string, metric: MetricId, target: number, recent: number, minPps?: number): Gate => ({
     drillId, metric, target, over: { recent }, ...(minPps !== undefined && { minPps }),
+    ...(FAILED_AS[metric] !== undefined && { failedAs: FAILED_AS[metric] }),
   });
   const inMatch = (metric: MetricId, target: number) => level("In a match", gate("spar", metric, target, 3));
   /** A drill on real match boards: without a clock, then at speed. */
@@ -142,6 +145,27 @@ export function skillStatus(skill: Skill, progress: Progress): SkillStatus {
   });
   const first = levels.findIndex((l) => !l.passed);
   return { levels, current: first < 0 ? levels.length - 1 : first, done: first < 0 };
+}
+
+/** What starting a level opens: for spin tiers, the first one not passed. */
+export function startFor(level: SkillLevel, progress: Progress): Start {
+  if (!("tiers" in level)) return level.start;
+  const tier = level.tiers.find((id) => !tierStatus(progress, id).passed);
+  return { kind: "spin", tier: tier ?? level.tiers[0] };
+}
+
+/**
+ * The skill level a run of this drill belongs to: the first one using the drill
+ * that `progress` (without that run) has not passed. A match is "Full match".
+ */
+export function levelFor(rank: Rank, progress: Progress, drillId: string) {
+  const uses = (l: SkillLevel) => l.start.kind === "drill" && l.start.id === drillId;
+  const all = skillsFor(rank);
+  const skill = drillId === "spar" ? all.find((s) => s.id === "match") : all.find((s) => s.levels.some(uses));
+  if (!skill) return null;
+  const { levels } = skillStatus(skill, progress);
+  const using = skill.levels.flatMap((l, i) => (uses(l) ? [i] : []));
+  return { skill, index: using.find((i) => !levels[i].passed) ?? using[using.length - 1] };
 }
 
 /** How far along the skill is, 0 to 1. */
