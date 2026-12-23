@@ -37,6 +37,8 @@ import { Bot } from "./bot";
 import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
+import { playerView } from "./playerView";
+import type { PlayerView } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
 const FRAME_MS = 1000 / 60;
@@ -67,6 +69,8 @@ export type GameState = {
   canHold: boolean;
   // Whether the current piece came from a successful hold.
   usedHold: boolean;
+  // What hold had before this turn's hold; null when it was empty or unused.
+  holdBefore: Tetromino | null;
   status: "playing" | "paused" | "over";
   seed: number;
   pieces: number;
@@ -107,6 +111,8 @@ export class Game {
     before: Board;
     after: Board;
     placement: Placement;
+    /** What the player saw as this turn began. */
+    view: PlayerView;
   }) => void;
   /** Set or clear the lock listener (a method, so UI code need not assign a prop). */
   listenToLocks(listener?: Game["onLock"]) {
@@ -249,6 +255,7 @@ export class Game {
       hold: null,
       canHold: true,
       usedHold: false,
+      holdBefore: null,
       status: "playing",
       seed: seed >>> 0,
       pieces: 0,
@@ -533,6 +540,7 @@ export class Game {
       this.state.hold = p.type;
       this.state.canHold = false;
       this.state.usedHold = true;
+      this.state.holdBefore = old;
       stats.keys++;
       stats.pieceKeys = 0;
       this.spawnNext(old ?? undefined);
@@ -602,6 +610,7 @@ export class Game {
       landing,
       this.pieceStart?.type === p.type ? this.pieceStart : undefined,
     );
+    const view = playerView(this.state, this.time, this.options);
     this.history.push({
       state: structuredClone(this.state),
       rng: this.rng,
@@ -681,7 +690,7 @@ export class Game {
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);
-    this.onLock?.({ before, after: result.board, placement });
+    this.onLock?.({ before, after: result.board, placement, view });
     if (spin || result.cleared) {
       const clearName = ["", "Single", "Double", "Triple", "Quad"][
         result.cleared
@@ -700,6 +709,7 @@ export class Game {
     }
     this.state.canHold = true;
     this.state.usedHold = false;
+    this.state.holdBefore = null;
     if (result.cleared === 0) {
       const dealt = dealGarbage(
         this.state.board,

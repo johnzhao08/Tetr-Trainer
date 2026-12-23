@@ -13,20 +13,19 @@ function watch(seed: number) {
   game.listenToLocks(({ view }) => views.push(view));
   return { game, views };
 }
-const press = (game: Game, action: Action) => {
-  game.keyDown(action);
-  game.keyUp(action);
+const press = (game: Game, ...actions: Action[]) => {
+  for (const action of actions) {
+    game.keyDown(action);
+    game.keyUp(action);
+  }
 };
 /** Drop the piece, then clear the board so a long game never tops out. */
 const drop = (game: Game) => {
   press(game, "hardDrop");
   game.state.board = emptyBoard();
 };
-const start = (game: Game) => ({
-  current: game.state.active!.type,
-  hold: game.state.hold,
-  queue: game.state.queue.slice(0, 5),
-});
+const start = ({ state }: Game) =>
+  ({ current: state.active!.type, hold: state.hold, queue: state.queue.slice(0, 5) });
 
 it("shows the turn as it began, with five previews", () => {
   const { game, views } = watch(1);
@@ -34,16 +33,8 @@ it("shows the turn as it began, with five previews", () => {
   game.tick(250);
   press(game, "hardDrop");
   expect(views[0]).toMatchObject({
-    ...turn,
-    board: emptyBoard(),
-    b2b: -1,
-    combo: -1,
-    incoming: [],
-    lockedAt: 250,
-    pieces: 0,
-    openerPhase: 0,
-    garbageCap: 8,
-    multiplier: 1,
+    ...turn, board: emptyBoard(), b2b: -1, combo: -1, incoming: [],
+    lockedAt: 250, pieces: 0, openerPhase: 0, garbageCap: 8, multiplier: 1,
   });
   expect(views[0].queue).toHaveLength(5);
 });
@@ -51,8 +42,7 @@ it("shows the turn as it began, with five previews", () => {
 it("undoes a hold from an empty slot in the view", () => {
   const { game, views } = watch(2);
   const turn = start(game);
-  press(game, "hold");
-  press(game, "hardDrop");
+  press(game, "hold", "hardDrop");
   expect(game.log[0].held).toBe(true);
   expect(views[0]).toMatchObject(turn);
   expect(views[0].hold).toBeNull();
@@ -60,22 +50,18 @@ it("undoes a hold from an empty slot in the view", () => {
 
 it("undoes a hold from a full slot in the view", () => {
   const { game, views } = watch(3);
-  press(game, "hold");
-  press(game, "hardDrop");
+  press(game, "hold", "hardDrop");
   const turn = start(game);
   expect(turn.hold).not.toBeNull();
-  press(game, "hold");
-  press(game, "hardDrop");
+  press(game, "hold", "hardDrop");
   expect(views[1]).toMatchObject(turn);
 });
 
 it("gives the same view again after an undo", () => {
-  for (const before of [0, 1]) {
+  for (const fullHold of [false, true]) {
     const { game, views } = watch(4);
-    if (before) press(game, "hold");
-    if (before) press(game, "hardDrop");
-    press(game, "hold");
-    press(game, "hardDrop");
+    if (fullHold) press(game, "hold", "hardDrop");
+    press(game, "hold", "hardDrop");
     game.undo();
     press(game, "hardDrop");
     expect(views.at(-1)).toEqual(views.at(-2));
@@ -118,21 +104,10 @@ it("builds a search that locks the first piece at the real time", () => {
   game.tick(1000);
   press(game, "hardDrop");
   const view = views[0];
+  const { current, queue, unseen } = view;
   expect(toSearch(view, 400)).toEqual({
-    board: toFast(view.board),
-    current: view.current,
-    hold: null,
-    canHold: true,
-    queue: view.queue,
-    unseen: view.unseen,
-    b2b: -1,
-    combo: -1,
-    incoming: [],
-    now: 600,
-    msPerPiece: 400,
-    pieces: 0,
-    openerPhase: 0,
-    garbageCap: 8,
-    multiplier: 1,
+    board: toFast(view.board), current, hold: null, canHold: true, queue,
+    unseen, b2b: -1, combo: -1, incoming: [], now: 600, msPerPiece: 400,
+    pieces: 0, openerPhase: 0, garbageCap: 8, multiplier: 1,
   });
 });
