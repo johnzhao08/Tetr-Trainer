@@ -310,6 +310,10 @@ export const MAX_TOTAL = 600;
 export const FREEPLAY_ID = "freeplay";
 /** Saved freeplay games, capped apart from drill history. */
 export const MAX_FREEPLAY = 200;
+/** Spin vision results are saved under this prefix and a tier id. */
+export const SPIN_PREFIX = "spin:";
+/** Saved spin vision results, capped apart from drill history too. */
+export const MAX_SPIN = 360;
 
 export function emptyProgress(): Progress {
   return { version: 1, sessions: [] };
@@ -363,20 +367,23 @@ function parseSession(value: unknown): SessionRecord | null {
 
 // Sessions are oldest first. Only the newest REPLAYS_KEPT sessions overall
 // (with or without a replay) keep one, which bounds storage (about 15 bytes
-// a placement).
+// a placement). Spin vision results do not count: a few minutes of quick
+// puzzles would push out the runs that "Your puzzles" are made from.
 function stripOldReplays(sessions: SessionRecord[]): SessionRecord[] {
-  const cutoff = sessions.length - REPLAYS_KEPT;
-  return sessions.map((s, i) => {
-    if (i >= cutoff || !s.replay) return s;
+  let left = sessions.filter((s) => !isSpin(s)).length;
+  return sessions.map((s) => {
+    const kept = !isSpin(s) && left-- <= REPLAYS_KEPT;
+    if (kept || !s.replay) return s;
     const rest = { ...s };
     delete rest.replay;
     return rest;
   });
 }
+const isSpin = (s: SessionRecord) => s.drillId.startsWith(SPIN_PREFIX);
 
 // Sessions are kept oldest first; drops the oldest beyond each cap. Freeplay
-// games have their own cap and never count toward the drill totals, so saving
-// them cannot evict the drill history that unlocks gates.
+// games and spin vision results have their own caps and never count toward the
+// drill totals, so saving them cannot evict the drill history that unlocks gates.
 function capSessions(sessions: SessionRecord[]): SessionRecord[] {
   return stripOldReplays(capCounts(sessions));
 }
@@ -384,6 +391,7 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
   const seen = new Map<string, number>();
   const keep = new Set<SessionRecord>();
   const drills: SessionRecord[] = [];
+  const spins: SessionRecord[] = [];
   let free = 0;
   for (let i = sessions.length - 1; i >= 0; i--) {
     const s = sessions[i];
@@ -393,9 +401,10 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
     }
     const count = seen.get(s.drillId) ?? 0;
     seen.set(s.drillId, count + 1);
-    if (count < MAX_PER_DRILL) drills.push(s);
+    if (count < MAX_PER_DRILL) (isSpin(s) ? spins : drills).push(s);
   }
   for (const s of drills.slice(0, MAX_TOTAL)) keep.add(s);
+  for (const s of spins.slice(0, MAX_SPIN)) keep.add(s);
   return sessions.filter((s) => keep.has(s));
 }
 

@@ -59,6 +59,8 @@ export type Placement = {
   b2b: number;
   combo: number;
   held: boolean;
+  /** Set when the clear left the board empty. */
+  allClear?: true;
 };
 export type GameState = {
   board: Board;
@@ -691,6 +693,7 @@ export class Game {
       b2b: this.state.b2b,
       combo: this.state.combo,
       held: this.state.usedHold,
+      ...(allClear && { allClear: true as const }),
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);

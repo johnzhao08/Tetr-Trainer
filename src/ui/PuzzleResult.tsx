@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { boardRows } from "../core/drillView";
 import { boardFromRows } from "../core/position";
 import type { PuzzleDef, PuzzleSession } from "../core/puzzle";
@@ -22,6 +23,19 @@ export function PuzzleResult({
   onNext: (() => void) | null;
 }) {
   const solved = session.status === "solved";
+  // Match puzzles are for quick repetition: move on whether or not you solved it.
+  const match = def.credit !== undefined;
+  const next = onNext && (solved || match) ? onNext : null;
+  useEffect(() => {
+    if (!match || !next) return;
+    const enter = (e: KeyboardEvent) => {
+      const control =
+        e.target instanceof Element && e.target.closest("button,input,select,textarea,a,dialog");
+      if (e.key === "Enter" && !e.repeat && !control) next();
+    };
+    window.addEventListener("keydown", enter);
+    return () => window.removeEventListener("keydown", enter);
+  }, [match, next]);
   return (
     <div className="puzzle-result" role="status" aria-live="polite">
       <h2 className={solved ? "verdict done" : "verdict failed"}>
@@ -29,16 +43,17 @@ export function PuzzleResult({
       </h2>
       <p>{session.explainResult()}</p>
       <p>{def.explanation}</p>
-      {def.source === "session" && def.guide?.[0] && (
+      {(def.source === "session" || match) && def.guide?.[0] && (
         <MiniBoard
           className="mini-board better-placement"
           rows={boardRows(boardFromRows(def.position.rows), def.guide[0])}
-          label="Better placement, outlined"
+          label={match ? "The pro's first piece, outlined" : "Better placement, outlined"}
         />
       )}
+      {def.credit && <p className="puzzle-origin">{def.credit}</p>}
       <div className="board-actions">
         <button
-          className={solved && onNext ? "button" : "button primary"}
+          className={next ? "button" : "button primary"}
           onClick={onRetry}
         >
           <Icon name="restart" />
@@ -49,8 +64,8 @@ export function PuzzleResult({
             Undo last piece
           </button>
         )}
-        {solved && onNext && (
-          <button className="button primary" onClick={onNext}>
+        {next && (
+          <button className="button primary" onClick={next}>
             Next puzzle
             <Icon name="arrow" />
           </button>

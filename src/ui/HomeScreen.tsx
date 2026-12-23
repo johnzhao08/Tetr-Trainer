@@ -32,6 +32,7 @@ export function HomeScreen({
   onReviewOpener,
   onDrill,
   onVision,
+  onSpinVision,
   onPuzzle,
   onPuzzleSet,
   onLesson,
@@ -50,6 +51,7 @@ export function HomeScreen({
   onDecision: () => void;
   onDrill: (id: string) => void;
   onVision: () => void;
+  onSpinVision: () => void;
   onPuzzle: (id: string) => void;
   onPuzzleSet: (set: PuzzleDef[]) => void;
   onLesson: (id: string) => void;
@@ -99,6 +101,15 @@ export function HomeScreen({
             )}
             {tab === "puzzles" && (
               <>
+                <section className="level-section" aria-labelledby="spin-vision">
+                  <div className="level-heading">
+                    <h2 id="spin-vision">Spin vision</h2>
+                    <p>Real match boards: find the T-spin, all-spin or all clear.</p>
+                  </div>
+                  <button className="button primary" onClick={onSpinVision}>
+                    Open Spin vision
+                  </button>
+                </section>
                 <YourPuzzles progress={progress} onSet={onPuzzleSet} />
                 <PuzzleGroups onPuzzle={onPuzzle} />
               </>

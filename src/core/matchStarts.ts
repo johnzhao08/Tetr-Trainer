@@ -29,7 +29,7 @@ export function pickStart(kind: StartKind, seed: number): MatchStart {
 }
 
 /** Each move is type, x, y, rotation, then h (held), f (full spin) or m (mini). */
-export function proMoves(start: MatchStart): ProMove[] {
+export function proMoves(start: Pick<MatchStart, "moves">): ProMove[] {
   return (start.moves?.split(" ") ?? []).map((text) => {
     const [, type, x, y, rotation, held, spin] =
       /^([IJLOSTZ])(-?\d+),(-?\d+),([0-3])(h?)([fm]?)$/.exec(text)!;
@@ -72,7 +72,7 @@ const MONTHS = [
   "August", "September", "October", "November", "December",
 ];
 
-export function sourceText(start: MatchStart): string {
+export function sourceText(start: Pick<MatchStart, "rank" | "month">): string {
   const [year, month] = start.month.split("-");
   return `From a real TETRA LEAGUE match, ${start.rank} rank, ${MONTHS[Number(month) - 1]} ${year}.`;
 }
