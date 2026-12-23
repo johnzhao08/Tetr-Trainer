@@ -82,14 +82,14 @@ it("explains a missed payoff, later or right away", () => {
     did: "You put the S in columns 7 to 9.",
     instead: "Put the O in columns 1 to 2",
     why: "That sets up a T-spin double on your 3rd piece from here, worth 4 " +
-      "lines of attack. After your move, the best plan found makes 0 lines " +
+      "lines of attack. With your move, the best plan found makes 0 lines " +
       "of attack over the first 4 pieces.",
   });
   const now = { ...fact, at: 0, mine: 1 };
   expect(say(now, [{ ...S, held: true }], [tsd])).toMatchObject({
     did: "You held and put the S in columns 7 to 9.",
     why: "That gets you a T-spin double right away, worth 4 lines of " +
-      "attack. After your move, the best plan found makes 1 line of attack " +
+      "attack. With your move, the best plan found makes 1 line of attack " +
       "over the first piece.",
   });
 });
@@ -115,7 +115,7 @@ it("says when new garbage could make a clear worth more", () => {
     best: { moves: [O, quad] }, tucked: false, row: null };
   const why = (more: boolean) => advice({ ...v, more } as unknown as Verdict)!.why;
   expect(why(true)).toContain("a quad on your 2nd piece from here, worth 4 lines of attack or more.");
-  expect(why(false)).toContain("worth 4 lines of attack. After");
+  expect(why(false)).toContain("worth 4 lines of attack. With");
 });
 
 it("tells a spin from the same landing without one", () => {
@@ -150,41 +150,44 @@ it("explains garbage that rose", () => {
 });
 
 it("explains a broken chain", () => {
-  const fact = { kind: "brokeB2b", chain: 3 } as const;
+  const fact = { kind: "brokeB2b", chain: 3, at: null } as const;
   expect(say(fact, [single], [O])).toMatchObject({
     did: "Your single ended a back-to-back chain of 3.",
-    why: "This keeps the chain alive for your next big clear.",
+    why: "This clears no line, so the chain stays alive.",
   });
-  expect(say(fact, [single], [tsd]).why)
-    .toBe("This clears a T-spin double and keeps the chain alive.");
+  const why = (at: number, ...best: LineMove[]) => say({ ...fact, at }, [single], best).why;
+  expect(why(0, { ...tsd, b2b: 4 })).toBe("This clears a T-spin double and keeps the chain alive.");
+  expect(why(1, O, { ...tsd, b2b: 4 }))
+    .toBe("This keeps the chain alive for a T-spin double on your 2nd piece from here.");
+  expect(why(2, O, O, { ...single, attack: 8, surge: 5, b2b: -1 })).toBe("This keeps the chain for " +
+    "a single on your 3rd piece from here, worth 8 lines of attack with the Surge it releases.");
 });
 
 it("explains a wasted T", () => {
-  const why = (at: number | null, kept: boolean, ...best: LineMove[]) =>
+  const why = (at: number, kept: boolean, ...best: LineMove[]) =>
     say({ kind: "wastedT", at, kept }, [T], best).why;
   const waste = { kind: "wastedT", at: 2, kept: true } as const;
   expect(say(waste, [T], [O, O, tsd])).toMatchObject({
     did: "You used the T without a spin.",
     why: "Keeping the T gives you a T-spin double 2 pieces later.",
   });
-  expect([why(1, true, O, tsd), why(1, false, O, tsd), why(0, false, tsd),
-    why(null, true, O), why(null, false, O)]).toEqual([
+  expect([why(1, true, O, tsd), why(1, false, O, tsd), why(0, false, tsd)]).toEqual([
     "Keeping the T gives you a T-spin double 1 piece later.",
     "The best plan found gets a T-spin double 1 piece later.",
     "This uses the T for a T-spin double right away.",
-    "Keeping the T in hold leaves it ready for the next slot.",
-    "The best plan found plays another piece here first.",
   ]);
 });
 
 it("explains a covered garbage hole", () => {
-  const fact = { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 } as const;
+  const fact = { kind: "buriedHole", rows: 2, before: 0, best: 0, cleared: 0 } as const;
   expect(say(fact, [J], [O])).toMatchObject({
     did: "Your J covered the hole in the top garbage row, 2 rows deep.",
     why: "This leaves the garbage hole open, so you can keep digging.",
   });
-  expect(say({ ...fact, rows: 1, added: false }, [J], [O]).did)
+  expect(say({ ...fact, rows: 1, before: 1 }, [J], [O]).did)
     .toBe("Your J left the hole in the top garbage row covered, 1 row deep.");
+  expect(say({ ...fact, rows: 5, before: 2 }, [J], [O]).did)
+    .toBe("Your J went on top of the covered hole in the top garbage row, now 5 rows deep.");
   expect(say({ ...fact, best: 1 }, [J], [O]).why)
     .toBe("This leaves only 1 row on top of the hole.");
   expect([1, 3].map((cleared) => say({ ...fact, cleared }, [J], [O]).why))
@@ -192,29 +195,26 @@ it("explains a covered garbage hole", () => {
 });
 
 it("explains a small clear", () => {
-  const fact = { kind: "smallClear", lines: 1, attack: 0 } as const;
+  const fact = { kind: "smallClear", lines: 1, attack: 0, at: 2 } as const;
   expect(say(fact, [single], [O, O, quad])).toMatchObject({
     did: "You cleared 1 line for 0 attack.",
     why: "This reaches a quad on your 3rd piece from here, worth 4 lines of " + "attack.",
   });
-  expect(say({ ...fact, lines: 2, attack: 1 }, [single], [O])).toMatchObject({
+  const triple = move("I", 0, { lines: 3, attack: 2 });
+  expect(say({ ...fact, lines: 2, attack: 1, at: 0 }, [single], [triple])).toMatchObject({
     did: "You cleared 2 lines for 1 attack.",
-    why: "This keeps the lines on the board to build a bigger clear.",
+    why: "This clears a triple instead, worth 2 lines of attack.",
   });
-  // With a low garbage multiplier even these send less than 2 lines.
-  const low = [move("I", 0, { lines: 3, attack: 1 }), move("T", 0, { spin: "mini", lines: 1 })];
-  expect(low.map((m) => say(fact, [single], [m]).why)).toEqual([
-    "This clears a triple instead.", "This clears a T-spin mini single instead."]);
 });
 
 it("explains a top out", () => {
   const fact = { kind: "topOut", pieces: 4, alive: 6 } as const;
   expect(say(fact, [S], [O, O, O, O, O, O])).toMatchObject({
-    did: "After your S, the best plan found tops out within 4 pieces.",
+    did: "With your S, the best plan found tops out within 4 pieces.",
     why: "The better plan is still alive after 6 pieces.",
   });
   expect(say({ ...fact, pieces: 1, alive: 1 }, [S], [O])).toMatchObject({
-    did: "After your S, the best plan found tops out within 1 piece.",
+    did: "With your S, the best plan found tops out within 1 piece.",
     why: "The better plan is still alive after 1 piece.",
   });
 });
@@ -238,7 +238,7 @@ it("explains attack left on the table", () => {
   const fact = { kind: "moreAttack", attack: 7, mine: 1 } as const;
   expect(say(fact, [S, O], [O, O, O])).toMatchObject({
     did:
-      "After your S, the best plan found makes 1 line of attack over 2 pieces.",
+      "With your S, the best plan found makes 1 line of attack over 2 pieces.",
     why: "This reaches 7 lines of attack over 3 pieces.",
   });
   // The last quad may clear new garbage as well.
