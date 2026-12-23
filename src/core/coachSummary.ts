@@ -35,14 +35,17 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
   const judged = verdicts.filter((v) => v !== null);
   const counts = new Map<Fact["kind"], { count: number; last: number }>();
   let attackMissed = 0;
-  for (const { index, facts } of judged) {
+  let counted = 0; // Attack over the pieces before this one is added up already.
+  for (const { index, facts, best } of judged) {
     const fact = facts[0];
     if (!fact) continue;
+    if ((fact.kind === "payoff" || fact.kind === "moreAttack") && index >= counted) {
+      attackMissed += fact.attack - fact.mine;
+      counted = index + (fact.kind === "payoff" ? fact.at + 2 : best.moves.length);
+    }
     const seen = counts.get(fact.kind);
     if (seen && index - seen.last <= NEAR) continue;
     counts.set(fact.kind, { count: (seen?.count ?? 0) + 1, last: index });
-    if (fact.kind === "payoff" || fact.kind === "moreAttack")
-      attackMissed += fact.attack - fact.mine;
   }
   const moments: Verdict[] = [];
   const worst = judged
