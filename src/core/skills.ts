@@ -15,6 +15,9 @@ const atLeastB = (rank: Rank): Rank => (rank === "D" || rank === "C" ? "B" : ran
 const numbers = (rank: Rank) => RANK_NUMBERS.find((r) => r.rank === rank)!;
 const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 
+/** A drill on a real board fails at this many times the real player's pieces. */
+const TOO_MANY = 3;
+
 /** The best typical time of all ranks up to this one, so it never gets easier. */
 function fortyLineMs(rank: Rank) {
   const upTo = RANK_BENCHMARKS.slice(0, RANK_BENCHMARKS.indexOf(benchmark(rank)) + 1);
@@ -46,7 +49,7 @@ const PHRASES: Partial<Record<MetricId, (target: number) => string>> = {
 
 /** The gates in plain words. Gates of one level share their span and speed. */
 function goalText(gates: Gate[]): string {
-  const [{ drillId, metric, target, over, minPps }] = gates;
+  const [{ drillId, metric, target, over, minPps, failedAs }] = gates;
   const match = drillId === "spar";
   if (metric === "win")
     return over === "best" ? "Win a match against the bot"
@@ -54,8 +57,10 @@ function goalText(gates: Gate[]): string {
   const text = gates.map((g) => PHRASES[g.metric]!(g.target)).join(" and ");
   // Slower runs are left out of the average.
   const speed = minPps === undefined ? "" : ` at ${minPps} or more pieces per second`;
-  const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${match ? "matches" : "runs"}`;
-  return `${text[0].toUpperCase()}${text.slice(1)}, ${span}${speed}`;
+  const runs = match ? "matches" : failedAs === undefined ? "finished runs" : "runs";
+  const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${runs}`;
+  const fails = failedAs === undefined ? "" : `. A run that fails counts as ${failedAs}${failedAs ? "x" : ""}`;
+  return `${text[0].toUpperCase()}${text.slice(1)}, ${span}${speed}${fails}`;
 }
 
 function level(title: string, ...gates: Gate[]): SkillLevel {
@@ -73,9 +78,6 @@ function tierLevel(title: string, tiers: string[]): SkillLevel {
   return { title, goal, start: { kind: "spin", tier: tiers[0] }, tiers };
 }
 
-// A failed board drill counts as the worst result. These drills stop at 3x the pro's pieces.
-const FAILED_AS: Partial<Record<MetricId, number>> = { vsPro: 3, proAttack: 0, attack7: 0 };
-
 export function skillsFor(rank: Rank): Skill[] {
   const own = atLeastB(rank);
   const next = nextRank(rank);
@@ -83,20 +85,25 @@ export function skillsFor(rank: Rank): Skill[] {
   const pace = Math.round(benchmark(next).pps * 90) / 100;
   const gate = (drillId: string, metric: MetricId, target: number, recent: number, minPps?: number): Gate => ({
     drillId, metric, target, over: { recent }, ...(minPps !== undefined && { minPps }),
-    ...(FAILED_AS[metric] !== undefined && { failedAs: FAILED_AS[metric] }),
   });
   const inMatch = (metric: MetricId, target: number) => level("In a match", gate("spar", metric, target, 3));
-  /** A drill on real match boards: without a clock, then at speed. */
-  const drilled = (id: string, metric: MetricId, first: number, second: number) => [
-    level("No clock", gate(id, metric, first, 5)),
-    level("At speed", gate(id, metric, second, 5, pace)),
-  ];
+  /**
+   * A drill on real match boards: without a clock, then at speed. Failing it is
+   * no way to a good average: it is no attack, or as many pieces as are allowed.
+   */
+  const drilled = (id: string, metric: MetricId, first: number, second: number) => {
+    const failedAs = metric === "vsPro" ? TOO_MANY : 0;
+    return [
+      level("No clock", { ...gate(id, metric, first, 5), failedAs }),
+      level("At speed", { ...gate(id, metric, second, 5, pace), failedAs }),
+    ];
+  };
   const flat = (id: string, minPps?: number) => [
     gate(id, "lastingHoles", 2, 3, minPps),
     gate(id, "wastedT", n.wastedT, 3, minPps),
   ];
   const forty = (aim: Rank) =>
-    level(`Toward ${aim} rank`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
+    level(aim === rank ? `${aim} rank time` : `Toward ${aim} rank`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
   const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({ id, title, blurb, levels });
 
   return [
@@ -115,9 +122,7 @@ export function skillsFor(rank: Rank): Skill[] {
     skill("spike", "Send a spike", "Send a lot of attack at once.",
       ...drilled("match-spike", "proAttack", 0.6, 0.8), inMatch("best7", n.best7)),
     skill("survive", "Survive a spike", "Answer a big attack and stay alive.",
-      level("No clock", gate("match-survive", "attack7", numbers(own).answer7, 5)),
-      level("At speed", gate("match-survive", "attack7", n.answer7, 5, pace)),
-      inMatch("app", n.app)),
+      ...drilled("match-survive", "attack7", numbers(own).answer7, n.answer7), inMatch("app", n.app)),
     skill("sprint", "40 lines", "Build your raw speed.", ...fortyLineRanks(next).map(forty)),
     skill("match", "Full match", "Play whole games against the bot.",
       level("Win one", { drillId: "spar", metric: "win", target: 1, over: "best" }),

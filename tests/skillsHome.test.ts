@@ -132,12 +132,14 @@ describe("skills home", () => {
     const [calm, fast] = skillsFor("B").find((s) => s.id === "dig")!.levels;
     const row = (l: typeof calm) => levelRows(l, { passed: false, checks: [
       { label: "", value: null, target: 1, progress: 0 }] }, p)[0].text;
-    expect(row(calm)).toBe("3 of 5 runs played (a failed run counts as 3x)");
-    expect(row(fast)).toBe("1 of 5 runs at this speed played (a failed run counts as 3x)");
+    expect(row(calm)).toBe("3 of 5 runs played");
+    expect(row(fast)).toBe("1 of 5 runs at this speed played");
   });
-  it("says what a failed run counts as beside the average", () => {
+  it("says once, in the goal, what a failed run counts as", () => {
     const p = times(5, flat1(emptyProgress()), "match-dig", { vsPro: 2, pps: 1 });
-    expect(home(p)).toContain("Your last 5 runs: 2.00x (a failed run counts as 3x)");
+    const html = home(p);
+    expect(html).toContain("averaged over your last 5 runs. A run that fails counts as 3x");
+    expect(html).toContain("Your last 5 runs: 2.00x<");
   });
   it("lists finished skills and still opens when everything is done", () => {
     const html = home(everything());

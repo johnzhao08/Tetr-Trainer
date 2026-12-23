@@ -72,7 +72,10 @@ const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
   holesPer100: "holes",
   lastingHoles: "holes",
   maxB2b: "chain",
-  b2bBreaks: "chain",
+  b2bBreaks: "breaks",
+  tsdRate: "tsd",
+  digEfficiency: "other",
+  finesse: "other",
 };
 
 export class DrillSession {

@@ -34,6 +34,8 @@ describe("skills", () => {
       expect(ids(list)).toEqual(["flat", "vision", "dig", "repair", "spike", "survive", "sprint", "match"]);
       // No rank is above X+, so there is only one time left to reach.
       const sprints = rank === "X" || rank === "X+" ? 1 : 2;
+      const [time] = list.find((s) => s.id === "sprint")!.levels;
+      expect(time.title).toBe(rank === "X+" ? "X+ rank time" : `Toward ${nextRank(rank)} rank`);
       expect(list.map((s) => s.levels.length)).toEqual([3, 3, 3, 3, 3, 3, sprints, 2]);
     }
   });
@@ -89,12 +91,12 @@ describe("skills", () => {
     expect(gates(skill("sprint", "B").levels[0])[0].target).toBe(79000);
   });
   const shared = (pps: string) => [
-    "Use at most 1.5x the pieces the real player used on the same board, averaged over your last 5 runs",
-    `Use at most 1.25x the pieces the real player used on the same board, averaged over your last 5 runs at ${pps} or more pieces per second`,
+    "Use at most 1.5x the pieces the real player used on the same board, averaged over your last 5 runs. A run that fails counts as 3x",
+    `Use at most 1.25x the pieces the real player used on the same board, averaged over your last 5 runs at ${pps} or more pieces per second. A run that fails counts as 3x`,
   ];
   const wording = (n: Record<string, string>) => [
-    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs`,
-    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs at ${n.pps} or more pieces per second`,
+    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 finished runs`,
+    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 finished runs at ${n.pps} or more pieces per second`,
     "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 matches",
     'Pass "In your hand" and "One setup piece": solve 8 of your last 10 on the first try',
     'Pass "Two setup pieces", "T-spin triples" and "All-spin in hand": solve 8 of your last 10 on the first try',
@@ -103,11 +105,11 @@ describe("skills", () => {
     `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 matches`,
     ...shared(n.pps),
     `Keep singles, doubles and triples without a spin to at most ${n.plain} of your clears, averaged over your last 3 matches`,
-    "Make at least 60% of the attack the real player made from the same board, averaged over your last 5 runs",
-    `Make at least 80% of the attack the real player made from the same board, averaged over your last 5 runs at ${n.pps} or more pieces per second`,
+    "Make at least 60% of the attack the real player made from the same board, averaged over your last 5 runs. A run that fails counts as 0",
+    `Make at least 80% of the attack the real player made from the same board, averaged over your last 5 runs at ${n.pps} or more pieces per second. A run that fails counts as 0`,
     `Make at least ${n.best} lines of attack with 7 pieces in a row, averaged over your last 3 matches`,
-    `Make at least ${n.own} lines of attack in your first 7 pieces, averaged over your last 5 runs`,
-    `Make at least ${n.answer} lines of attack in your first 7 pieces, averaged over your last 5 runs at ${n.pps} or more pieces per second`,
+    `Make at least ${n.own} lines of attack in your first 7 pieces, averaged over your last 5 runs. A run that fails counts as 0`,
+    `Make at least ${n.answer} lines of attack in your first 7 pieces, averaged over your last 5 runs at ${n.pps} or more pieces per second. A run that fails counts as 0`,
     `Make at least ${n.app} lines of attack per piece, averaged over your last 3 matches`,
     `Clear 40 lines in ${n.one} or faster, in one run`,
     `Clear 40 lines in ${n.two} or faster, in one run`,
@@ -153,6 +155,34 @@ describe("skill status", () => {
     expect(passed(lost(won(emptyProgress(), 5), 3))).toEqual([true, false]);
     const rewound = times(5, emptyProgress(), "spar", { win: 1 }, false);
     expect(passed(rewound)).toEqual([false, false]);
+  });
+  it("counts a run that fails as the worst result", () => {
+    const first = (id: string, p: Progress) => skillStatus(skill(id), p).levels[0];
+    const mixed = (id: string, good: number, bad: Partial<Record<MetricId, number>>) =>
+      [1, 0, 1, 0, 1, 0, 1, 0, 1].reduce<Progress>((p, ok) => {
+        const metric = id === "match-survive" ? "attack7" : "vsPro";
+        return add(p, id, ok ? { [metric]: good } : bad, !!ok);
+      }, emptyProgress());
+    // Topping out early uses few pieces, which must not look like a good run.
+    const repair = first("repair", mixed("match-repair", 1.4, { vsPro: 0.3 }));
+    expect([repair.passed, repair.checks[0].value]).toEqual([false, (3 * 1.4 + 2 * 3) / 5]);
+    const survive = first("survive", mixed("match-survive", 3, { attack7: 3 }));
+    expect([survive.passed, survive.checks[0].value]).toEqual([false, 9 / 5]);
+    // At speed, a failed run that was too slow is left out like any other.
+    const pace = gates(skill("dig").levels[1])[0];
+    const withFail = (pps: number) => evaluateGate(
+      times(1, times(5, emptyProgress(), "match-dig", { vsPro: 1, pps: 2 }), "match-dig", { pps }, false), pace).value;
+    expect([withFail(2), withFail(0.5)]).toEqual([(4 + 3) / 5, 1]);
+    // Nor does one count in which a move was undone.
+    const undone = { id: "u", drillId: "match-dig", endedAt: ++at, durationMs: 1, completed: false,
+      assisted: true as const, metrics: { pps: 2 } };
+    const five = times(5, emptyProgress(), "match-dig", { vsPro: 1, pps: 2 });
+    expect(evaluateGate(recordSession(five, undone), pace).value).toBe(1);
+  });
+  it("knows when a drill on a real board fails", () => {
+    for (const id of ["dig", "repair"])
+      for (const gate of skill(id).levels.slice(0, 2).flatMap(gates))
+        expect(gate.failedAs, id).toBe(findDrill(gate.drillId)!.drill.failOn!.overPro);
   });
   it("leaves out a lost match in which a move was undone", () => {
     const spar = findDrill("spar")!.drill;

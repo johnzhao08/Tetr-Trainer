@@ -6,7 +6,7 @@ import { tierStatus } from "../core/spinVision";
 import { statusText } from "./SpinMenu";
 
 function nowText(gate: Gate, value: number | null, label: string, progress: Progress) {
-  const { drillId, metric, over, failedAs, minPps } = gate;
+  const { drillId, metric, over, minPps } = gate;
   const unit = drillId === "spar" ? "matches" : "runs";
   const played = () =>
     over === "best" ? "" : `${gateValues(progress, gate).length} of ${over.recent} ${unit}${minPps ? " at this speed" : ""} played`;
@@ -20,9 +20,8 @@ function nowText(gate: Gate, value: number | null, label: string, progress: Prog
     ? (n: number) => n.toFixed(1)
     : METRIC_INFO[metric].format;
   if (over === "best") return `Your best: ${value === null ? "none yet" : format(value)}`;
-  const failed = failedAs === undefined ? "" : ` (a failed run counts as ${failedAs}${metric === "vsPro" ? "x" : ""})`;
-  if (value === null) return `${label && `${label[0].toUpperCase()}${label.slice(1)}: `}${played()}${failed}`;
-  return `Your last ${over.recent} ${unit}${label && `, ${label}`}: ${format(value)}${failed}`;
+  if (value === null) return `${label && `${label[0].toUpperCase()}${label.slice(1)}: `}${played()}`;
+  return `Your last ${over.recent} ${unit}${label && `, ${label}`}: ${format(value)}`;
 }
 
 /** One line and bar share for each thing the level asks for. */
