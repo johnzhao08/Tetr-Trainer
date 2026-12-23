@@ -95,7 +95,7 @@ const flatPace: DrillDef = {
   ...flatStack,
   id: "flat-pace",
   title: "Flat stacking at speed",
-  summary: "Stack flat while keeping the next rank's pace.",
+  summary: "Stack flat while keeping up with a pacer.",
   pace: "next",
 };
 const sprint40: DrillDef = {
