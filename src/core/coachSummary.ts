@@ -122,7 +122,7 @@ export function besideRank(summary: Summary, rank: Rank): Beside {
     leaks: {},
   };
   for (const { kind, count } of leaks)
-    if (kind === "wastedT" || kind === "smallClear" || kind === "buriedHole")
+    if (kind === "buriedHole")
       beside.leaks[kind] =
         `${next.rank} rank players: about ${Math.round(next[kind])} per 100 pieces. You: ${per100(count / judged)}.`;
   return beside;

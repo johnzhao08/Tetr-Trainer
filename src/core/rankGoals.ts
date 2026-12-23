@@ -30,22 +30,20 @@ export const RANK_NUMBERS: readonly RankNumbers[] = [
   { rank: "X+", wastedT: 0.41, plainClears: 0.38, lastingHoles: 0.4, app: 0.88, digPerPiece: 0.18, best7: 20, answer7: 8.5, digAttack14: 16.8 },
 ];
 
-export type CoachNumbers = { rank: Rank } & Record<
-  "asGood" | "wastedT" | "smallClear" | "buriedHole",
-  number
->;
+export type CoachNumbers = { rank: Rank; asGood: number; buriedHole: number };
 
-// The coach's own verdicts on 1,520 pieces per rank from the same matches:
-// `asGood` is the share played as well as the best move, the rest are leaks per
-// 100 pieces, counted as in `summarize`. The other leaks do not tell ranks apart.
+// The coach's own verdicts on 1,520 pieces per rank from the same matches, to be
+// measured again when its verdicts change: `asGood` is the share played as well
+// as the best move, `buriedHole` how often that leak comes up per 100 pieces,
+// counted as in `summarize`. The other leaks do not tell ranks apart.
 export const COACH_NUMBERS: readonly CoachNumbers[] = [
-  { rank: "B", asGood: 0.47, wastedT: 6.3, smallClear: 4.3, buriedHole: 5.1 },
-  { rank: "A", asGood: 0.47, wastedT: 5.9, smallClear: 3.2, buriedHole: 4.5 },
-  { rank: "S", asGood: 0.5, wastedT: 4.5, smallClear: 3.7, buriedHole: 4.3 },
-  { rank: "SS", asGood: 0.54, wastedT: 3.6, smallClear: 1.7, buriedHole: 5.1 },
-  { rank: "U", asGood: 0.57, wastedT: 3.1, smallClear: 2.2, buriedHole: 3 },
-  { rank: "X", asGood: 0.62, wastedT: 2.4, smallClear: 1.3, buriedHole: 3.1 },
-  { rank: "X+", asGood: 0.63, wastedT: 1.9, smallClear: 0.9, buriedHole: 2.5 },
+  { rank: "B", asGood: 0.56, buriedHole: 3.6 },
+  { rank: "A", asGood: 0.57, buriedHole: 2.9 },
+  { rank: "S", asGood: 0.6, buriedHole: 3 },
+  { rank: "SS", asGood: 0.63, buriedHole: 3 },
+  { rank: "U", asGood: 0.68, buriedHole: 2.2 },
+  { rank: "X", asGood: 0.71, buriedHole: 2.1 },
+  { rank: "X+", asGood: 0.74, buriedHole: 1.2 },
 ];
 
 /** The rank to aim at: the one above, at least B and at most X+. */

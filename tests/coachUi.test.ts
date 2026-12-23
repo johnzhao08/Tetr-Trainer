@@ -52,10 +52,11 @@ it("says so when there is nothing to fix", () => {
 });
 
 it("puts the next rank's numbers beside the run", () => {
-  const list = Array.from({ length: 40 }, (_, index) => ({ ...verdict, index }));
+  const facts: Verdict["facts"] = [{ kind: "buriedHole", rows: 2, before: 1, best: 1, cleared: 0 }];
+  const list = Array.from({ length: 40 }, (_, index) => ({ ...verdict, facts, index }));
   const out = html(createElement(CoachSummary, { coach: report(40, 40, list), rank: "B" }));
   expect(out).toContain("In real matches, A rank players do that on about");
-  expect(out).toContain("A rank players: about 6 per 100 pieces. You: 25.");
+  expect(out).toContain("A rank players: about 3 per 100 pieces. You: 25.");
   expect(coach(report(40, 40, list))).not.toContain("rank players");
 });
 

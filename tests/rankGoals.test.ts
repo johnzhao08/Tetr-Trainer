@@ -42,9 +42,9 @@ describe("rank numbers", () => {
   it("has what the coach finds in each rank's matches", () => {
     expect(COACH_NUMBERS.map((r) => r.rank)).toEqual(RANK_NUMBERS.map((r) => r.rank));
     const [low, high] = [COACH_NUMBERS[0], COACH_NUMBERS[COACH_NUMBERS.length - 1]];
-    expect(high.asGood).toBeGreaterThan(low.asGood);
-    for (const k of ["wastedT", "smallClear", "buriedHole"] as const)
-      expect(high[k], k).toBeLessThan(low[k]);
+    expect(high.buriedHole).toBeLessThan(low.buriedHole);
+    for (let i = 1; i < COACH_NUMBERS.length; i++)
+      expect(COACH_NUMBERS[i].asGood).toBeGreaterThan(COACH_NUMBERS[i - 1].asGood);
   });
   it("match the numbers the metric help gives for B and X+", () => {
     const text = {
