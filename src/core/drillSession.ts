@@ -80,7 +80,6 @@ const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
   attack7: "other",
   digEfficiency: "other",
   finesse: "other",
-  structureCount: "other",
 };
 
 export const scoredOn = ({ quadsOnly, primary }: DrillDef): RunEnd["scores"] =>
