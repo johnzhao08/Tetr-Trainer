@@ -98,6 +98,32 @@ describe("botPlanner", () => {
     planner.dispose();
     expect(made[1].terminated).toBe(true);
   });
+  it("still has a late answer when undo brings its plan back", async () => {
+    const { game, made, planner, play } = setup();
+    play(100);
+    game.keyDown("hardDrop");
+    const { ticket } = game.planner!.planAsk()!;
+    play(300); // The bot is on its next plan by now.
+    made[0].answer();
+    await settle();
+    planner.check();
+    game.undo();
+    expect(game.planner!.planAsk()!.ticket).toBe(ticket);
+    planner.check();
+    expect(game.planner!.planAsk()).toBeNull();
+  });
+  it("asks again for a plan it skipped on the page, once undo brings it back", async () => {
+    const { game, made, planner, play } = setup();
+    play(100);
+    game.keyDown("hardDrop");
+    play(300);
+    made[0].onerror!(); // The first plan is over, so the page skips it.
+    await settle();
+    game.undo();
+    planner.check();
+    await settle();
+    expect(game.planner!.planAsk()).toBeNull();
+  });
   it("does not ask again when there is no move", async () => {
     const { made, planner } = setup();
     planner.check();
