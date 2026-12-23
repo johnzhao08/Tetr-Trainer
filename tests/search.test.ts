@@ -5,6 +5,7 @@ import { boardFeatures } from "../src/core/evaluate";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { Game } from "../src/core/game";
+import { pendingLines } from "../src/core/incoming";
 import { boardFromRows } from "../src/core/position";
 import { scoreMove, searchLines } from "../src/core/search";
 import type { Line, SearchState } from "../src/core/search";
@@ -22,7 +23,9 @@ function state(rows: string[], over: Partial<SearchState> = {}): SearchState {
     unseen: TYPES,
     b2b: -1,
     combo: -1,
-    incoming: 0,
+    incoming: [],
+    now: 0,
+    msPerPiece: 500,
     pieces: 100,
     openerPhase: 14,
     garbageCap: 8,
@@ -30,6 +33,9 @@ function state(rows: string[], over: Partial<SearchState> = {}): SearchState {
     ...over,
   };
 }
+
+/** Garbage that lands with the next lock. */
+const ready = (lines: number) => [{ lines, readyAt: 0 }];
 
 const fromMatch = (m: (typeof match)[number]) =>
   state(m.rows, {
@@ -133,19 +139,43 @@ const quad = (over: Partial<SearchState>) => {
 };
 
 it("cancels pending lines, doubled in the opener phase when behind", () => {
-  expect(quad({ incoming: 6 })).toEqual([4, 4, 0]);
-  expect(quad({ incoming: 3 })).toEqual([4, 3, 1]);
-  expect(quad({ incoming: 30, pieces: 2 })).toEqual([4, 8, 0]);
+  expect(quad({ incoming: ready(6) })).toEqual([4, 4, 0]);
+  expect(quad({ incoming: ready(3) })).toEqual([4, 3, 1]);
+  expect(quad({ incoming: ready(30), pieces: 2 })).toEqual([4, 8, 0]);
 });
 
 it("takes up to the cap on a move that clears nothing", () => {
-  const s = state([], { incoming: 10 });
+  const s = state([], { incoming: ready(10) });
   expect(searchLines(s, { depth: 1 }).lines[0].moves[0].tanked).toBe(8);
+});
+
+it("lands garbage with the first lock after it is ready", () => {
+  const tanks = (incoming: SearchState["incoming"]) =>
+    best(state([], { incoming, msPerPiece: 300 })).moves.map((m) => m.tanked);
+  // Locks happen at 300, 600, 900 ms and so on.
+  expect(tanks([{ lines: 4, readyAt: 300 }]).slice(0, 2)).toEqual([4, 0]);
+  expect(tanks([{ lines: 4, readyAt: 301 }]).slice(0, 2)).toEqual([0, 4]);
+  // A later batch does not hold back one that is ready.
+  const mixed = [{ lines: 3, readyAt: 700 }, { lines: 5, readyAt: 0 }];
+  expect(tanks(mixed).slice(0, 3)).toEqual([5, 0, 3]);
+  // The cap leaves the rest for the next lock.
+  expect(tanks([{ lines: 10, readyAt: 0 }]).slice(0, 3)).toEqual([8, 2, 0]);
+  const uncapped = state([], { incoming: ready(10), garbageCap: Infinity });
+  expect(best(uncapped).moves[0].tanked).toBe(10);
+});
+
+it("sees that garbage still on its way can be survived", () => {
+  const tall = Array<string>(15).fill("XXXXXXXXX.");
+  const at = (readyAt: number) =>
+    best(state(tall, { queue: ["I", "T", "J", "S", "Z"], canHold: false,
+      incoming: [{ lines: 8, readyAt }] }));
+  expect(at(0).score).toBeLessThan(SURVIVES);
+  expect(at(600).score).toBeGreaterThan(SURVIVES);
 });
 
 it("cancels rather than top out", () => {
   const tall = Array<string>(15).fill("XXXXXXXXX.");
-  const s = state(tall, { hold: "I", incoming: 8 });
+  const s = state(tall, { hold: "I", incoming: ready(8) });
   expect(best(s).moves[0].lines).toBe(4);
 });
 
@@ -153,7 +183,7 @@ const SURVIVES = -1e5;
 const J9 = "JJJJJJJJJ.";
 
 it("does not call a stack dead for passing row 20 while pieces still fit", () => {
-  const over = { hold: "T", canHold: false, incoming: 8 } as const;
+  const over = { hold: "T", canHold: false, incoming: ready(8) } as const;
   const s = state(Array<string>(13).fill(J9), {
     ...over,
     queue: ["I", "T", "J", "L", "S"],
@@ -183,7 +213,7 @@ function afterOpening(seed: number, opening: Pose[], unseen: Tetromino[]) {
     board: toFast(game.state.board),
     queue: game.state.queue.slice(0, 5),
     unseen,
-    incoming: 16,
+    incoming: ready(16),
     openerPhase: 0,
   };
   const survives = ({ moves }: Line) =>
@@ -242,7 +272,7 @@ it("returns placements the real game accepts after garbage rises", () => {
       state(rows, {
         current: game.state.active!.type,
         queue: game.state.queue.slice(0, 5),
-        incoming: 8,
+        incoming: ready(8),
         pieces: 0,
       }),
     );
@@ -256,6 +286,40 @@ it("returns placements the real game accepts after garbage rises", () => {
     }
   }
   expect(rose).toBeGreaterThan(8);
+});
+
+it("times garbage like the real game", () => {
+  let rose = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const game = new Game(seed);
+    const rows = ["J.JJJJJJJJ", "JJJJJJJJ.J"]; // Covers every garbage hole.
+    game.state.board = boardFromRows(rows);
+    game.receive(3, 900);
+    game.receive(6, 200);
+    game.receive(5, 500);
+    const line = best(
+      state(rows, {
+        current: game.state.active!.type,
+        queue: game.state.queue.slice(0, 5),
+        incoming: structuredClone(game.state.incoming),
+        msPerPiece: 250,
+        pieces: 0,
+        openerPhase: 0,
+      }),
+    );
+    for (const m of line.moves) {
+      const what = `seed ${seed} ${JSON.stringify(m)}`;
+      const before = pendingLines(game.state.incoming);
+      game.tick(250);
+      expect(game.placeAt(m.piece, m.held, m.spin), what).toBe(true);
+      const gone = before - pendingLines(game.state.incoming);
+      expect(gone, what).toBe(m.cancelled + m.tanked);
+      rose += m.tanked;
+      // A clear can open a hole in the new garbage that no one could foresee.
+      if (m.lines) break;
+    }
+  }
+  expect(rose).toBeGreaterThan(14);
 });
 
 it("does not call a line lost when the next piece is unknown", () => {

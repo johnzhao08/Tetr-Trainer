@@ -14,6 +14,7 @@ import { hashBoard, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import { settleAttack } from "./incoming";
+import type { Incoming } from "./incoming";
 
 /** `queue` holds the visible previews only. */
 export type SearchState = {
@@ -30,8 +31,11 @@ export type SearchState = {
   /** As Game stores them; -1 means no chain. */
   b2b: number;
   combo: number;
-  /** Pending garbage lines, all treated as ready. */
-  incoming: number;
+  /** Pending garbage as Game stores it, and the game time it is judged from. */
+  incoming: readonly Incoming[];
+  now: number;
+  /** Pace used to tell which lock each batch lands with. */
+  msPerPiece: number;
   /** Pieces locked so far, for the opener phase. */
   pieces: number;
   openerPhase: number;
@@ -97,6 +101,18 @@ type Node = Pick<
   parent: Node | null;
   move: LineMove | null;
 };
+
+/** As `dealGarbage`: ready batches rise in order, at most `cap` lines. */
+function land(queue: Incoming[], now: number, cap: number): number {
+  let landed = 0;
+  for (const entry of queue) {
+    if (entry.readyAt > now) continue;
+    const rows = Math.min(entry.lines, cap - landed);
+    entry.lines -= rows;
+    landed += rows;
+  }
+  return landed;
+}
 
 const bitsOf = (types: readonly Tetromino[]) =>
   types.reduce((bits, type) => bits | (1 << TYPES.indexOf(type)), 0);
@@ -215,10 +231,10 @@ function keyOf(node: Node): number {
     node.next,
     node.b2b,
     node.combo,
-    node.incoming,
     node.rise,
     node.dead ? 1 : 0,
     ...node.draws,
+    ...node.incoming.flatMap((entry) => [entry.lines, entry.readyAt]),
   ]);
 }
 
@@ -289,22 +305,17 @@ function place(
     allClear,
   });
   const attack = Math.floor(result.total * state.multiplier);
-  let { incoming } = node;
-  let cancelled = 0;
-  let sent = attack;
-  if (incoming > 0) {
-    const pending = [{ lines: incoming, readyAt: 0 }];
-    ({ cancelled, sent } = settleAttack(
-      pending,
-      attack,
-      lines,
-      state.pieces + depth + 1,
-      state.openerPhase,
-    ));
-    incoming -= cancelled;
-  }
-  const tanked = lines ? 0 : Math.min(incoming, state.garbageCap);
-  incoming -= tanked;
+  const queue = node.incoming.map((entry) => ({ ...entry }));
+  const { cancelled, sent } = settleAttack(
+    queue,
+    attack,
+    lines,
+    state.pieces + depth + 1,
+    state.openerPhase,
+  );
+  const lockedAt = state.now + (depth + 1) * state.msPerPiece;
+  const tanked = lines ? 0 : land(queue, lockedAt, state.garbageCap);
+  const incoming = queue.filter((entry) => entry.lines > 0);
   const rise = node.rise + tanked;
   const move: LineMove = {
     piece,
