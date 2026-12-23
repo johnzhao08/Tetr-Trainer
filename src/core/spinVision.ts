@@ -93,6 +93,10 @@ export function spinRecord(
   };
 }
 
+/** A tier is passed with this many first-try solves in this many last tries. */
+export const TIER_TRIES = 10;
+export const TIER_PASS = 8;
+
 export type TierStatus = {
   /** 0 to 10. */
   tries: number;
@@ -103,14 +107,14 @@ export type TierStatus = {
 };
 
 export function tierStatus(progress: Progress, tierId: string): TierStatus {
-  const last = sessionsFor(progress, SPIN_PREFIX + tierId).slice(0, 10);
+  const last = sessionsFor(progress, SPIN_PREFIX + tierId).slice(0, TIER_TRIES);
   const clean = last.filter((s) => s.metrics.accuracy === 1);
   const times = clean.map((s) => s.metrics.timeMs ?? s.durationMs).sort((a, b) => a - b);
   const mid = times.length >> 1;
   return {
     tries: last.length,
     solved: clean.length,
-    passed: last.length === 10 && clean.length >= 8,
+    passed: last.length === TIER_TRIES && clean.length >= TIER_PASS,
     medianMs: !times.length ? null : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2,
   };
 }

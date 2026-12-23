@@ -554,6 +554,8 @@ export type Gate = {
   // Only sessions where each of these metrics is recorded as 0 count, e.g.
   // `violations` for a quad-only run. Sessions missing the metric do not count.
   requireZero?: MetricId[];
+  // Matches that were lost (`win` saved as 0) count too, not only completed runs.
+  countLosses?: boolean;
 };
 export type GateStatus = {
   gate: Gate;
@@ -565,18 +567,18 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions only. A recent-N gate has no value until N
+// Gates count completed sessions, plus lost matches when asked. A recent-N gate has no value until N
 // qualifying sessions exist.
 export function evaluateGate(p: Progress, gate: Gate): GateStatus {
   const minPps = gate.minPps;
   const eligible = sessionsFor(p, gate.drillId).filter(
     (s) =>
-      s.completed &&
+      (s.completed || (gate.countLosses && s.metrics.win === 0)) &&
       (minPps === undefined ||
         (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&
       (gate.requireZero ?? []).every((m) => s.metrics[m] === 0),
   );
-  const values = pick(eligible, gate.metric, true);
+  const values = pick(eligible, gate.metric, false);
   let value: number | null;
   if (gate.over === "best") value = bestOf(values, gate.metric, gate.better);
   else {

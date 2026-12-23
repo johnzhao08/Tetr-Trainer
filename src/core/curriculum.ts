@@ -342,7 +342,7 @@ const spar: DrillDef = {
   calibrated: true,
   end: { opponentKO: true, timeMs: 360000 },
   primary: "win",
-  metrics: ["win", "app", "pps", "cancelled"],
+  metrics: ["win", "app", "pps", "cancelled", "lastingHoles", "wastedT", "digPerPiece", "plainClears", "best7"],
 };
 const cancelOrSend: DrillDef = {
   id: "cancel-or-send",
