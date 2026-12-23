@@ -1,11 +1,9 @@
 import { TYPES } from "./board";
 import type { Board, Tetromino } from "./board";
 import { toFast } from "./fastBoard";
-import type { GameState } from "./game";
+import type { GameState, Placement } from "./game";
 import type { GameOptions, GarbageRamp, Incoming } from "./incoming";
 import type { SearchState } from "./search";
-
-export const PREVIEWS = 5;
 
 /**
  * What the player could see and know when a turn began. `incoming` is the
@@ -31,15 +29,41 @@ export type PlayerView = {
   ramp: GarbageRamp;
 };
 
+type Placed = readonly Pick<Placement, "type" | "held">[];
+
+/** The pieces in the order they were dealt; `ahead` follows the last one placed. */
+function dealtOrder(placed: Placed, hold: Tetromino | null, ahead: Tetromino[]) {
+  const order: Tetromino[] = [];
+  let heldAt = -1; // Where the piece now in hold was dealt.
+  for (const { type, held } of placed) {
+    if (!held) {
+      order.push(type);
+      continue;
+    }
+    // The log names the piece that came out. The one that went in is named
+    // when it comes out itself, so until then `type` only keeps its place.
+    const out = heldAt;
+    heldAt = order.length;
+    order.push(type);
+    if (out < 0) order.push(type);
+    else order[out] = type;
+  }
+  if (heldAt >= 0) order[heldAt] = hold!;
+  return [...order, ...ahead];
+}
+
 /**
  * What is left of the current 7-bag, counted from the pieces seen so far alone.
- * All seven types at a bag boundary, or when the pieces cannot be whole bags.
+ * All seven types at a bag boundary, or once any bag had a piece twice: from
+ * then on the player cannot count.
  */
-function leftInBag(seen: readonly Tetromino[]): readonly Tetromino[] {
-  const bags = Math.floor(seen.length / TYPES.length);
-  const extra = TYPES.map((type) => seen.filter((t) => t === type).length - bags);
-  const whole = extra.every((n) => n === 0 || n === 1);
-  return whole ? TYPES.filter((_, i) => extra[i] === 0) : TYPES;
+function leftInBag(order: readonly Tetromino[]): readonly Tetromino[] {
+  let bag: readonly Tetromino[] = [];
+  for (let i = 0; i < order.length; i += TYPES.length) {
+    bag = order.slice(i, i + TYPES.length);
+    if (new Set(bag).size < bag.length) return TYPES;
+  }
+  return bag.length < TYPES.length ? TYPES.filter((t) => !bag.includes(t)) : TYPES;
 }
 
 /**
@@ -48,10 +72,10 @@ function leftInBag(seen: readonly Tetromino[]): readonly Tetromino[] {
  */
 export function playerView(
   state: GameState,
-  placed: readonly Tetromino[],
+  placed: Placed,
   ms: number,
   options: GameOptions,
-  noHold: boolean,
+  mode: { noHold: boolean; previews: number },
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -62,18 +86,18 @@ export function playerView(
     // From an empty hold, the piece that came out was the next preview.
     if (hold === null) queue = [active, ...queue];
   }
-  const previews = queue.slice(0, PREVIEWS);
-  const seen = [...placed, current, ...(hold ? [hold] : []), ...previews];
+  const previews = queue.slice(0, mode.previews);
   // Pieces added by hand break the bags, so then nothing can be counted.
-  const counted = seen.length + queue.length - previews.length === state.dealt;
+  const total = placed.length + 1 + (hold ? 1 : 0) + queue.length;
+  const order = dealtOrder(placed, hold, [current, ...previews]);
   const { board, b2b, combo, pieces } = state;
   const { openerPhase, garbageCap } = options;
   const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
   return {
     ...{ board, current, hold, b2b, combo, pieces, openerPhase, garbageCap },
     queue: previews,
-    canHold: !noHold && (state.canHold || state.usedHold),
-    unseen: counted ? leftInBag(seen) : TYPES,
+    canHold: !mode.noHold && (state.canHold || state.usedHold),
+    unseen: total === state.dealt ? leftInBag(order) : TYPES,
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
     ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
