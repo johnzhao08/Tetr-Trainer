@@ -301,15 +301,16 @@ const versusBot: DrillDef = {
 const spar: DrillDef = {
   id: "spar",
   title: "Spar",
-  summary: "One game against a bot tuned to your own pace and efficiency.",
-  why: "TETR.IO's bots set their speed from your league stats so sparring stays just within reach. This bot plays a real board at your recent freeplay PPS plus 5 percent, with skill set by your APP against the rank benchmarks.",
+  summary: "One game against a bot at your own rank and pace.",
+  why: "TETR.IO's bots set their speed from your league stats so sparring stays just within reach. This bot uses the search engine built for the coach and trained on real matches, at your recent freeplay PPS plus 5 percent and the rank closest to your PPS and APP. Ranks B to X+ were measured against real league matches; D and C are judged.",
   how: [
     "Cancel its garbage, then send when its stack is tall.",
     "Win by topping it out within six minutes; a timeout is not a win.",
-    "Play a few saved freeplay games first so it knows your pace.",
+    "It plans each piece early, so it sees your garbage one piece late.",
+    "Play a few saved freeplay games first so it knows your pace and rank.",
   ],
   // Placeholder; the screen swaps in `calibrateBot(progress)`.
-  options: { ...LEAGUE_PRESSURE, bot: { seed: 1, pps: 1, skill: 0.5 } },
+  options: { ...LEAGUE_PRESSURE, bot: { seed: 1, pps: 1, rank: "B" } },
   calibrated: true,
   end: { opponentKO: true, timeMs: 360000 },
   primary: "win",

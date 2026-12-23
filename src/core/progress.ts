@@ -471,6 +471,7 @@ export function best(
   );
 }
 
+/** Over the last `n` completed runs, leaving out those without the metric. */
 export function recentAverage(
   p: Progress,
   drillId: string,
@@ -478,9 +479,8 @@ export function recentAverage(
   n: number,
 ): number | null {
   if (!(n >= 1)) return null;
-  return averageOf(
-    pick(sessionsFor(p, drillId), metric, true).slice(0, Math.floor(n)),
-  );
+  const runs = sessionsFor(p, drillId).filter((s) => s.completed);
+  return averageOf(pick(runs.slice(0, Math.floor(n)), metric, true));
 }
 
 export type Gate = {
