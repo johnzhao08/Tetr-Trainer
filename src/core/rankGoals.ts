@@ -63,7 +63,8 @@ export function rankLine(
   if (!def.compare) return [];
   const next = nextRank(rank);
   const goal = RANK_NUMBERS.find((r) => r.rank === next)!;
-  const { pps, median40LSec } = benchmark(next);
+  const { cheese, bot, opponent } = def.options ?? {};
+  const garbage = !!(cheese || bot || opponent || def.start);
   return def.metrics.flatMap((id) => {
     const you = metrics[id];
     if (you === undefined) return [];
@@ -73,14 +74,13 @@ export function rankLine(
       case "plainClears":
         return `At ${next} rank, ${share(goal.plainClears)} of clears are singles, doubles or triples without a spin. Yours: ${share(you)}.`;
       case "lastingHoles":
-        return `${next} rank players leave ${goal.lastingHoles.toFixed(1)} lasting holes per 100 pieces in matches. You left ${you.toFixed(1)}.`;
-      case "app":
-        return `${next} rank players send ${goal.app.toFixed(2)} attack per piece in matches. You sent ${you.toFixed(2)}.`;
-      case "pps":
-        return `${next} rank players average ${pps.toFixed(2)} pieces per second. You played at ${you.toFixed(2)}.`;
+        // Without garbage all ranks leave more, 2 to 4, and rank matters little.
+        return garbage
+          ? `${next} rank players leave ${goal.lastingHoles.toFixed(1)} lasting holes per 100 pieces in matches. You left ${you.toFixed(1)}.`
+          : `Without garbage on the board, U rank and up leave about 2 lasting holes per 100 pieces. You left ${you.toFixed(1)}.`;
       case "timeMs":
         return def.end.lines === 40
-          ? `Median 40 lines at ${next} rank: ${minutes(median40LSec)}.`
+          ? `The median ${next} rank player has a best 40 lines of ${minutes(benchmark(next).median40LSec)}.`
           : [];
       default:
         return [];

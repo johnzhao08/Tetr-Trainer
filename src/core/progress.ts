@@ -271,7 +271,7 @@ export const METRIC_INFO: Record<
     better: "lower",
     format: fixed(1),
     explain:
-      "Holes still there 14 pieces after you made them, per 100 pieces. In matches B players leave 1.9 and X+ players 0.4.",
+      "Holes still there 14 pieces after you made them, per 100 pieces. In matches B players leave 1.9 and X+ players 0.4. Without garbage on the board every rank leaves 2 to 4.",
   },
   best7: {
     label: "Best 7 pieces",
