@@ -30,6 +30,7 @@ export function VisionFindSlot({
   const [game] = useState(() => {
     const g = new VisionGame(q.seed, settings, q.board, ["T"]);
     g.noHold = true;
+    g.previews = 0;
     return g;
   });
   const { state, restart, togglePause } = useTrainer(
