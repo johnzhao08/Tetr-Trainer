@@ -16,11 +16,12 @@ export function skillRun(rank: Rank, progress: Progress, drillId: string) {
   const { skill, index } = found;
   const level = skill.levels[index];
   const status = skillStatus(skill, progress).levels[index];
+  const isNew = status.passed && !skillStatus(skill, before).levels[index].passed;
   const now = levelRows(level, status, progress).map((r) => r.text).join(". ");
   const after = skill.levels[index + 1];
   return {
     line: `${skill.title}, level ${index + 1} of ${skill.levels.length}. Goal: ${level.goal}. ${now}.`,
-    passed: status.passed
+    passed: isNew
       ? `Level ${index + 1} passed. ${after
         // "At speed" reads on as "at speed"; a rank name keeps its capitals.
         ? `Next: ${after.title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}.`
