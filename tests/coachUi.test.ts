@@ -24,7 +24,7 @@ const game = new Game(5);
 const view = playerView(game.state, [], 0, defaultOptions(), game);
 const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).lines[0];
 const verdict: Verdict = {
-  index: 0, loss: 3, best: line, mine: line, more: false, tucked: false, row: null,
+  index: 0, loss: 3, best: line, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
   yours: { tucked: false, row: null },
   facts: [{ kind: "wastedT", at: null, kept: false }],
 };
@@ -43,7 +43,8 @@ it("says which piece it is reading while it works", () => {
 });
 
 it("says so when there is nothing to fix", () => {
-  const out = coach(report(1, 1, []));
+  const out = coach(report(1, 1, [{ ...verdict, loss: 0, facts: [] }]));
+  expect(out).toContain("No clear mistakes in this run.");
   expect(out).not.toContain("Reading piece");
   expect(out).not.toContain("What you missed");
 });
@@ -95,6 +96,7 @@ it("replaces placement quality and key moments where the coach applies", () => {
   const out = results("clean-stacking", "clean-100");
   expect(out).toContain("What you missed");
   expect(out).not.toContain("Key moments");
+  expect(out).toContain("Practise this later");
   expect(out).not.toContain("Placement quality");
 });
 

@@ -39,7 +39,7 @@ import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
 import { liveView, playerView } from "./playerView";
-import type { PlayerView } from "./playerView";
+import type { PlayerView, RunEnd } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
 const FRAME_MS = 1000 / 60;
@@ -139,6 +139,8 @@ export class Game {
     if (!this.state.active) return null;
     return liveView(this.state, this.log, this.time, this.options, this);
   }
+  /** What ends the run, when that is known beforehand; the view tells what is left. */
+  runEnd?: RunEnd;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();
@@ -211,6 +213,20 @@ export class Game {
       this.undo();
       if (this.state.pieces >= before) break;
     }
+  }
+  /** After a rewind: take back this turn's hold too, so that all of it is open again. */
+  takeBackHold() {
+    const s = this.state;
+    if (!s.usedHold || !s.active) return;
+    // From an empty hold, the active piece came out of the queue.
+    if (s.holdBefore === null) s.queue.unshift(s.active.type);
+    const first = s.hold!;
+    s.hold = s.holdBefore;
+    s.holdBefore = null;
+    s.usedHold = false;
+    s.canHold = !this.noHold;
+    s.stats.keys--;
+    this.spawnNext(first);
   }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */

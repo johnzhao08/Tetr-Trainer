@@ -9,7 +9,7 @@ import { fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
-import { scoreMove, searchLines } from "./search";
+import { DEFAULT_OPTIONS, scoreMove, searchLines } from "./search";
 import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
@@ -50,6 +50,8 @@ export type Verdict = Spot & {
   yours: Spot;
   /** Only the moves that go as planned whatever garbage rises meanwhile. */
   best: Line;
+  /** The first moves that are as good as the best one, itself first. */
+  good: LineMove[];
   /** The last of those is a quad that may clear new garbage too, for more. */
   more: boolean;
   mine: Line;
@@ -59,8 +61,10 @@ export type Verdict = Spot & {
 
 /** A line scoring below this has topped out. */
 const DEAD_BELOW = -1e5;
-/** Score gaps under these are noise; less visible facts need a wider one. */
-const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
+/** A loss up to this is as good as the best move; the rest is noise. */
+export const AS_GOOD = 0.5;
+/** Less visible facts need a wider gap in score. */
+const [MEDIUM_GAP, LARGE_GAP] = [1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
 const PAYOFF_ATTACK = 4;
 /** A payoff further off than this piece index is too vague to plan for. */
@@ -145,12 +149,27 @@ function dependsOnHole({ rows }: FastBoard, piece: Piece, spin: LineMove["spin"]
   return !spots.some(([x, y]) => y > 0 && (rows[y - 1] >> x) & 1);
 }
 
+/** Pieces the run still has room for, this one included. */
+function piecesLeft({ ends, msPerPiece }: Seen) {
+  const { pieces = Infinity, ms = Infinity } = ends ?? {};
+  return Math.max(1, Math.min(pieces, 1 + Math.floor(ms / msPerPiece)));
+}
+
+/** Search options that look no further than the end of the run. */
+const within = (state: Seen, opts: Partial<SearchOptions>) => ({
+  ...opts,
+  depth: Math.min(opts.depth ?? DEFAULT_OPTIONS.depth, piecesLeft(state)),
+});
+
 /**
  * How many of `moves` go as planned wherever the holes of the garbage that
  * rises meanwhile are. `more` when the last of them is a quad whose I may sink
- * into the new rows: it still clears four, but with garbage among them.
+ * into the new rows: it still clears four, but with garbage among them. `done`
+ * when the last of them reaches the goal, which ends the run.
  */
-function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
+function certain({ board, cheese, ends }: Seen, moves: readonly LineMove[]) {
+  const sure = (count: number, end = {}) => ({ count, more: false, done: false, ...end });
+  let toClear = ends?.lines ?? Infinity;
   let risen = 0;
   let tanked = 0; // The part of it the search knows and counts in `y`.
   let left = cheese?.left ?? 0;
@@ -158,17 +177,39 @@ function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
     const piece = { ...move.piece, y: move.piece.y - tanked };
     const locked = lockFast(board, piece);
     if (risen && dependsOnHole(board, piece, move.spin))
-      return move.lines === 4 ? { count: i + 1, more: true } : { count: i, more: false };
+      return move.lines === 4 ? sure(i + 1, { more: true }) : sure(i);
     // The search does not know the new rows of a dig drill.
-    if (risen && locked.allClear) return { count: i, more: false };
+    if (risen && locked.allClear) return sure(i);
     board = locked.board;
     tanked += move.tanked;
     risen += move.tanked;
     const fresh = refill(cheese && { ...cheese, left }, garbageRows(board) + risen);
     left -= fresh;
     risen += fresh;
+    toClear -= move.lines;
+    const dug = ends?.garbage && !left && !garbageRows(board);
+    const clean = ends?.clean && !feature(board, "holes");
+    if (toClear <= 0 || (!risen && (dug || clean))) return sure(i + 1, { done: true });
   }
-  return { count: moves.length, more: false };
+  return sure(moves.length);
+}
+
+/** Whether what the better move is better at still counts before the run ends. */
+function counts(fact: Fact, plan: readonly LineMove[]) {
+  switch (fact.kind) {
+    case "wastedT":
+      return fact.at !== null;
+    case "brokeB2b":
+      return plan.some((move) => move.lines > 0);
+    case "smallClear":
+      return plan[0].lines > 0 || plan.some((move) => move.attack >= SMALL_ATTACK);
+    case "buriedHole":
+    case "hole":
+    case "noFit":
+      return plan.length > 1;
+    default:
+      return true;
+  }
 }
 
 const total = (moves: readonly LineMove[]) =>
@@ -199,7 +240,8 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW)
     facts.push({ kind: "topOut", pieces: mine.moves.length });
 
-  const sure = best.moves.slice(0, certain(state, best.moves).count);
+  const plan = certain(state, best.moves);
+  const sure = best.moves.slice(0, plan.count);
   const mineSure = certain(state, mine.moves).count;
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);
@@ -211,7 +253,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   }
 
   // Everything below compares what the two first moves did.
-  if (loss <= SMALL_GAP) return facts;
+  if (loss <= AS_GOOD) return facts;
   if (my.tanked >= TANKED && their.tanked === 0)
     facts.push({ kind: "tanked", lines: my.tanked, cancelled: their.cancelled });
   if (state.b2b >= 1 && broke(my) && !broke(their))
@@ -256,7 +298,8 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     if (attack - total(mine.moves) >= ATTACK_GAP)
       facts.push({ kind: "moreAttack", attack, mine: total(mine.moves) });
   }
-  return facts;
+  const last = plan.done || piecesLeft(state) <= best.moves.length;
+  return last ? facts.filter((fact) => counts(fact, sure)) : facts;
 }
 
 const underBlocks = ({ rows }: FastBoard, piece: Piece) =>
@@ -286,8 +329,10 @@ function compare(
 ): Verdict | null {
   const mine = scoreMove(state, { piece, held, spin }, opts);
   if (!mine) return null;
-  const top = searchLines(state, opts).lines[0];
-  const best = top && top.score > mine.score ? top : mine;
+  // Nothing beats the move that reaches the goal of the run.
+  const over = certain(state, mine.moves.slice(0, 1)).done;
+  const lines = over ? [] : searchLines(state, opts).lines;
+  const best = lines[0]?.score > mine.score ? lines[0] : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   const loss = best.score - mine.score;
@@ -296,7 +341,10 @@ function compare(
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = certain(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
-  return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
+  const good = [best, ...lines.filter((line) => line !== best)]
+    .filter((line) => best.score - line.score <= AS_GOOD)
+    .map((line) => line.moves[0]);
+  return { ...theirs, yours, index, best: shown, good, more, mine, loss, facts };
 }
 
 /** The first move of the best line, and what it takes to describe it. */
@@ -309,7 +357,7 @@ export function bestFrom(
   opts: Partial<SearchOptions> = {},
 ): Best | null {
   const state = toSearch(view, msPerPiece);
-  const move = searchLines(state, opts).lines[0]?.moves[0];
+  const move = searchLines(state, within(state, opts)).lines[0]?.moves[0];
   return move ? { ...spot(state.board, move), move } : null;
 }
 
@@ -321,10 +369,10 @@ export function judge(
   opts: Partial<SearchOptions> = {},
 ): Verdict | null {
   const state = toSearch(view, msPerPiece);
-  const first = compare(state, placement, opts);
+  const first = compare(state, placement, within(state, opts));
   if (!first?.facts.length) return first;
   // Blame only what a deeper search still sees, so noise is not criticised.
-  const deep = compare(state, placement, { ...opts, ...DEEP });
+  const deep = compare(state, placement, within(state, { ...opts, ...DEEP }));
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };

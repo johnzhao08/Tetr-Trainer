@@ -25,6 +25,8 @@ export function createJudge(
       asker
         .ask({ view, msPerPiece })
         .then((reply) => (reply && "best" in reply ? reply.best : null)),
+    /** False while judging would hold up the page. */
+    offThread: asker.offThread,
     dispose: asker.dispose,
   };
 }
