@@ -40,13 +40,11 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
   const counts = new Map<Fact["kind"], { count: number; last: number; loss: number }>();
   let attackMissed = 0;
   let counted = 0; // Attack over the pieces before this one is added up already.
-  for (const { index, facts, best, loss, missed } of judged) {
-    const fact = facts[0];
-    if (!fact) continue;
-    const chance = fact.kind === "payoff" || fact.kind === "moreAttack";
-    // What my plan makes up for later is not lost.
-    if (chance && missed <= 0) continue;
-    if (chance && index >= counted) {
+  const isChance = (f: Fact) => f.kind === "payoff" || f.kind === "moreAttack";
+  // What my plan makes up for later is not lost.
+  const flagged = judged.filter(({ facts: [f], missed }) => f && (!isChance(f) || missed > 0));
+  for (const { index, facts: [fact], best, loss, missed } of flagged) {
+    if (isChance(fact) && index >= counted) {
       attackMissed += Math.min(fact.attack - fact.mine, missed);
       counted = index + (fact.kind === "payoff" ? fact.at + 2 : best.moves.length);
     }
@@ -56,9 +54,7 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
     counts.set(fact.kind, { count: before.count + 1, last: index, loss: before.loss + loss });
   }
   const moments: Verdict[] = [];
-  const worst = judged
-    .filter((v) => v.facts.length)
-    .sort((a, b) => toppedOut(b) - toppedOut(a) || b.loss - a.loss);
+  const worst = flagged.sort((a, b) => toppedOut(b) - toppedOut(a) || b.loss - a.loss);
   for (const v of worst) {
     if (moments.length === MOMENTS) break;
     if (moments.every((m) => Math.abs(m.index - v.index) > NEAR)) moments.push(v);
@@ -90,16 +86,13 @@ export function headline(summary: Summary, pieces: number): string[] {
         ? "The 1 piece could not be checked."
         : `None of the ${pieces} pieces could be checked.`,
     ];
-  const of =
-    judged < pieces
-      ? `the ${plural(judged, "piece")} checked`
-      : plural(judged, "piece");
+  const of = judged < pieces ? `the ${plural(judged, "piece")} checked` : plural(judged, "piece");
   const [leak] = leaks;
   return [
     `You played the best move, or one just as good, on ${Math.round(asGood * judged)} of ${of}.`,
     leak
       ? `Your biggest leak: ${inline(FACT_LABELS[leak.kind])}, ${plural(leak.count, "time")}.`
-      : "No clear mistakes in this run.",
+      : asGood < 1 ? "What made the others worse is not clear." : "No clear mistakes in this run.",
     ...(attackMissed > 0
       ? [`The missed chances add up to about ${plural(attackMissed, "line")} of attack.`]
       : []),
@@ -130,21 +123,24 @@ export function besideRank(summary: Summary, rank: Rank): Beside {
 
 export type LineStep = { board: Board; piece: Piece; text: string };
 
+const RISES = " New garbage comes in now, with holes nobody knows yet, so the line stops here.";
+
 /**
- * The line one move at a time, each with the board it is played on. Risen
- * garbage has an unknown hole, so the list ends with the move that let it rise,
- * or that made a dig drill push new rows in.
+ * The line one move at a time, each with the board it is played on. It ends with
+ * the move that let garbage rise, or that made a dig drill push new rows in.
  */
 export function lineBoards(view: PlayerView, line: Line): LineStep[] {
   const steps: LineStep[] = [];
   let board = view.board;
-  for (const move of line.moves) {
+  for (const [i, move] of line.moves.entries()) {
     const place = `${placeText(move, spot(toFast(board), move))}.`;
-    const text = move.lines ? `${place} ${clearText(move)}` : place;
+    const after = lock(board, move.piece).board;
+    const rises = move.tanked || pushedIn(view.cheese, toFast(after));
+    const why = rises && i + 1 < line.moves.length ? RISES : "";
+    const text = `${place}${move.lines ? ` ${clearText(move)}` : ""}${why}`;
     steps.push({ board, piece: move.piece, text });
-    if (move.tanked) break;
-    board = lock(board, move.piece).board;
-    if (pushedIn(view.cheese, toFast(board))) break;
+    if (rises) break;
+    board = after;
   }
   return steps;
 }

@@ -10,11 +10,10 @@ import { createRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
-import { addPuzzles, loadPuzzles, practiceSets, PUZZLES_KEY } from "../src/core/harvest";
+import { addPuzzles, keepResult, loadPuzzles, practiceSets, PUZZLES_KEY } from "../src/core/harvest";
 import { boardFromRows, conditions } from "../src/core/position";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
-import type { SessionRecord } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import type { LineMove } from "../src/core/search";
 import { isAsGood, judge } from "../src/core/verdict";
@@ -199,12 +198,16 @@ describe("a saved coach moment", () => {
     expect(state.incoming.map((g) => [g.lines, g.readyAt])).toEqual([[3, 0], [2, Infinity]]);
     expect(conditions({ ...def.position, b2b: 4, combo: 0 })).toEqual([
       "Back-to-back chain: 4",
+      "Combo: 0, so a clear now makes it 1",
       "3 garbage lines ready to rise unless this piece clears a line",
       "2 more garbage lines on the way",
     ]);
     expect(conditions({ rows: [], queue: ["T"], combo: 2, incoming: [{ later: 1 }] }))
       .toEqual(["Combo: 2", "1 garbage line on the way"]);
     expect(conditions({ rows: [], queue: ["T"] })).toEqual([]);
+    // The first quad or spin after another one already sends a line more.
+    expect(conditions({ rows: [], queue: ["T"], b2b: 0 })).toEqual(
+      ["Back-to-back chain: 0, so a quad or spin now makes it 1"]);
     // Two things that change what the best move is.
     const opener = { rows: [], queue: ["T" as const], opener: true as const };
     expect(conditions(opener)).toEqual([]);
@@ -268,13 +271,38 @@ describe("a saved coach moment", () => {
     expect(kept.map((p) => p.id).filter((id) => id.startsWith("c"))).toEqual(["c-2", "c-1"]);
     expect(kept).toHaveLength(52);
     // Each kind has a set of its own, with solved moments last.
-    const sets = (...solved: string[]) => {
-      const sessions = solved.map((id) => ({ drillId: `puzzle:${id}`, completed: true }) as SessionRecord);
-      const { saved, mistakes } = practiceSets(kept, sessions);
+    const sets = () => {
+      const { saved, mistakes } = practiceSets(loadPuzzles(store));
       return [saved.map((p) => p.id), mistakes.length, mistakes[0].id];
     };
     expect(sets()).toEqual([["c-2", "c-1"], 10, "h-0"]);
-    expect(sets("c-2")).toEqual([["c-1", "c-2"], 10, "h-0"]);
+    const finish = (at: number, { piece, held, spin }: Move) => {
+      const session = after(kept[at], { piece, held, spin });
+      keepResult(store, session.def, session.status);
+    };
+    const { landing, held, spin } = entries[1].placement;
+    finish(0, { piece: landing, held, spin });
+    expect(sets()).toEqual([["c-2", "c-1"], 10, "h-0"]);
+    finish(0, entries[1].verdict!.good[0]);
+    expect(sets()).toEqual([["c-1", "c-2"], 10, "h-0"]);
+    // It stays solved after a later failure.
+    finish(0, { piece: landing, held, spin });
+    expect(sets()).toEqual([["c-1", "c-2"], 10, "h-0"]);
+  });
+
+  it("reaches every saved moment, however many are solved", () => {
+    const store = memory();
+    saveCoachMoment(store, entries[0], "c-0", "t");
+    const [def] = loadPuzzles(store);
+    addPuzzles(store, Array.from({ length: 25 }, (_, i) => ({ ...def, id: `c-${i + 1}`,
+      position: { ...def.position, combo: i + 1 } })));
+    const seen = new Set<string>();
+    for (let round = 0; round < 3; round++)
+      for (const p of practiceSets(loadPuzzles(store)).saved) {
+        seen.add(p.id);
+        keepResult(store, p, "solved");
+      }
+    expect(seen.size).toBe(26);
   });
 
   it("still works when what the coach saw is damaged", () => {

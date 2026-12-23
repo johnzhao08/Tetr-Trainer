@@ -1,11 +1,12 @@
 import { restoreBoth } from "../core/backup";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { loadPuzzleStore, reconcileHarvest } from "../core/harvest";
+import { keepResult, loadPuzzleStore, reconcileHarvest } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
 import { loadPlayer, NO_PLAYER } from "../core/player";
 import type { Player } from "../core/player";
-import type { PuzzleDef } from "../core/puzzle";
+import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
+import { keepPasses } from "../core/skills";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
 
@@ -29,6 +30,12 @@ export function readPuzzles(progress: Progress): PuzzleDef[] {
   }
 }
 
+/** Remembers that a puzzle from your own games is solved, once it is. */
+export function writeResult(def: PuzzleDef, status: PuzzleStatus) {
+  const s = storage();
+  if (s) keepResult(s, def, status);
+}
+
 export function readProgress(): Progress {
   const s = storage();
   return s ? loadProgress(s) : emptyProgress();
@@ -37,7 +44,7 @@ export function readProgress(): Progress {
 /** True when the progress was written to browser storage. */
 export function writeProgress(progress: Progress): boolean {
   const s = storage();
-  return s ? saveProgress(s, progress) : false;
+  return s ? saveProgress(s, keepPasses(progress)) : false;
 }
 
 export function readTraining(): Training {

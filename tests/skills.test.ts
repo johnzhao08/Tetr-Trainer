@@ -3,10 +3,11 @@ import { RANK_BENCHMARKS } from "../src/core/curriculum";
 import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
 import { createRun, finishRun } from "../src/core/drillRun";
-import { emptyProgress, evaluateGate, MAX_PER_DRILL, recordSession } from "../src/core/progress";
+import { emptyProgress, evaluateGate, exportProgress, importProgress, loadProgress, MAX_PER_DRILL, PROGRESS_KEY,
+  recordSession, saveProgress } from "../src/core/progress";
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { nextRank, RANK_NUMBERS } from "../src/core/rankGoals";
-import { activeSkills, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
+import { activeSkills, keepPasses, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
 import type { Skill, SkillLevel } from "../src/core/skills";
 import { defaultSettings } from "../src/core/settings";
 import { TIERS } from "../src/core/spinVision";
@@ -21,6 +22,9 @@ const add = (p: Progress, drillId: string, metrics: Partial<Record<MetricId, num
   recordSession(p, { id: `s${++at}`, drillId, endedAt: at, durationMs: 1, completed, metrics });
 const times = (n: number, p: Progress, ...run: [string, Partial<Record<MetricId, number>>, boolean?]) =>
   Array.from({ length: n }).reduce<Progress>((acc) => add(acc, ...run), p);
+/** The same, saved after every run as the app does. */
+const played = (n: number, p: Progress, ...run: [string, Partial<Record<MetricId, number>>, boolean?]) =>
+  Array.from({ length: n }).reduce<Progress>((acc) => keepPasses(add(acc, ...run)), p);
 const clean = { lastingHoles: 1, wastedT: 0.5 };
 const flat1 = (p: Progress) => times(3, p, "flat-stack", clean);
 const flat2 = (p: Progress) => times(3, p, "flat-pace", { ...clean, pps: 1.2 });
@@ -149,6 +153,58 @@ describe("skill status", () => {
     expect(skillStatus(skill("flat"), split).levels[0].passed).toBe(false);
     const missed = times(10, vision1(emptyProgress()), "spin:hand", { accuracy: 0 });
     expect(skillStatus(skill("vision"), missed).current).toBe(1);
+  });
+  it("keeps a pass when the runs that earned it are gone", () => {
+    const met = played(5, emptyProgress(), "match-dig", { vsPro: 1.4, pps: 0.8 });
+    const later = played(45, met, "match-dig", { vsPro: 2.5, pps: 1.5 });
+    expect(later.sessions).toHaveLength(MAX_PER_DRILL);
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    saveProgress(storage, later);
+    for (const p of [later, loadProgress(storage), importProgress(exportProgress(later))!]) {
+      expect(skillStatus(skill("dig"), p).levels.map((l) => l.passed)).toEqual([true, false, false]);
+      expect(activeSkills(skillsFor("B"), p).open).toHaveLength(3);
+    }
+    // Damaged ones are dropped, and the rest still loads.
+    data.set(PROGRESS_KEY, JSON.stringify({ ...later, passes: [null, 5, { level: "flat 0" }, ...later.passes!] }));
+    expect(loadProgress(storage)).toEqual(later);
+    data.set(PROGRESS_KEY, JSON.stringify({ ...later, passes: "x" }));
+    expect(loadProgress(storage).sessions).toHaveLength(MAX_PER_DRILL);
+  });
+  it("asks for the goals of a new rank, but never locks a skill again", () => {
+    // Enough for the first goal up to rank A, where it is 2.7.
+    const p = played(45, played(5, emptyProgress(), "match-survive", { attack7: 3 }), "match-survive", { attack7: 0 });
+    const passed = (rank: Rank) => skillStatus(skill("survive", rank), p).levels[0].passed;
+    expect((["D", "B", "A", "S", "X+"] as const).map(passed)).toEqual([true, true, true, false, false]);
+    for (const rank of ranks) expect(activeSkills(skillsFor(rank), p).open).toHaveLength(3);
+    // Goals that are the same at every rank stay passed at every rank.
+    const won = played(45, played(1, emptyProgress(), "spar", { win: 1 }), "spar", { win: 0 }, false);
+    for (const rank of ranks) expect(skillStatus(skill("match", rank), won).current).toBe(1);
+  });
+  it("forgets a pass when its run is replaced", () => {
+    const four = played(4, emptyProgress(), "match-dig", { vsPro: 1.4 });
+    const run = { id: "x", drillId: "match-dig", endedAt: ++at, durationMs: 1, completed: true, metrics: { vsPro: 1.4 } };
+    const five = keepPasses(recordSession(four, run));
+    expect(skillStatus(skill("dig"), five).current).toBe(1);
+    const undone = keepPasses(recordSession(five, { ...run, completed: false, assisted: true as const }));
+    expect(skillStatus(skill("dig"), undone).current).toBe(0);
+  });
+  it("gives runs with help places of their own", () => {
+    const good = played(4, emptyProgress(), "match-dig", { vsPro: 1.4 });
+    let p = good;
+    for (let i = 0; i < 60; i++)
+      p = recordSession(p, { id: `h${i}`, drillId: "match-dig", endedAt: ++at, durationMs: 1, completed: false,
+        assisted: true, metrics: {} });
+    expect(p.sessions).toHaveLength(4 + MAX_PER_DRILL);
+    expect(skillStatus(skill("dig"), played(1, p, "match-dig", { vsPro: 1.4 })).current).toBe(1);
+  });
+  it("counts only runs that came one after the other as the last few", () => {
+    // Never more than 2 wins in 5, but the fastest one outlives the losses after it.
+    const lost = (n: number, p: Progress) => played(n, p, "spar", { win: 0 }, false);
+    const start = lost(3, played(1, emptyProgress(), "spar", { win: 1, timeMs: 1 }));
+    const p = lost(38, played(2, start, "spar", { win: 1, timeMs: 9 }));
+    expect(p.sessions).toHaveLength(MAX_PER_DRILL + 1);
+    expect(skillStatus(skill("match"), p).levels.map((l) => l.passed)).toEqual([true, false]);
   });
   it("keeps a fast time and a win past the 40 runs saved for a drill", () => {
     const fast = add(emptyProgress(), "sprint-40", { timeMs: 50_000 });
