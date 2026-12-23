@@ -20,10 +20,12 @@ import { DrillResults } from "../src/ui/DrillResults";
 const noop = () => {};
 const html = (node: ReturnType<typeof createElement>) =>
   renderToString(node).replace(/<!-- -->/g, "");
-const view = playerView(new Game(5).state, [], 0, defaultOptions(), false);
+const game = new Game(5);
+const view = playerView(game.state, [], 0, defaultOptions(), game);
 const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).lines[0];
 const verdict: Verdict = {
   index: 0, loss: 3, best: line, mine: line, tucked: false, row: null,
+  yours: { tucked: false, row: null },
   facts: [{ kind: "wastedT", at: null, kept: false }],
 };
 const report = (done: number, total: number, list: Verdict[]): CoachReport =>

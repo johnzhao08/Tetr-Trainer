@@ -4,13 +4,16 @@ import type { Tetromino } from "../src/core/board";
 import { toFast } from "../src/core/fastBoard";
 import { findDrill } from "../src/core/drillLookup";
 import { DrillSession } from "../src/core/drillSession";
+import { FinesseDrill } from "../src/core/finesseDrill";
 import { Game } from "../src/core/game";
 import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
 import { PuzzleSession } from "../src/core/puzzle";
+import { ScenarioDrill } from "../src/core/scenario";
 import { defaultSettings } from "../src/core/settings";
 import type { Action } from "../src/core/settings";
 import { toSearch } from "../src/core/playerView";
 import type { PlayerView } from "../src/core/playerView";
+import { TSpinDrill } from "../src/core/tSpinDrill";
 import { VisionGame } from "../src/core/visionGame";
 
 function watch(seed: number) {
@@ -121,18 +124,15 @@ it("builds a search that locks the first piece at the real time", () => {
     .toMatchObject({ canHold: false, noHold: true });
 });
 
-/** The view of the first turn in a puzzle with a fixed queue. */
-function puzzleView(queue: string, allowHold = true) {
-  const session = new PuzzleSession({
+const puzzleGame = (queue: string, allowHold = true) =>
+  new PuzzleSession({
     id: "t", title: "t", themes: [], prompt: "", hint: "", explanation: "",
     position: { rows: [], queue: [...queue] as Tetromino[] },
     goal: { kind: "clear", lines: 4 }, pieceLimit: 9, allowHold,
-  } as never, 42, defaultSettings());
-  let seen!: PlayerView;
-  session.game.listenToLocks(({ view }) => (seen = view));
-  press(session.game, "hardDrop");
-  return seen;
-}
+  } as never, 42, defaultSettings()).game;
+/** The view of the first turn in a puzzle with a fixed queue. */
+const puzzleView = (queue: string, allowHold = true) =>
+  firstView(puzzleGame(queue, allowHold));
 
 it("does not reveal what a fixed queue holds after the previews", () => {
   // Seven pieces that look like one bag, and seven that do not.
@@ -220,4 +220,51 @@ it("counts nothing from a match start, through undo and restart", () => {
   press(game, "hardDrop");
   expect(views.at(-1)).toMatchObject({ ...views[0], lockedAt: 0 });
   all();
+});
+
+/** Every view of `game` from here on. */
+function viewsOf(game: Game) {
+  const views: PlayerView[] = [];
+  game.listenToLocks(({ view }) => views.push(view));
+  return views;
+}
+
+it("keeps hold forbidden after any kind of lock", () => {
+  const scenario = { goals: [{ kind: "clear", lines: 4 }], queue: [..."OLJTZIS"], allowHold: false };
+  const slow = () => new ScenarioDrill(42, defaultSettings(), scenario as never);
+  for (const game of [puzzleGame("OLJTZIS", false), slow()]) {
+    const views = viewsOf(game);
+    // Placed directly, not through a key press.
+    expect(game.placeAt({ type: "O", x: 3, y: 0, rotation: 0 }, false, null)).toBe(true);
+    expect(game.state.canHold).toBe(false);
+    press(game, "hold", "hardDrop");
+    expect(views.map((v) => [v.current, v.canHold])).toEqual([["O", false], ["L", false]]);
+    expect(game.placeAt({ type: "T", x: 3, y: 4, rotation: 0 }, true, null)).toBe(false);
+  }
+  const falling = slow();
+  const views = viewsOf(falling);
+  falling.setOptions({ gravity: 20, lockDelayMs: 0 });
+  falling.tick(500);
+  expect(views.length).toBeGreaterThan(1);
+  expect(views.some((v) => v.canHold)).toBe(false);
+});
+
+it("shows only the previews the mode shows", () => {
+  // Both show Z then JLI; what follows differs and stays unknown.
+  const [a, b] = [76, 80].map((seed) => firstView(new FinesseDrill(seed)));
+  expect(a).toMatchObject({ current: "Z", queue: ["J", "L", "I"], unseen: ["O", "S", "T"], canHold: false });
+  expect(b).toEqual(a);
+  for (const step of [1, 2] as const)
+    expect(firstView(new TSpinDrill(3, defaultSettings(), step)))
+      .toMatchObject({ queue: [], canHold: false });
+  expect(firstView(new TSpinDrill(3, defaultSettings(), 4)).queue).toHaveLength(5);
+});
+
+it("never counts a bag again after an impossible one", () => {
+  // The scripted T makes the first seven TTILJZS; later pieces even out.
+  const game = new VisionGame(5, defaultSettings(), emptyBoard(), ["T"], 9);
+  const views = viewsOf(game);
+  for (let i = 0; i < 8; i++) drop(game);
+  expect(game.log.slice(0, 7).map((p) => p.type).join("")).toBe("TTILJZS");
+  expect(views[7]).toMatchObject({ current: "O", queue: [..."JZISL"], unseen: TYPES });
 });
