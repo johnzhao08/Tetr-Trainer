@@ -81,6 +81,35 @@ const finesseLive: DrillDef = {
   primary: "finesse",
   metrics: ["finesse", "kpp", "pps", "holesPer100"],
 };
+const flatStack: DrillDef = {
+  id: "flat-stack",
+  title: "Flat stacking",
+  summary: "Place 100 pieces and leave no hole behind.",
+  why: "Strong players make many small holes on purpose, as T-spin overhangs, and clean them up. What costs games is a hole that stays. On boards without garbage, U rank and up leave about 2 per 100 pieces.",
+  how: ["Keep the surface flat.", "Clean up an overhang soon after you make it.", "Use hold when a piece does not fit."],
+  end: { pieces: 100 },
+  primary: "lastingHoles",
+  metrics: ["lastingHoles", "wastedT", "plainClears", "app", "pps"],
+  compare: true,
+};
+const flatPace: DrillDef = {
+  ...flatStack,
+  id: "flat-pace",
+  title: "Flat stacking at speed",
+  summary: "Stack flat while keeping up with a pacer.",
+  pace: "next",
+};
+const sprint40: DrillDef = {
+  id: "sprint-40",
+  title: "40 lines",
+  summary: "Clear 40 lines as fast as you can.",
+  why: "A 40-line sprint measures raw speed: how fast you find a place and get the piece there. Hold and every kind of clear are allowed.",
+  how: ["Decide on the next piece while this one falls.", "Press as few keys as you can.", "Stack low and clean: blocks left on the board at the end are pieces you did not need."],
+  end: { lines: 40 },
+  primary: "timeMs",
+  metrics: ["timeMs", "pps", "slow10Ms", "wastedKeys", "lastingHoles"],
+  compare: true,
+};
 const quads40: DrillDef = {
   id: "quads-40l",
   title: "Quad-only 40L",
@@ -373,13 +402,14 @@ export const STAGES: readonly Stage[] = [
     title: "Clean stacking",
     rankBand: "C",
     focus: "A flat stack with a well and no holes.",
-    drills: [quads40, noHold40, clean100, slowRoom],
+    drills: [flatStack, flatPace, sprint40, quads40, noHold40, clean100, slowRoom],
     gates: [
       // Report: Tetris-only 40L under about 1:15-1:30. Only runs with no
       // non-quad clears count.
       { drillId: "quads-40l", metric: "timeMs", target: 90000, over: "best", requireZero: ["violations"] },
       // Report stage 2 signal: no holes in calm play; 3 per 100 pieces.
       { drillId: "clean-100", metric: "holesPer100", target: 3, over: { recent: 3 } },
+      { drillId: "flat-stack", metric: "lastingHoles", target: 2, over: { recent: 3 }, label: STRETCH },
     ],
   },
   {
