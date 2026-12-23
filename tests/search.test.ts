@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { cells, collides, lock, spawn, TYPES } from "../src/core/board";
 import type { Piece, Tetromino } from "../src/core/board";
-import { boardFeatures } from "../src/core/evaluate";
+import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { Game } from "../src/core/game";
@@ -375,7 +375,9 @@ it("refuses to score a piece that is off the board or its grid", () => {
 it("sees a T-spin double slot under an overhang", () => {
   const rows = ["JJJJJ.....", "JJJJ......", "JJJJ......", "JJJ...JJJJ"];
   const board = toFast(boardFromRows([...rows, "JJJJ.JJJJJ"]));
-  expect(boardFeatures(board, 0, null, -1).tSlotLines).toBe(2);
+  // The feature is 1 for a slot that would clear two lines.
+  const i = Object.keys(BOARD_FEATURES).indexOf("tSlot");
+  expect(boardFeatures(board, 0, null, -1)[i]).toBe(1);
 });
 
 it("takes a ready T-spin double and scores burying it lower", () => {
