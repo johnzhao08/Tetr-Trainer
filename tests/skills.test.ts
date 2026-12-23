@@ -30,11 +30,22 @@ describe("skills", () => {
     for (const rank of ranks) {
       const list = skillsFor(rank);
       expect(ids(list)).toEqual(["flat", "vision", "dig", "repair", "spike", "survive", "sprint", "match"]);
-      expect(list.map((s) => s.levels.length)).toEqual([3, 3, 3, 3, 3, 3, 2, 2]);
+      // No rank is above X+, so there is only one time left to reach.
+      const sprints = rank === "X" || rank === "X+" ? 1 : 2;
+      expect(list.map((s) => s.levels.length)).toEqual([3, 3, 3, 3, 3, 3, sprints, 2]);
     }
   });
-  it("counts D and C as B", () => {
-    for (const rank of ["D", "C"] as const) expect(skillsFor(rank)).toEqual(skillsFor("B"));
+  it("aims D and C at B, the lowest rank with match numbers", () => {
+    for (const rank of ["D", "C"] as const) {
+      const n = RANK_NUMBERS[0];
+      expect(gates(skill("flat", rank).levels[2])[0].target).toBe(n.lastingHoles);
+      expect(gates(skill("survive", rank).levels[1])[0]).toMatchObject({ target: n.answer7, minPps: 0.96 });
+      expect(skill("sprint", rank).levels.map((l) => l.title)).toEqual(["B rank time", "S rank time"]);
+    }
+  });
+  it("never repeats a goal within a skill", () => {
+    for (const s of ranks.flatMap(skillsFor))
+      expect(new Set(s.levels.map((l) => l.goal)).size, s.id).toBe(s.levels.length);
   });
   it("only names drills, metrics and tiers that exist", () => {
     for (const level of skillsFor("S").flatMap((s) => s.levels)) {
@@ -62,15 +73,16 @@ describe("skills", () => {
     }
   });
   it("never gets easier as the rank goes up", () => {
-    for (let i = 3; i < ranks.length; i++) {
-      const before = skillsFor(ranks[i - 1]).flatMap((s) => s.levels.flatMap(gates));
-      skillsFor(ranks[i]).flatMap((s) => s.levels.flatMap(gates)).forEach((g, j) => {
-        const lower = ["lastingHoles", "wastedT", "vsPro", "plainClears", "timeMs"].includes(g.metric);
-        const step = (g.target - before[j].target) * (lower ? -1 : 1);
-        expect(step, `${ranks[i]} ${g.drillId} ${g.metric}`).toBeGreaterThanOrEqual(0);
-        expect(g.minPps ?? 0).toBeGreaterThanOrEqual(before[j].minPps ?? 0);
-      });
-    }
+    for (let i = 1; i < ranks.length; i++)
+      for (const s of skillsFor(ranks[i])) {
+        const before = skill(s.id, ranks[i - 1]).levels.flatMap(gates);
+        s.levels.flatMap(gates).forEach((g, j) => {
+          const lower = ["lastingHoles", "wastedT", "vsPro", "plainClears", "timeMs"].includes(g.metric);
+          const step = (g.target - before[j].target) * (lower ? -1 : 1);
+          expect(step, `${ranks[i]} ${g.drillId} ${g.metric}`).toBeGreaterThanOrEqual(0);
+          expect(g.minPps ?? 0).toBeGreaterThanOrEqual(before[j].minPps ?? 0);
+        });
+      }
     // The typical 40 line time is slower at A than at B, so A keeps B's time.
     expect(gates(skill("sprint", "B").levels[0])[0].target).toBe(79000);
   });
@@ -174,7 +186,13 @@ describe("weakest area", () => {
   it("is the number furthest toward the player's own rank", () => {
     expect(weakestArea({ ...good, app: 0.33, best7: 9.2 }, "B")).toBe("spike");
     expect(weakestArea({ ...good, app: 0.32, best7: 9.5 }, "B")).toBe("survive");
-    expect(weakestArea({ ...good, app: 0.32 }, "C")).toBe("survive");
+  });
+  it("measures the miss itself when no rank lies between", () => {
+    // C and D aim at B, X+ at itself.
+    const b = RANK_NUMBERS[0];
+    expect(weakestArea({ ...b, wastedT: 0.95, app: 0.15 }, "C")).toBe("survive");
+    expect(weakestArea({ ...b, best7: 3, app: 0.29 }, "D")).toBe("spike");
+    expect(weakestArea(b, "C")).toBeNull();
   });
   it("clamps both ends", () => {
     // Both are past the player's own rank, so the first skill in order wins.
