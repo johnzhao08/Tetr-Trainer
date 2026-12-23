@@ -32,7 +32,37 @@ export type PlayerView = {
    * in from below, and how many of those are still to come.
    */
   cheese?: { rows: number; left: number };
+  /** What is left until the run ends, when a drill says how it does. */
+  ends?: {
+    /** Pieces to place, this one included. */
+    pieces?: number;
+    lines?: number;
+    /** From the lock of this piece. */
+    ms?: number;
+    garbage?: true;
+    clean?: true;
+  };
 };
+
+/** What ends a run, as `DrillDef.end` has it but with `timeMs` in game time. */
+export type RunEnd = {
+  pieces?: number;
+  lines?: number;
+  timeMs?: number;
+  garbage?: true;
+  clean?: true;
+};
+
+function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerView["ends"] {
+  const { garbage, clean, timeMs } = end;
+  return {
+    ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
+    ...(end.lines !== undefined && { lines: end.lines - lines }),
+    ...(timeMs !== undefined && { ms: timeMs - now }),
+    ...(garbage && { garbage }),
+    ...(clean && { clean }),
+  };
+}
 
 type Placed = readonly Pick<Placement, "type" | "held">[];
 
@@ -80,7 +110,7 @@ export function playerView(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  mode: { noHold: boolean; previews: number },
+  mode: { noHold: boolean; previews: number; runEnd?: RunEnd },
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -110,11 +140,12 @@ export function playerView(
     ...(spec && state.cheese && {
       cheese: { rows: spec.rows, left: spec.total - state.cheese.dealt },
     }),
+    ...(mode.runEnd && { ends: leftOf(mode.runEnd, state, ms) }),
   };
 }
 
 /** What the search needs, plus what only the verdict on a move looks at. */
-export type Seen = SearchState & Pick<PlayerView, "cheese">;
+export type Seen = SearchState & Pick<PlayerView, "cheese" | "ends">;
 
 /** A search from this view whose first lock lands at the real lock time. */
 export const toSearch = (

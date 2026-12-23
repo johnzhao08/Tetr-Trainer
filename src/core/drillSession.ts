@@ -93,6 +93,7 @@ export class DrillSession {
       ...this.seeded(seed),
     });
     this.game.noHold = !!def.noHold;
+    this.tellEnd();
     this.game.onLock = ({ before, after, placement }) => {
       const base = reviewPlacement(before, after, {
         cleared: placement.cleared,
@@ -123,6 +124,15 @@ export class DrillSession {
     this.game.stopTick = () => {
       this.evaluate();
       return this.status !== "playing";
+    };
+  }
+
+  // The game's clock is ahead of the drill's by the time spent on undone pieces.
+  private tellEnd() {
+    const { timeMs, ...end } = this.def.end;
+    this.game.runEnd = {
+      ...end,
+      ...(timeMs !== undefined && { timeMs: timeMs + this.discarded }),
     };
   }
 
@@ -194,6 +204,7 @@ export class DrillSession {
     this.game.restart(seed);
     this.queueStart();
     this.discarded = 0;
+    this.tellEnd();
     this.lockedAt = [];
     this.befores = [];
     this.reviews = [];
@@ -223,6 +234,7 @@ export class DrillSession {
     this.lockedAt.length = pieces;
     this.befores.length = pieces;
     this.discarded = this.game.elapsedMs - (this.lockedAt[pieces - 1] ?? 0);
+    this.tellEnd();
     this.status = "playing";
     this.endReason = null;
   }
