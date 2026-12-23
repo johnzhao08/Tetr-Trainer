@@ -46,7 +46,7 @@ const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
 const attackLines = (n: number) => `${count(n, "line")} of attack`;
 /** "Clears a quad, worth 4 lines of attack." */
 export const clearText = (move: LineMove) =>
-  `Clears ${aClear(move)}, worth ${attackLines(move.attack)}.`;
+  `Clears ${aClear(move)}, worth ${worthOf(move)}.`;
 const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
 
 /** Columns are numbered 1 to 10 from the left. */
