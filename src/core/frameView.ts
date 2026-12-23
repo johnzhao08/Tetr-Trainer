@@ -1,5 +1,5 @@
 import type { Controller } from "./controller";
-import { pendingLines } from "./incoming";
+import { isReady, pendingLines } from "./incoming";
 
 type Source = Pick<Controller, "state" | "elapsedMs" | "clock" | "phase">;
 
@@ -23,7 +23,7 @@ export function frameView(game: Source): FrameView {
   const now = game.clock ?? game.elapsedMs;
   // Opponent attacks change the garbage meter without moving the piece.
   const pending = pendingLines(incoming);
-  const ready = pendingLines(incoming.filter((entry) => entry.readyAt <= now));
+  const ready = pendingLines(incoming.filter((entry) => isReady(entry, now)));
   return {
     active,
     phase: game.phase,

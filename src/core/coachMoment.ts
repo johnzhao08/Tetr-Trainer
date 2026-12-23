@@ -9,16 +9,19 @@ import { validatePosition } from "./position";
 import type { Position } from "./position";
 import type { PuzzleDef } from "./puzzle";
 import { DEFAULT_OPTIONS } from "./search";
+import { piecesLeft } from "./verdict";
 import type { Fact, Verdict } from "./verdict";
 
 /** How the run ends, when that decides what the best move is. */
-function ending({ ends }: CoachEntry["view"], kind: Fact["kind"]) {
+function ending({ view: { ends }, msPerPiece }: CoachEntry, kind: Fact["kind"]) {
   const { pieces = Infinity, lines, garbage } = ends ?? {};
   if (kind === "finish") {
     if (lines !== undefined) return ` The run ends after ${lines} more ${lines === 1 ? "line" : "lines"}.`;
     return ` The run ends once ${garbage ? "the garbage is gone" : "no gap is left"}.`;
   }
-  if (pieces > DEFAULT_OPTIONS.depth) return "";
+  const left = piecesLeft({ ends, msPerPiece });
+  if (left > DEFAULT_OPTIONS.depth) return "";
+  if (left < pieces) return ` At your speed, time runs out after ${left === 1 ? "it" : `${left} pieces`}.`;
   return pieces === 1 ? " The run ends with it." : ` The run ends after ${pieces} pieces.`;
 }
 
@@ -29,7 +32,9 @@ function hintFor({ facts: [fact], best: { moves } }: Verdict) {
     case "payoff":
       return `Get ready for ${aClear(moves[fact.at])} on your ${ordinal(fact.at + 1)} piece.`;
     case "wastedT":
-      return "Play another piece here and save the T for a spin.";
+      return fact.kept
+        ? "Play another piece here and save the T for a spin."
+        : `Get ready for ${aClear(moves[fact.at])} on your ${ordinal(fact.at + 1)} piece.`;
     case "brokeB2b":
       return "Leave the lines for now, so that the chain goes on.";
     default:
@@ -39,10 +44,11 @@ function hintFor({ facts: [fact], best: { moves } }: Verdict) {
 
 /** Null when the coach had nothing to say about the placement. */
 export function puzzleFromMoment(
-  { view, verdict }: CoachEntry,
+  entry: CoachEntry,
   id: string,
   drillTitle: string,
 ): PuzzleDef | null {
+  const { view, verdict } = entry;
   const said = verdict && advice(verdict);
   if (!said) return null;
   const { incoming, lockedAt, pieces, openerPhase } = view;
@@ -63,7 +69,7 @@ export function puzzleFromMoment(
     id,
     title: `Fix a mistake: ${inline(FACT_LABELS[kind])}`,
     themes: [...new Set(verdict.facts.map((fact) => FACT_LABELS[fact.kind]))],
-    prompt: `Find the better move for this piece. You may hold it.${ending(view, kind)}`,
+    prompt: `Find the better move for this piece. You may hold it.${ending(entry, kind)}`,
     hint: hintFor(verdict),
     explanation: `In ${drillTitle}: ${said.did} Better: ${inline(said.instead)}. ${said.why}`,
     position,

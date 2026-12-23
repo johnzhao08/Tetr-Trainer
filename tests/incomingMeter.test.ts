@@ -32,6 +32,14 @@ it("shows each packet and how close it is to landing", () => {
   expect(meter(game)).toContain("8 garbage lines incoming: 8 ready");
 });
 
+it("fits more than 20 lines, so only a ready packet fills it", () => {
+  const game = new Game(2);
+  game.receive(25, 500);
+  expect(heights(meter(game))).toEqual([100, 50]);
+  game.receive(15, 500);
+  expect(heights(meter(game))).toEqual([62.5, 50, 37.5, 50]);
+});
+
 it("says so when nothing is on its way", () => {
   const html = meter(new Game(2));
   expect(html).toContain('title="No garbage incoming"');
