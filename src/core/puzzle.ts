@@ -9,10 +9,19 @@ import { footprint } from "./fastMoves";
 import { Game } from "./game";
 import { defaultOptions } from "./incoming";
 import type { Placement } from "./game";
+import type { PlayerView } from "./playerView";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
+import { isAsGood } from "./verdict";
+
+/** What the coach knew besides the board, and what its best line scored. */
+export type CoachView = {
+  view: Omit<PlayerView, "board">;
+  msPerPiece: number;
+  best: number;
+};
 
 export type Goal =
   /** A T-spin clearing exactly `lines`. Full spins only unless `full: false`. */
@@ -33,8 +42,11 @@ export type Goal =
   | { kind: "buildSlot"; slot: "tsd" }
   /** No placement earns one of these coach flags. */
   | { kind: "noFlag"; kinds: CoachFlag["kind"][] }
-  /** Land the piece on one of these spots, with that spin if it clears lines. */
-  | { kind: "place"; any: { piece: Piece; spin: Spin }[] }
+  /**
+   * Land the piece on one of these spots, with that spin if it clears lines, or
+   * on any other that scores as well as `best` from what the coach saw.
+   */
+  | { kind: "place"; any: { piece: Piece; spin: Spin }[]; coach?: CoachView }
   /** Every placement is rated `atLeast` or better by the coach. */
   | { kind: "band"; atLeast: Band };
 
@@ -220,7 +232,11 @@ class PuzzleGame extends Game {
     private readonly position?: Position,
     allowHold = true,
   ) {
-    super(seed, settings, { ...defaultOptions(), openerPhase: position?.opener ? 1 : 0 });
+    super(seed, settings, {
+      ...defaultOptions(),
+      openerPhase: position?.opener ? 1 : 0,
+      garbageMultiplier: position?.multiplier ?? 1,
+    });
     this.noHold = !allowHold;
     // Game.restart runs before these fields exist; run it again now.
     this.restart(seed);
@@ -265,6 +281,8 @@ export class PuzzleSession {
   private discarded = 0;
   private lockedAt: number[] = [];
   private finishedMs = 0;
+  /** The puzzle's goal, plus the landings the coach has accepted since. */
+  private goal: Goal;
 
   constructor(
     readonly def: PuzzleDef,
@@ -276,6 +294,7 @@ export class PuzzleSession {
     if (errors.length) throw new Error(`Puzzle ${def.id}: ${errors[0]}`);
     const finalError = finalStepError(def.goal);
     if (finalError) throw new Error(`Puzzle ${def.id}: ${finalError}`);
+    this.goal = def.goal;
     this.game = new PuzzleGame(seed, settings, def.position, def.allowHold);
     this.game.listenToLocks(({ before, after, placement }) => {
       const base = reviewPlacement(before, after, {
@@ -298,7 +317,7 @@ export class PuzzleSession {
   }
   get progress(): GoalProgress {
     const { game, def } = this;
-    return evaluateGoal(def.goal, {
+    return evaluateGoal(this.goal, {
       log: game.log,
       reviews: this.reviews,
       b2b: game.state.b2b,
@@ -357,6 +376,21 @@ export class PuzzleSession {
     this.failReason = null;
   }
 
+  /** Adds the landing to the accepted ones when the coach finds it as good. */
+  private askCoach() {
+    const { goal } = this;
+    const move = this.game.log[0];
+    if (goal.kind !== "place" || !goal.coach || !move || this.progress.solved) return;
+    const { view, msPerPiece, best } = goal.coach;
+    const board = boardFromRows(this.def.position.rows);
+    try {
+      if (!isAsGood({ ...view, board }, move, msPerPiece, best)) return;
+    } catch {
+      return; // Damaged data only costs the landings that are not listed.
+    }
+    this.goal = { ...goal, any: [...goal.any, { piece: move.landing, spin: move.spin }] };
+  }
+
   private evaluate() {
     if (this.status !== "playing") return;
     const { def, game } = this;
@@ -366,6 +400,7 @@ export class PuzzleSession {
       this.failReason = reason;
       this.endedAt = this.clock();
     };
+    this.askCoach();
     const progress = this.progress;
     if (progress.solved) return finish("solved");
     if (game.state.status === "over") return finish("failed", "topOut");
