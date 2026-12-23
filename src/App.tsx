@@ -142,6 +142,7 @@ export default function App() {
           adopt(next);
           setView({ kind: "drill", id });
         }}
+        onSpin={(tier, next) => start({ kind: "spin", tier }, next)}
         onHome={goHome}
       />
     );

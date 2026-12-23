@@ -7,9 +7,7 @@ import { findDrill } from "../src/core/drillLookup";
 import { LESSON_HOLE_CAP, lessonStatus, lessonStepRecord, practiceQueue, mirrorPuzzle } from "../src/core/lesson";
 import { LESSONS, findLesson } from "../src/core/lessons";
 import { validatePosition, boardFromRows } from "../src/core/position";
-import { emptyProgress, METRIC_INFO, recordSession } from "../src/core/progress";
-import { LESSON_DRILLS } from "../src/core/lessonDrills";
-import { STAGES } from "../src/core/curriculum";
+import { emptyProgress, recordSession } from "../src/core/progress";
 import { findPlacements, findSpins } from "../src/core/spins";
 import { KAIDAN_PARITY, STRUCTURES, chainSearch } from "../src/core/structures";
 import { solveGuided } from "./support/guidedSolve";
@@ -31,7 +29,7 @@ describe("lesson data", () => {
       expect(findLesson(l.id)).toBe(l);
     }
   });
-  it("points drill steps at real drills with a structure score", () => {
+  it("points drill steps at real drills", () => {
     for (const l of LESSONS)
       for (const s of l.steps)
         if (s.kind === "drill") {
@@ -199,52 +197,36 @@ describe("lesson progress", () => {
   const run = (drillId: string, metrics: Record<string, number>, completed = true) => ({
     id: `d-${drillId}-${JSON.stringify(metrics)}`, drillId, endedAt: 2, durationMs: 1, completed, metrics,
   });
+  const lesson = findLesson("overhangs")!;
+  const last = lesson.steps.length - 1;
   it("marks a step done by its record, a drill step by a clean qualifying run", () => {
-    const lesson = findLesson("kaidan")!;
     const empty = lessonStatus(emptyProgress(), lesson);
     expect(empty.count).toBe(0);
     expect(empty.complete).toBe(false);
-    let p = recordSession(emptyProgress(), lessonStepRecord("kaidan", "build", "r1", 1));
-    expect(lessonStatus(p, lesson).done).toEqual([true, false, false, false]);
-    p = recordSession(p, run("kaidan-run", { structureCount: 1, holesPer100: 2, score: 1 }));
-    expect(lessonStatus(p, lesson).done[3]).toBe(true);
-    for (const id of ["spot", "practice"]) p = recordSession(p, lessonStepRecord("kaidan", id, `r-${id}`, 3));
+    let p = recordSession(emptyProgress(), lessonStepRecord("overhangs", "piece-I", "r1", 1));
+    expect(lessonStatus(p, lesson).done).toEqual([true, false, false, false, false, false]);
+    p = recordSession(p, run("tsd-hunt", { tsdRate: 0.5, holesPer100: 2 }));
+    expect(lessonStatus(p, lesson).done[last]).toBe(true);
+    for (const id of ["J", "L", "S", "Z"])
+      p = recordSession(p, lessonStepRecord("overhangs", `piece-${id}`, `r-${id}`, 3));
     expect(lessonStatus(p, lesson).complete).toBe(true);
   });
   it("rejects a drill run that misses the target, has no holes metric, or is too sloppy", () => {
-    const lesson = findLesson("kaidan")!;
     const drillDone = (r: ReturnType<typeof run>) =>
-      lessonStatus(recordSession(emptyProgress(), r), lesson).done[3];
-    expect(drillDone(run("kaidan-run", { structureCount: 0, holesPer100: 1 }))).toBe(false);
-    expect(drillDone(run("kaidan-run", { structureCount: 3 }))).toBe(false);
-    expect(drillDone(run("kaidan-run", { structureCount: 3, holesPer100: LESSON_HOLE_CAP + 1 }))).toBe(false);
-    expect(drillDone(run("kaidan-run", { structureCount: 3, holesPer100: 0 }, false))).toBe(false);
-    expect(drillDone(run("kaidan-run", { structureCount: 3, holesPer100: LESSON_HOLE_CAP }))).toBe(true);
+      lessonStatus(recordSession(emptyProgress(), r), lesson).done[last];
+    expect(drillDone(run("tsd-hunt", { tsdRate: 0.1, holesPer100: 1 }))).toBe(false);
+    expect(drillDone(run("tsd-hunt", { tsdRate: 1 }))).toBe(false);
+    expect(drillDone(run("tsd-hunt", { tsdRate: 1, holesPer100: LESSON_HOLE_CAP + 1 }))).toBe(false);
+    expect(drillDone(run("tsd-hunt", { tsdRate: 1, holesPer100: 0 }, false))).toBe(false);
+    expect(drillDone(run("tsd-hunt", { tsdRate: 1, holesPer100: LESSON_HOLE_CAP }))).toBe(true);
   });
   it("ignores imported markers with empty metrics, and markers for a drill step", () => {
-    const lesson = findLesson("kaidan")!;
     const marker = (stepId: string, metrics: Record<string, number>) => ({
-      ...lessonStepRecord("kaidan", stepId, `m-${stepId}`, 1), metrics,
+      ...lessonStepRecord("overhangs", stepId, `m-${stepId}`, 1), metrics,
     });
-    let p = recordSession(emptyProgress(), marker("build", {}));
-    p = recordSession(p, marker("spot", { score: 2 }));
-    p = recordSession(p, lessonStepRecord("kaidan", "drill", "m-drill", 1));
+    let p = recordSession(emptyProgress(), marker("piece-I", {}));
+    p = recordSession(p, marker("piece-J", { score: 2 }));
+    p = recordSession(p, lessonStepRecord("overhangs", "drill", "m-drill", 1));
     expect(lessonStatus(p, lesson).count).toBe(0);
-  });
-});
-
-describe("lesson drills", () => {
-  it("are in a stage and score structureCount", () => {
-    const staged = new Set(STAGES.flatMap((s) => s.drills.map((d) => d.id)));
-    for (const d of LESSON_DRILLS) {
-      expect(staged.has(d.id), d.id).toBe(true);
-      expect(d.primary).toBe("structureCount");
-      expect(d.structure).toBeDefined();
-    }
-    expect(METRIC_INFO.structureCount.format(2)).toBe("2");
-  });
-  it("gives each structure its own drill", () => {
-    const kinds = LESSON_DRILLS.map((d) => d.structure);
-    expect(new Set(kinds).size).toBe(kinds.length);
   });
 });

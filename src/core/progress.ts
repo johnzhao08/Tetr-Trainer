@@ -167,6 +167,8 @@ export const METRIC_INFO: Record<
     explain:
       "T-spin doubles per bag of 7 pieces. A value near 100% is about one TSD per bag.",
   },
+  // No drill records this now. Kept so saved results of the removed structure
+  // runs still load and import.
   structureCount: {
     label: "Structures",
     better: "higher",

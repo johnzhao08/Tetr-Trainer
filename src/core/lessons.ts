@@ -94,6 +94,9 @@ const IMPERIAL_CROSS: Build = {
 const tsd: Goal = { kind: "tspin", lines: 2 };
 const tst: Goal = { kind: "tspin", lines: 3 };
 
+const DOUBLE_TIERS = ["hand", "setup-1", "setup-2", "setup-3"];
+const TRIPLE_TIERS = ["triple"];
+
 const fixture = (id: string, mirror = false): string[] => {
   const rows = fixtureRows(id);
   return mirror ? rows.map((r) => [...r].reverse().join("")) : rows;
@@ -127,8 +130,8 @@ type StructureLesson = {
   a: Build;
   b: Build;
   rounds: RecognizeRound[];
-  drillId: string;
-  drillTarget: number;
+  /** Spin vision tiers that practise this lesson's spin, easiest first. */
+  spinTiers: readonly string[];
   noMirror?: string;
 };
 
@@ -157,6 +160,7 @@ function structureLesson(l: StructureLesson): Lesson {
     why: l.why,
     whenToUse: l.whenToUse,
     mistakes: l.mistakes,
+    spinTiers: l.spinTiers,
     steps: [
       {
         id: "build",
@@ -179,14 +183,6 @@ function structureLesson(l: StructureLesson): Lesson {
         kind: "practice",
         text: "A new start with no ghosts. The mirror image follows.",
         puzzles: [make("practice", l.b, l.title, false)],
-      },
-      {
-        id: "drill",
-        title: "Use it in random play",
-        kind: "drill",
-        text: "Random bags. Use it when the stack allows, never at the cost of holes.",
-        drillId: l.drillId,
-        target: l.drillTarget,
       },
     ],
   };
@@ -314,8 +310,7 @@ const lessons: Lesson[] = [
       round(["tsd", "kaidan", "tst", "fractal"], 1, "The stair at the edge covers a well at least 2 deep."),
       round(["stsd", "imperial-cross", "kaidan", "triple-double"], 2, "Mirrored: the stair and cover sit at the left edge.", [2]),
     ],
-    drillId: "kaidan-run",
-    drillTarget: 1,
+    spinTiers: DOUBLE_TIERS,
   }),
   structureLesson({
     id: "stsd",
@@ -338,8 +333,7 @@ const lessons: Lesson[] = [
       round(["tsd", "tst", "stsd", "kaidan"], 2, "A shaft offset one column runs two rows deeper than the 3x3 space."),
       round(["triple-double", "stsd", "imperial-cross", "tsd"], 1, "Mirrored: the roof and the offset shaft swap sides.", [1]),
     ],
-    drillId: "stsd-run",
-    drillTarget: 1,
+    spinTiers: DOUBLE_TIERS,
   }),
   structureLesson({
     id: "tst",
@@ -361,8 +355,7 @@ const lessons: Lesson[] = [
       round(["stsd", "tst", "kaidan", "tsd"], 1, "The notch is 3 deep with a 2-wide middle row."),
       round(["fractal", "tsd", "imperial-cross", "tst"], 3, "Mirrored: the same notch from the other side.", [3]),
     ],
-    drillId: "tst-run",
-    drillTarget: 1,
+    spinTiers: TRIPLE_TIERS,
   }),
   structureLesson({
     id: "triple-double",
@@ -384,8 +377,7 @@ const lessons: Lesson[] = [
       round(["tst", "stsd", "triple-double", "tsd"], 2, "A TSD slot sits on top of a notch."),
       round(["kaidan", "triple-double", "fractal", "tsd"], 1, "Mirrored: the stacked slot and notch swap sides.", [1]),
     ],
-    drillId: "td-run",
-    drillTarget: 1,
+    spinTiers: TRIPLE_TIERS,
   }),
   structureLesson({
     id: "fractal",
@@ -407,8 +399,7 @@ const lessons: Lesson[] = [
       round(["tsd", "fractal", "kaidan", "tst"], 1, "Two TSD pockets stacked one above the other, a one-cell notch under each."),
       round(["kaidan", "tst", "tsd", "fractal"], 3, "Mirrored: the pockets lean the other way.", [3]),
     ],
-    drillId: "fractal-run",
-    drillTarget: 1,
+    spinTiers: DOUBLE_TIERS,
   }),
   structureLesson({
     id: "imperial-cross",
@@ -430,8 +421,7 @@ const lessons: Lesson[] = [
       round(["tsd", "kaidan", "imperial-cross", "tst"], 2, "Two flat 3-wide gaps stacked, each with a one-cell notch below."),
       round(["stsd", "imperial-cross", "tsd", "kaidan"], 1, "Mirrored: the same cross, flipped.", [1]),
     ],
-    drillId: "imperial-run",
-    drillTarget: 1,
+    spinTiers: DOUBLE_TIERS,
   }),
 ];
 

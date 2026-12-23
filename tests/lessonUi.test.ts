@@ -26,7 +26,7 @@ describe("lesson wiring", () => {
   it("renders the overview with the step list and a settings button last", () => {
     const html = renderToString(
       createElement(LessonScreen, {
-        id: "kaidan", settings: defaultSettings(), onDrill: () => {}, onHome: () => {},
+        id: "kaidan", settings: defaultSettings(), onDrill: () => {}, onSpin: () => {}, onHome: () => {},
       }),
     );
     expect(html).toContain("Kaidan (donation)");
@@ -119,7 +119,7 @@ describe("saving a lesson step", () => {
 
 describe("lesson drill step", () => {
   it("hands the lesson's current settings to the drill", () => {
-    const step = findLesson("kaidan")!.steps.find((s) => s.kind === "drill")!;
+    const step = findLesson("overhangs")!.steps.find((s) => s.kind === "drill")!;
     if (step.kind !== "drill") throw new Error("shape");
     const settings = { ...defaultSettings(), das: 99 };
     const calls: unknown[][] = [];
@@ -130,7 +130,7 @@ describe("lesson drill step", () => {
     const find = (node: Node): Node | undefined =>
       node?.type === "button" ? node : [node?.props?.children ?? []].flat(9).map(find).find(Boolean);
     find(tree as Node)!.props!.onClick!();
-    expect(calls).toEqual([["kaidan-run", settings]]);
+    expect(calls).toEqual([["tsd-hunt", settings]]);
   });
 });
 
