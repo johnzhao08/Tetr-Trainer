@@ -61,8 +61,9 @@ export function DrillScreen({
   const [current, setCurrent] = useState(settings);
   const [dialog, setDialog] = useState(false);
   const raw = found?.drill;
-  const rank = useMemo(() => chosenRank(player, readProgress()), [player]);
-  // Calibrate once so the intro and every run share one bot.
+  // Fixed during a run; a retry looks again, since the last run may have moved it.
+  const [rank, setRank] = useState(() => chosenRank(player, readProgress()));
+  // Calibrate once per rank so the intro and the runs share one bot.
   const drill = useMemo(
     () => raw && calibrateDrill(forPlayer(raw, rank, atPace), readProgress()),
     [raw, rank, atPace],
@@ -112,7 +113,10 @@ export function DrillScreen({
           rank={rank}
           settings={current}
           onSettingsChange={setCurrent}
-          onRetry={() => setAttempt((n) => n + 1)}
+          onRetry={() => {
+            setRank(chosenRank(player, readProgress()));
+            setAttempt((n) => n + 1);
+          }}
           onNext={onDrill}
           onStart={onStart}
           onHome={onHome}
