@@ -29,6 +29,10 @@ export class TSpinDrill extends Game {
     readonly step: DrillStep = 1,
   ) {
     super(seed, settings);
+    if (step <= 2) {
+      this.noHold = true;
+      this.previews = 0;
+    }
     // Game initializes before the step property exists; apply this step afterward.
     this.restart(seed);
   }
@@ -55,7 +59,6 @@ export class TSpinDrill extends Game {
       this.setActive(
         this.step === 2 ? spawn("T") : { type: "T", x: 4, y: 1, rotation: 1 },
       );
-      this.state.canHold = false;
     } else if (this.step === 3) {
       this.state.queue = [
         ...TKI_BAG.slice(1),
@@ -66,7 +69,7 @@ export class TSpinDrill extends Game {
     }
   }
   override keyDown(action: Action) {
-    if (this.result || (this.step <= 2 && action === "hold")) return;
+    if (this.result) return;
     super.keyDown(action);
     if (this.result) {
       this.pause();

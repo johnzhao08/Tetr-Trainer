@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { BestMoveHint } from "../src/core/bestHint";
 import { CoachLog, followGame, FREEPLAY_KEPT } from "../src/core/coachLog";
-import { emptyBoard } from "../src/core/board";
+import { emptyBoard, TYPES } from "../src/core/board";
 import type { DrillDef } from "../src/core/drill";
 import { createRun, finishRun } from "../src/core/drillRun";
 import { Game } from "../src/core/game";
@@ -77,6 +77,26 @@ it("views the piece in hand after a hold, without undoing it", () => {
   expect(after.canHold).toBe(false);
   expect(toSearch(after, 500)).toMatchObject({ canHold: false, noHold: false });
   expect(toSearch(before, 500)).toMatchObject({ canHold: true, noHold: false });
+});
+
+it("still counts the bag right after a hold this turn", () => {
+  const dealt = new Game(4); // The same seed without holds lists the pieces.
+  const order = Array.from({ length: 40 }, () => {
+    const { type } = dealt.state.active!;
+    press(dealt, "hardDrop");
+    dealt.state.board = emptyBoard();
+    return type;
+  });
+  const game = new Game(4);
+  for (let i = 0; i < 25; i++) {
+    if (i % 3 === 0) press(game, "hold");
+    const { hold, unseen } = game.view()!;
+    const next = i + (hold ? 1 : 0) + 6;
+    const used = order.slice(next - (next % 7), next);
+    expect(unseen, `piece ${i}`).toEqual(TYPES.filter((t) => !used.includes(t)));
+    press(game, "hardDrop");
+    game.state.board = emptyBoard();
+  }
 });
 
 it("says hold is forbidden when the rules forbid it", () => {
