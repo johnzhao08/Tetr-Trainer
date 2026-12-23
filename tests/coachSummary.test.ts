@@ -14,7 +14,7 @@ const FACTS: Partial<Record<Fact["kind"], Fact>> = {
   hole: { kind: "hole", cells: 1 },
   payoff: { kind: "payoff", at: 1, attack: 6, mine: 1 },
   moreAttack: { kind: "moreAttack", attack: 5, mine: 2 },
-  topOut: { kind: "topOut", pieces: 2 },
+  topOut: { kind: "topOut", pieces: 2, alive: 2 },
 };
 const v = (index: number, loss: number, ...kinds: (keyof typeof FACTS)[]) =>
   ({ index, loss, facts: kinds.map((k) => FACTS[k]!),
