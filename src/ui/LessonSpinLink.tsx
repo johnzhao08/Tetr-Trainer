@@ -16,7 +16,7 @@ export function LessonSpinLink({
   const tier = TIERS.find((t) => t.id === lessonSpinTier(progress, lesson));
   if (!tier) return null;
   return (
-    <div>
+    <div className="puzzle-result">
       <p>Now find the spin on real match boards.</p>
       <button className="button primary" onClick={() => onSpin(tier.id)}>
         Spin vision: {tier.title}
