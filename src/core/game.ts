@@ -168,6 +168,7 @@ export class Game {
     this.frames = previous.frames;
     if (this.opponent) this.opponent.state = this.state.opponent!;
     if (this.bot) this.bot.state = this.state.bot!;
+    this.bot?.refresh();
     this.log.length = this.state.pieces;
     this.keptAt.length = this.state.pieces;
     this.refunded = this.time - (this.keptAt.at(-1) ?? 0);
@@ -225,6 +226,7 @@ export class Game {
   setOptions(options: Partial<GameOptions>) {
     this.options = { ...this.options, ...options };
     if (this.bot) this.bot.rules = this.options;
+    this.bot?.refresh();
     if (this.lockAt !== Infinity)
       this.lockAt = this.lockSince + this.options.lockDelayMs;
     // A held drop follows the new cap; with no cap it locks on the next tick.
@@ -372,11 +374,7 @@ export class Game {
       ))
         this.receive(lines);
     if (this.bot)
-      for (const lines of this.bot.advance(
-        dt,
-        garbageMultiplierAt(this.options, this.time),
-      ))
-        this.receive(lines);
+      for (const lines of this.bot.advance(dt)) this.receive(lines);
     if (!this.state.active) return;
     if (this.gravityOn) {
       this.fall += (this.gravityAt(this.time) * 60 * dt) / 1000;

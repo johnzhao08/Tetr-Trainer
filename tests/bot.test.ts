@@ -11,7 +11,7 @@ import type { Rank } from "../src/core/curriculum";
 import { DrillSession } from "../src/core/drillSession";
 import { constraintLines } from "../src/core/drillView";
 import { Game } from "../src/core/game";
-import { FLAT_RAMP, LEAGUE_PRESSURE } from "../src/core/incoming";
+import { FLAT_RAMP, LEAGUE_GARBAGE_DELAY_MS, LEAGUE_PRESSURE } from "../src/core/incoming";
 import {
   emptyProgress,
   exportProgress,
@@ -61,11 +61,31 @@ describe("bot play", () => {
   // D to X differ only in noise, so the two ends stand for the rest. X+ thinks
   // five times as long, so its game is short.
   it("stays alive on a quiet board, and sends more at a higher rank", () => {
-    const [low, high] = (["D", "X"] as const).map((rank) => run(make(rank), 40).state);
-    for (const { pieces, alive } of [low, high]) expect([pieces, alive]).toEqual([40, true]);
-    expect(high.attack).toBeGreaterThan(low.attack);
+    const attack = { D: 0, X: 0 };
+    let chain = 0;
+    for (const rank of ["D", "X"] as const)
+      for (const seed of [1, 2, 3]) {
+        const b = make(rank, seed);
+        for (let i = 0; i < 30; i++) {
+          run(b, 1);
+          if (rank === "X") chain = Math.max(chain, b.state.b2b);
+        }
+        expect([b.state.pieces, b.state.alive], `${rank} ${seed}`).toEqual([30, true]);
+        attack[rank] += b.state.attack / 90;
+      }
+    // Measured: 0.60 and 0.10 attack per piece, and a chain of 4.
+    expect(attack.X).toBeGreaterThan(0.4);
+    expect(attack.D).toBeLessThan(attack.X / 2);
+    expect(chain).toBeGreaterThanOrEqual(3);
     const top = run(make("X+"), 10).state;
     expect([top.pieces, top.alive]).toEqual([10, true]);
+  }, 30000);
+  it("finds the quad by itself", () => {
+    const b = quadReadyBot();
+    b.replan(); // Drops the move the helper forced.
+    b.advance(1000);
+    expect(b.state.board[0].filter(Boolean)).toHaveLength(1);
+    expect(b.state.attack).toBe(4);
   });
   it("cancels incoming garbage with its own attack", () => {
     const b = quadReadyBot();
@@ -169,6 +189,39 @@ describe("planning ahead", () => {
     }
     expect(self.state.pieces).toBe(30);
   });
+  it("lands garbage and scales attack at the planned time, not the frame's", () => {
+    // Two lines that are ready exactly when the fourth piece is due.
+    const [whole, frames] = [make("X", 1, 4), make("X", 1, 4)];
+    whole.advance(700);
+    for (let i = 0; i < 42; i++) frames.advance(1000 / 60);
+    for (const b of [whole, frames]) b.receive(2, 1000 - LEAGUE_GARBAGE_DELAY_MS);
+    whole.advance(300);
+    for (let i = 0; i < 18; i++) frames.advance(1000 / 60);
+    expect([frames.state.pieces, botPending(frames.state)]).toEqual([4, 0]);
+    expect(frames.state).toEqual(whole.state);
+    // Due at 1000 ms, where the multiplier is 2. The frame may end later.
+    const late = quadReadyBot({ ...FLAT_RAMP, garbageIncrease: 1, garbageCap: 8,
+      garbageMessiness: 0.3, openerPhase: 0 });
+    expect(late.advance(1300)).toEqual([8]);
+  });
+  it("plans again when the garbage rules change, and after undoing that", () => {
+    const g = new Game(1, defaultSettings(), { bot: { seed: 4, pps: 3, rank: "B" } });
+    const plan = () => g.planner!.planAsk()!;
+    drop(g);
+    const old = plan();
+    g.setOptions({ gravity: 0.02 });
+    expect(plan()).toEqual(old); // Not a garbage rule.
+    g.planner!.offer(old.ticket, planMove(old));
+    g.setOptions({ garbageCap: 2, openerPhase: 14, garbageMultiplier: 2 });
+    const fresh = plan();
+    expect(fresh.ticket).toBeGreaterThan(old.ticket);
+    const { search, ...rest } = old.state;
+    expect(fresh.state).toEqual({ ...rest, search: { ...search, garbageCap: 2,
+      openerPhase: 14, ramp: { ...search.ramp, garbageMultiplier: 2 } } });
+    // Undo brings back the older plan, but not the older rules.
+    g.undo();
+    expect(plan().state.search).toMatchObject({ garbageCap: 2, openerPhase: 14 });
+  });
   it("draws no noise at noise 0", () => {
     const x = make("X", 4);
     const rng = x.state.rng;
@@ -239,7 +292,7 @@ describe("bot in a game", () => {
 });
 
 describe("calibrateBot", () => {
-  const withGames = (games: { pps: number; app: number }[]): Progress =>
+  const withGames = (games: { pps: number; app?: number }[]): Progress =>
     games.reduce(
       (p, g, i) =>
         recordSession(p, {
@@ -263,6 +316,12 @@ describe("calibrateBot", () => {
     expect(calibrateBot(p).pps).toBeCloseTo(2 * 1.05, 6);
     expect(calibrateBot(withGames([{ pps: 1.27, app: 0.38 }])).rank).toBe("A");
     expect(calibrateBot(withGames([{ pps: 3.5, app: 0.87 }])).rank).toBe("X+");
+  });
+  it("looks at the same ten games for speed and attack", () => {
+    // The only APP is eleven games old, so there is none to go by.
+    const games = [{ pps: 3.5, app: 0.95 }, ...Array(10).fill({ pps: 3.5 })];
+    expect(calibrateBot(withGames(games)).rank).toBe("B");
+    expect(calibrateBot(withGames(games.slice(0, 10))).rank).toBe("X+");
   });
   it("clamps absurd speeds", () => {
     expect(calibrateBot(withGames([{ pps: 20, app: 0.5 }])).pps).toBe(4);
