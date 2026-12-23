@@ -491,6 +491,18 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   return { state, opts: { ...opts, depth } };
 }
 
+/** Whether a placement is as good as a line that scored `best` from the same view. */
+export function isAsGood(
+  view: PlayerView,
+  { landing: piece, held, spin }: Pick<Placement, "landing" | "held" | "spin">,
+  msPerPiece: number,
+  best: number,
+) {
+  const { state, opts } = untilEnd(view, msPerPiece, {});
+  const line = scoreMove(state, { piece, held, spin }, { ...opts, width: WIDE });
+  return !!line && best - line.score <= AS_GOOD;
+}
+
 /** How `placement` compares with the best line found from the same view. */
 export function judge(
   view: PlayerView,
