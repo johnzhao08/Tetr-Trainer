@@ -233,9 +233,10 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
   }
 }
 
-it("holds up on a real match", () => {
+// In two halves, so each stays inside its timeout on a busy machine.
+it.each([0, 140])("holds up on a real match from placement %i", (from) => {
   let found = 0;
-  for (let i = 0; i < match.length; i += 10) {
+  for (let i = from; i < Math.min(from + 140, match.length); i += 10) {
     const { input, placement } = fromMatch(i);
     const v = judge(input, placement, 500)!;
     expect(v.loss, `placement ${i}`).toBeGreaterThanOrEqual(0);
