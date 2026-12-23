@@ -31,11 +31,27 @@ export type PlayerView = {
   ramp: GarbageRamp;
 };
 
-/** `state` just before a lock, at game time `ms`, with this turn's hold undone. */
+/**
+ * What is left of the current 7-bag, counted from the pieces seen so far alone.
+ * All seven types at a bag boundary, or when the pieces cannot be whole bags.
+ */
+function leftInBag(seen: readonly Tetromino[]): readonly Tetromino[] {
+  const bags = Math.floor(seen.length / TYPES.length);
+  const extra = TYPES.map((type) => seen.filter((t) => t === type).length - bags);
+  const whole = extra.every((n) => n === 0 || n === 1);
+  return whole ? TYPES.filter((_, i) => extra[i] === 0) : TYPES;
+}
+
+/**
+ * `state` just before a lock, at game time `ms`, with this turn's hold undone.
+ * `placed` lists the pieces locked so far.
+ */
 export function playerView(
   state: GameState,
+  placed: readonly Tetromino[],
   ms: number,
   options: GameOptions,
+  noHold: boolean,
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -46,21 +62,18 @@ export function playerView(
     // From an empty hold, the piece that came out was the next preview.
     if (hold === null) queue = [active, ...queue];
   }
-  // In whole bags the end of the queue is a bag boundary, so what follows the
-  // previews can be counted. A queue set by hand cannot be: say nothing of it.
-  const { pieces } = state;
-  const seen = pieces + 1 + (hold ? 1 : 0) + queue.length;
-  const left = seen === state.dealt ? (queue.length - PREVIEWS) % TYPES.length : 0;
-  const bag = queue.slice(PREVIEWS, PREVIEWS + (left || TYPES.length));
-  const { board, b2b, combo } = state;
+  const previews = queue.slice(0, PREVIEWS);
+  const seen = [...placed, current, ...(hold ? [hold] : []), ...previews];
+  // Pieces added by hand break the bags, so then nothing can be counted.
+  const counted = seen.length + queue.length - previews.length === state.dealt;
+  const { board, b2b, combo, pieces } = state;
   const { openerPhase, garbageCap } = options;
   const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
   return {
     ...{ board, current, hold, b2b, combo, pieces, openerPhase, garbageCap },
-    queue: queue.slice(0, PREVIEWS),
-    canHold: state.canHold || state.usedHold,
-    // A new bag starts after the previews when nothing is left of this one.
-    unseen: left ? TYPES.filter((type) => bag.includes(type)) : TYPES,
+    queue: previews,
+    canHold: !noHold && (state.canHold || state.usedHold),
+    unseen: counted ? leftInBag(seen) : TYPES,
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
     ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
