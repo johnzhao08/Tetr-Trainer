@@ -8,13 +8,16 @@ import { puzzleFromMoment, saveCoachMoment } from "../src/core/coachMoment";
 import { FACT_TIPS } from "../src/core/coachText";
 import { createRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
-import { loadPuzzles, PUZZLES_KEY } from "../src/core/harvest";
+import { toFast } from "../src/core/fastBoard";
+import { fastMoves } from "../src/core/fastMoves";
+import { addPuzzles, loadPuzzles, practiceSets, PUZZLES_KEY } from "../src/core/harvest";
 import { boardFromRows, conditions } from "../src/core/position";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
+import type { SessionRecord } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import type { LineMove } from "../src/core/search";
-import { judge } from "../src/core/verdict";
+import { isAsGood, judge } from "../src/core/verdict";
 import type { Fact } from "../src/core/verdict";
 
 const memory = () => {
@@ -75,10 +78,36 @@ describe("a saved coach moment", () => {
     expect(ties).toBeGreaterThan(0);
   });
 
+  it("accepts every move the coach scores as good, listed or not", () => {
+    // Two pieces before the end of a spike drill many landings are worth the same.
+    const entry = moments("match-spike", 25, 7).find((e) => e.view.ends?.pieces === 2)!;
+    const store = memory();
+    saveCoachMoment(store, entry, "c-1", "Drill");
+    const [def] = loadPuzzles(store);
+    const goal = def.goal as Extract<PuzzleDef["goal"], { kind: "place" }>;
+    const { view, msPerPiece, verdict } = entry;
+    const all = [view.current, view.hold ?? view.queue[0]].flatMap((type, i) =>
+      fastMoves(toFast(view.board), type).map((m) => ({ ...m, held: i === 1 })));
+    const solved = all.filter((m) => after(def, m).status === "solved");
+    const equal = all.filter((m) =>
+      isAsGood(view, { landing: m.piece, held: m.held, spin: m.spin }, msPerPiece, verdict!.best.score));
+    expect(solved).toEqual(equal);
+    expect(equal.length).toBeGreaterThan(goal.any.length);
+    expect(equal.length).toBeLessThan(all.length);
+    // Every step is ticked off as well.
+    const { progress } = after(def, equal[equal.length - 1]);
+    expect([progress.met, progress.steps.length]).toEqual([1, 1]);
+    // Without what the coach saw, only the listed ones count.
+    const { coach, ...listed } = goal;
+    expect(coach).toBeDefined();
+    const plain = all.filter((m) => after({ ...def, goal: listed }, m).status === "solved");
+    expect(plain.length).toBeLessThan(equal.length);
+  });
+
   it("tells when the end of the run decided it", () => {
     const entry = entries[0];
-    const prompt = (ends?: CoachEntry["view"]["ends"], ...kinds: "finish"[]) => {
-      const facts = [...kinds.map((kind) => ({ kind, at: 0 })), ...entry.verdict!.facts];
+    const prompt = (ends?: CoachEntry["view"]["ends"], ...kinds: ("finish" | "topOut")[]) => {
+      const facts = [...kinds.map((kind) => ({ kind, at: 0, pieces: 1, alive: 1 })), ...entry.verdict!.facts];
       const seen = { ...entry, msPerPiece: 800, view: { ...entry.view, ends }, verdict: { ...entry.verdict!, facts } };
       return puzzleFromMoment(seen, "c", "Drill")!.prompt.split("You may hold it.")[1];
     };
@@ -96,6 +125,7 @@ describe("a saved coach moment", () => {
     expect(prompt({ clean: true, pieces: 3 }, "finish")).toBe(" The run ends once no gap is left.");
     expect(prompt({ lines: 1 }, "finish")).toBe(" The run ends after 1 more line.");
     expect(prompt({ lines: 2 }, "finish")).toBe(" The run ends after 2 more lines.");
+    expect(prompt({ lines: 2 }, "topOut", "finish")).toBe(" The run ends after 2 more lines.");
   });
 
   it("hints at the move itself, not at a plan it does not follow", () => {
@@ -183,6 +213,18 @@ describe("a saved coach moment", () => {
       "8 more garbage lines on the way",
       "Opener phase: attack cancels double when more garbage than that is waiting",
     ]);
+    // The game takes garbage as ready a hair early, since times are sums.
+    const hair = { ...view, incoming: [{ lines: 4, readyAt: 1000 + 5e-7 }] };
+    expect(puzzleFromMoment({ ...entry, view: hair }, "c-1", "t")!.position.incoming).toEqual([4]);
+    // Late in a match every attack is multiplied, and the puzzle does the same.
+    const ramp = { garbageMultiplier: 1, garbageIncrease: 0.008, garbageMarginMs: 180_000 };
+    const well = { ...view, ramp, lockedAt: 230_000, b2b: -1, combo: -1, current: "I" as const,
+      board: boardFromRows(["J.........", ...Array<string>(4).fill("JJJJJJJJJ.")]) };
+    const late = puzzleFromMoment({ ...entry, view: well }, "c-1", "t")!;
+    expect(conditions(late.position)).toContain("Late in the match: attack counts 1.4 times");
+    const quad: Move = { piece: { type: "I", x: 8, y: 1, rotation: 1 }, held: false, spin: null };
+    expect(after(late, quad).game.state.stats.cancelled).toBe(5); // 1.4 times 4, rounded down.
+    expect(def.position).not.toHaveProperty("multiplier");
     expect(def.explanation).toContain("Survive a spike");
     expect(def.noMirror).toBe(true);
     expect(goalLabel(def.goal)).toBe("The coach's move, or one just as good");
@@ -212,6 +254,44 @@ describe("a saved coach moment", () => {
       expect(saveCoachMoment(memory(), e, "c-1", "t")).toBe("none");
     const full = { getItem: () => null, setItem: () => { throw new Error("full"); } };
     expect(saveCoachMoment(full, entry, "c-1", "t")).toBe("failed");
+  });
+
+  it("stays when later runs add their own mistakes", () => {
+    const store = memory();
+    saveCoachMoment(store, entries[0], "c-1", "t");
+    const def = loadPuzzles(store)[0];
+    const auto = Array.from({ length: 60 }, (_, i): PuzzleDef => ({ ...def, id: `h-${i}`,
+      goal: { kind: "band", atLeast: "good" }, position: { rows: [], queue: ["T"] }, themes: [`${i}`] }));
+    addPuzzles(store, auto);
+    saveCoachMoment(store, entries[1], "c-2", "t");
+    const kept = loadPuzzles(store);
+    expect(kept.map((p) => p.id).filter((id) => id.startsWith("c"))).toEqual(["c-2", "c-1"]);
+    expect(kept).toHaveLength(52);
+    // Each kind has a set of its own, with solved moments last.
+    const sets = (...solved: string[]) => {
+      const sessions = solved.map((id) => ({ drillId: `puzzle:${id}`, completed: true }) as SessionRecord);
+      const { saved, mistakes } = practiceSets(kept, sessions);
+      return [saved.map((p) => p.id), mistakes.length, mistakes[0].id];
+    };
+    expect(sets()).toEqual([["c-2", "c-1"], 10, "h-0"]);
+    expect(sets("c-2")).toEqual([["c-1", "c-2"], 10, "h-0"]);
+  });
+
+  it("still works when what the coach saw is damaged", () => {
+    const store = memory();
+    saveCoachMoment(store, entries[0], "c-1", "t");
+    const saved = JSON.parse(store.getItem(PUZZLES_KEY)!);
+    const { goal } = saved.puzzles[0];
+    const { landing, held, spin } = entries[0].placement;
+    for (const coach of [null, 5, {}, { ...goal.coach, best: null }, { ...goal.coach, view: null },
+      { ...goal.coach, msPerPiece: -1 }, { ...goal.coach, view: {} },
+      { ...goal.coach, view: { ...goal.coach.view, queue: ["Q", 3], incoming: 7 } }]) {
+      saved.puzzles[0].goal = { ...goal, coach };
+      store.setItem(PUZZLES_KEY, JSON.stringify(saved));
+      const [def] = loadPuzzles(store);
+      expect(after(def, { piece: landing, held, spin }).status).toBe("failed");
+      expect(after(def, entries[0].verdict!.good[0]).status).toBe("solved");
+    }
   });
 
   it("drops a saved goal that is damaged", () => {

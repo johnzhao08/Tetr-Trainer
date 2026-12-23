@@ -48,7 +48,9 @@ it("counts only attack that my plan does not make up for later", () => {
   expect(summarize([late(0, 2)]).attackMissed).toBe(2);
   // Nothing was lost at piece 1, so the chance at piece 2 is not part of it.
   expect(summarize([late(0, 0), v(1, 2, "payoff")]).attackMissed).toBe(5);
-  expect(summarize([late(0, -3)]).attackMissed).toBe(0);
+  // Nor is it a leak.
+  expect(summarize([late(0, -3), v(9, 2, "hole")])).toMatchObject(
+    { attackMissed: 0, leaks: [{ kind: "hole", count: 1 }] });
 });
 
 it("names the leak that cost the most when two came up as often", () => {
@@ -65,8 +67,7 @@ it("picks up to five moments, worst first, apart, then in piece order", () => {
 });
 
 it("is empty for no verdicts", () => {
-  expect(summarize([])).toEqual(
-    { judged: 0, asGood: 0, leaks: [], attackMissed: 0, moments: [] });
+  expect(summarize([])).toEqual({ judged: 0, asGood: 0, leaks: [], attackMissed: 0, moments: [] });
 });
 
 it("words the headline for many", () => {
@@ -92,8 +93,7 @@ it("words the headline for one, none, and pieces not checked", () => {
     "No clear mistakes in this run.",
   ]);
   expect(headline(summarize([]), 0)).toEqual(["No pieces to review."]);
-  expect(headline(summarize([null, null]), 2)).toEqual([
-    "None of the 2 pieces could be checked."]);
+  expect(headline(summarize([null, null]), 2)).toEqual(["None of the 2 pieces could be checked."]);
   expect(headline(summarize([null]), 1)).toEqual(["The 1 piece could not be checked."]);
 });
 
@@ -123,9 +123,10 @@ it("names a clear and its attack, and stops after garbage rises", () => {
   const moves = [move({ lines: 1, attack: 1 }), up(-1, { tanked: 2 }), up(0)];
   const steps = lineBoards(view, { score: 0, moves });
   expect(steps).toHaveLength(2);
-  expect(steps[0].text).toBe(
-    "Put the I in columns 1 to 4. Clears a single, worth 1 line of attack.");
+  expect(steps[0].text).toBe("Put the I in columns 1 to 4. Clears a single, worth 1 line of attack.");
   expect(steps[1].board[0].every((c) => c === null)).toBe(true);
+  const last = lineBoards(view, { score: 0, moves: [move({ lines: 1, attack: 5, allClear: true })] });
+  expect(last[0].text).toContain("a single, worth 5 lines of attack with the all clear.");
   // A dig drill pushes a new row in for the one that cleared, while it has any.
   const dig = (left: number) => lineBoards({ ...view, cheese: { rows: 1, left } },
     { score: 0, moves: [moves[0], up(-1), up(0)] });
@@ -134,7 +135,6 @@ it("names a clear and its attack, and stops after garbage rises", () => {
 
 it("leaves out drills whose rules forbid the advice", () => {
   const def = (id: string) => findDrill(id)!.drill;
-  expect(coachable(def("quads-40l"))).toBe(false);
-  expect(coachable(def("no-hold-40l"))).toBe(false);
-  expect(coachable(def("clean-100"))).toBe(true);
+  const ids = ["quads-40l", "no-hold-40l", "mini-keeper", "clean-100"];
+  expect(ids.map((id) => coachable(def(id)))).toEqual([false, false, false, true]);
 });

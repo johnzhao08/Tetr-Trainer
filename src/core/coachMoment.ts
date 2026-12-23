@@ -5,17 +5,18 @@ import { inline } from "./coachSummary";
 import { aClear, advice, FACT_LABELS, FACT_TIPS, ordinal } from "./coachText";
 import { addPuzzles, rowsOf } from "./harvest";
 import type { MomentResult } from "./harvest";
+import { garbageMultiplierAt, isReady } from "./incoming";
 import { validatePosition } from "./position";
 import type { Position } from "./position";
 import type { PuzzleDef } from "./puzzle";
 import { DEFAULT_OPTIONS } from "./search";
 import { piecesLeft } from "./verdict";
-import type { Fact, Verdict } from "./verdict";
+import type { Verdict } from "./verdict";
 
 /** How the run ends, when that decides what the best move is. */
-function ending({ view: { ends }, msPerPiece }: CoachEntry, kind: Fact["kind"]) {
+function ending({ view: { ends }, msPerPiece }: CoachEntry, { facts }: Verdict) {
   const { pieces = Infinity, lines, garbage } = ends ?? {};
-  if (kind === "finish") {
+  if (facts.some(({ kind }) => kind === "finish")) {
     if (lines !== undefined) return ` The run ends after ${lines} more ${lines === 1 ? "line" : "lines"}.`;
     return ` The run ends once ${garbage ? "the garbage is gone" : "no gap is left"}.`;
   }
@@ -51,17 +52,21 @@ export function puzzleFromMoment(
   const { view, verdict } = entry;
   const said = verdict && advice(verdict);
   if (!said) return null;
-  const { incoming, lockedAt, pieces, openerPhase } = view;
+  const { board, ...seen } = view;
+  const { incoming, lockedAt, pieces, openerPhase, ramp } = view;
+  const multiplier = garbageMultiplierAt(ramp, lockedAt);
   const position: Position = {
-    rows: rowsOf(view.board),
+    rows: rowsOf(board),
     queue: [view.current, ...view.queue],
     hold: view.hold,
     b2b: view.b2b,
     combo: view.combo,
     ...(incoming.length && {
-      incoming: incoming.map(({ lines, readyAt }) => (readyAt <= lockedAt ? lines : { later: lines })),
+      incoming: incoming.map((entry) =>
+        isReady(entry, lockedAt) ? entry.lines : { later: entry.lines }),
     }),
     ...(pieces < openerPhase && { opener: true as const }),
+    ...(multiplier > 1 && { multiplier }),
   };
   if (validatePosition(position).length) return null;
   const [{ kind }] = verdict.facts;
@@ -69,11 +74,15 @@ export function puzzleFromMoment(
     id,
     title: `Fix a mistake: ${inline(FACT_LABELS[kind])}`,
     themes: [...new Set(verdict.facts.map((fact) => FACT_LABELS[fact.kind]))],
-    prompt: `Find the better move for this piece. You may hold it.${ending(entry, kind)}`,
+    prompt: `Find the better move for this piece. You may hold it.${ending(entry, verdict)}`,
     hint: hintFor(verdict),
     explanation: `In ${drillTitle}: ${said.did} Better: ${inline(said.instead)}. ${said.why}`,
     position,
-    goal: { kind: "place", any: verdict.good.map(({ piece, spin }) => ({ piece, spin })) },
+    goal: {
+      kind: "place",
+      any: verdict.good.map(({ piece, spin }) => ({ piece, spin })),
+      coach: { view: seen, msPerPiece: entry.msPerPiece, best: verdict.best.score },
+    },
     pieceLimit: 1,
     guide: [verdict.best.moves[0].piece],
     source: "session",
