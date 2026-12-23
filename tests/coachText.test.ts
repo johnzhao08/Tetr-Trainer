@@ -219,6 +219,16 @@ it("explains a top out", () => {
   });
 });
 
+it("explains a goal reached sooner", () => {
+  expect(say({ kind: "finish", at: 0 }, [S], [O])).toEqual({
+    did: "You put the S in columns 7 to 9.",
+    instead: "Put the O in columns 1 to 2",
+    why: "This finishes the run right away.",
+  });
+  expect(say({ kind: "finish", at: 2 }, [S], [O, O, O]).why).toBe(
+    "The best plan found finishes the run on your 3rd piece from here. After your move, it takes longer.");
+});
+
 it("explains holes and pieces with no home", () => {
   const holes = (cells: number) => say({ kind: "hole", cells }, [S], [O]).did;
   expect([holes(1), holes(2)]).toEqual([
@@ -245,7 +255,7 @@ it("explains attack left on the table", () => {
 
 it("labels every kind without engine words", () => {
   const labels = Object.values(FACT_LABELS);
-  expect(labels).toHaveLength(10);
+  expect(labels).toHaveLength(11);
   expect(FACT_LABELS.wastedT).toBe("T pieces used without a clearing spin");
   for (const text of labels) expect(text).not.toMatch(/score|loss|eval|beam/i);
 });

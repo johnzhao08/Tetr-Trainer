@@ -5,7 +5,7 @@ import type { LineMove } from "./search";
 import type { Fact, Spot, Verdict } from "./verdict";
 
 export const FACT_LABELS: Record<Fact["kind"], string> = {
-  topOut: "Moves that led to a top out", payoff: "Big attacks missed",
+  topOut: "Moves that led to a top out", finish: "Quicker finishes missed", payoff: "Big attacks missed",
   tanked: "Garbage you could have held back",
   brokeB2b: "Back-to-back chains broken",
   wastedT: "T pieces used without a clearing spin", buriedHole: "Garbage holes covered",
@@ -105,6 +105,13 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       return [
         `${after} tops out within ${count(fact.pieces, "piece")}.`,
         `The better plan is still alive after ${count(fact.alive, "piece")}.`,
+      ];
+    case "finish":
+      return [
+        put,
+        fact.at
+          ? `The best plan found finishes the run on your ${ordinal(fact.at + 1)} piece from here. After your move, it takes longer.`
+          : "This finishes the run right away.",
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";

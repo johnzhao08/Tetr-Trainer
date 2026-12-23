@@ -9,6 +9,7 @@ import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import type { RunEnd } from "./playerView";
 import { playStats } from "./playStats";
 import type { MetricId, SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
@@ -66,6 +67,14 @@ function flagLabel(flag: DrillFlag): string {
 export const EARLY_PIECES = 20;
 /** Efficiency 1.0 means (attack + dug) of 0.4 per piece placed. */
 const DIG_PER_PIECE = 0.4;
+
+/** Metrics that count something else than attack or reaching the goal. */
+const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
+  holesPer100: "holes",
+  lastingHoles: "holes",
+  maxB2b: "chain",
+  b2bBreaks: "chain",
+};
 
 export class DrillSession {
   game: Game;
@@ -130,11 +139,19 @@ export class DrillSession {
     };
   }
 
-  // The game's clock is ahead of the drill's by the time spent on undone pieces.
+  /** From this many pieces on, a goal that is not reached fails the run. */
+  private get tooMany() {
+    const [over, pro] = [this.def.failOn?.overPro, this.start?.pieces];
+    return over === undefined || pro === undefined ? undefined : Math.ceil(over * pro);
+  }
+
   private tellEnd() {
-    const { timeMs, ...end } = this.def.end;
+    const { end, primary } = this.def;
+    const { garbage, clean, lines, timeMs } = end;
+    const pieces = end.pieces ?? this.tooMany;
     this.game.runEnd = {
-      ...end,
+      ...{ garbage, clean, lines, pieces, scores: SCORES[primary] },
+      // The game's clock is ahead of the drill's by the time of undone pieces.
       ...(timeMs !== undefined && { timeMs: timeMs + this.discarded }),
     };
   }
@@ -276,9 +293,7 @@ export class DrillSession {
       return end.opponentKO
         ? finish("failed", "timeout")
         : finish("complete", "time");
-    const over = def.failOn?.overPro;
-    const pro = this.start?.pieces;
-    if (over !== undefined && pro !== undefined && state.pieces >= over * pro)
+    if (this.tooMany !== undefined && state.pieces >= this.tooMany)
       return finish("failed", "tooSlow");
   }
 
