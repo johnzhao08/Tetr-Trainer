@@ -1,8 +1,10 @@
 export type AskWorker<Ask, Reply> = {
-  /** Resolves to null only after `dispose`. */
+  /** Resolves to null only after `drop` or `dispose`. */
   ask(ask: Ask): Promise<Reply | null>;
   /** Whether a worker answers, and not the main thread. */
   offThread(): boolean;
+  /** Give up on every open ask. */
+  drop(): void;
   dispose(): void;
 };
 
@@ -41,6 +43,14 @@ export function askWorker<Ask extends object, Reply>({
     queue.push(open);
     schedule();
   };
+  const drop = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    const open = [...queue, ...pending.values()];
+    queue.length = 0;
+    pending.clear();
+    for (const { done } of open) done(null);
+  };
   try {
     if (typeof Worker !== "undefined") worker = make();
   } catch {
@@ -71,13 +81,11 @@ export function askWorker<Ask extends object, Reply>({
         worker.postMessage({ ...ask, id });
       }),
     offThread: () => worker !== null,
+    drop,
     dispose() {
       disposed = true;
       worker?.terminate();
-      clearTimeout(timer);
-      for (const { done } of [...queue, ...pending.values()]) done(null);
-      queue.length = 0;
-      pending.clear();
+      drop();
     },
   };
 }

@@ -41,9 +41,7 @@ export type PlayerView = {
     lines?: number;
     /** From the lock of this piece. */
     ms?: number;
-    garbage?: true;
-    clean?: true;
-  };
+  } & Pick<RunEnd, "garbage" | "clean" | "scores">;
 };
 
 /** What ends a run, as `DrillDef.end` has it but with `timeMs` in game time. */
@@ -53,16 +51,19 @@ export type RunEnd = {
   timeMs?: number;
   garbage?: true;
   clean?: true;
+  /** What the run is scored on, when that is not attack or reaching the goal. */
+  scores?: "holes" | "chain";
 };
 
 function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerView["ends"] {
-  const { garbage, clean, timeMs } = end;
+  const { garbage, clean, scores, timeMs } = end;
   return {
     ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
     ...(end.lines !== undefined && { lines: end.lines - lines }),
     ...(timeMs !== undefined && { ms: timeMs - now }),
     ...(garbage && { garbage }),
     ...(clean && { clean }),
+    ...(scores && { scores }),
   };
 }
 
