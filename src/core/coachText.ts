@@ -37,7 +37,7 @@ export function clearName({ piece, spin, lines }: LineMove): string {
 }
 
 /** "an S-spin", "a quad". */
-const aClear = (move: LineMove) => {
+export const aClear = (move: LineMove) => {
   const name = clearName(move);
   return `${/^[ILOS]-/.test(name) ? "an" : "a"} ${name}`;
 };
@@ -47,7 +47,7 @@ const attackLines = (n: number) => `${count(n, "line")} of attack`;
 /** "Clears a quad, worth 4 lines of attack." */
 export const clearText = (move: LineMove) =>
   `Clears ${aClear(move)}, worth ${attackLines(move.attack)}.`;
-const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
+export const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
 
 /** Columns are numbered 1 to 10 from the left. */
 function columns({ piece }: LineMove): string {
@@ -143,7 +143,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       return [
         `${count(fact.lines, "line")} of garbage rose on this piece.`,
         fact.cancelled
-          ? `Clearing a line here holds garbage back, and this one cancels ${count(fact.cancelled, "line")} of it.`
+          ? `Clearing a line here holds garbage back, and this one cancels ${count(fact.cancelled, "line")} of pending garbage.`
           : "Clearing a line here holds the garbage back.",
       ];
     case "brokeB2b":
@@ -196,7 +196,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "moreAttack":
       return [
         `${after} makes ${attackLines(fact.mine)} over ${count(mine.length, "piece")}.`,
-        `This reaches ${attackLines(fact.attack)} over ${count(best.length, "piece")}.`,
+        `This reaches ${attackLines(fact.attack)}${more ? " or more" : ""} over ${count(best.length, "piece")}.`,
       ];
   }
 }

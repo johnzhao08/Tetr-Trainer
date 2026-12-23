@@ -5,8 +5,9 @@ import { clearText, FACT_LABELS, placeText } from "./coachText";
 import type { DrillDef } from "./drill";
 import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
+import { pushedIn } from "./search";
 import type { Line } from "./search";
-import { AS_GOOD, garbageRows, refill, spot } from "./verdict";
+import { AS_GOOD, spot } from "./verdict";
 import type { Fact, Verdict } from "./verdict";
 
 /** Mistakes this close together are one mistake. */
@@ -112,7 +113,7 @@ export function lineBoards(view: PlayerView, line: Line): LineStep[] {
     steps.push({ board, piece: move.piece, text });
     if (move.tanked) break;
     board = lock(board, move.piece).board;
-    if (refill(view.cheese, garbageRows(toFast(board)))) break;
+    if (pushedIn(view.cheese, toFast(board))) break;
   }
   return steps;
 }
