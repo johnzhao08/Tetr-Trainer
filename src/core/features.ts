@@ -39,7 +39,7 @@ export const BOARD_FEATURES = {
   danger: "rows of height past 11, squared, over 10",
   bumpiness: "height steps between neighbours, the lowest column aside",
   steps: "the same steps squared (each at most 25), over 4",
-  extraWells: "depth of wells 3 or more deep, the lowest column aside",
+  extraWells: "depth of wells 3 or more deep (each at most 6), the lowest column aside",
   rowGaps: "changes between filled and empty along rows, over 4",
   colGaps: "filled cells with an empty cell right below",
   tSlot: "best T-spin double shape: 1, 0.5 or 0.25 for 2, 1 or 0 lines",

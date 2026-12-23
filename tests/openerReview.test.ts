@@ -36,7 +36,7 @@ describe("review items", () => {
       expect(parseItem(bad, true), bad).toBeNull();
   });
 
-  it("parses ids quickly", () => {
+  it("parses ids quickly", { tags: "speed" }, () => {
     const ms = bestBatchMs(() => {
       for (let i = 0; i < 2000; i++) parseItem("opener:tki-opener:ILZOSJT:m", true);
     }, 1);

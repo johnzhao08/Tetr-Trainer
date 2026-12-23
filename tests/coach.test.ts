@@ -310,7 +310,7 @@ describe("bands", () => {
 });
 
 describe("performance", () => {
-  it("reviews 400 placements on messy boards within the 2 ms budget", () => {
+  it("reviews 400 placements on messy boards within the 2 ms budget", { tags: "speed" }, () => {
     let seed = 7;
     const rnd = () =>
       (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -338,7 +338,7 @@ describe("performance", () => {
     // 400 reviews at the 2 ms per-placement budget.
     expect(ms).toBeLessThan(800);
   });
-  it("stays in budget with a persistent roof just below the search cutoff", () => {
+  it("stays in budget with a persistent roof just below the search cutoff", { tags: "speed" }, () => {
     const post = Array(14).fill("#.........");
     const before = grid(["####......", ...post]);
     // A vertical I far right; the roof and its covered cells persist.
@@ -353,7 +353,7 @@ describe("performance", () => {
     });
     expect(ms).toBeLessThan(400);
   });
-  it("stays in budget when the stack nears spawn height", () => {
+  it("stays in budget when the stack nears spawn height", { tags: "speed" }, () => {
     const tall = (rows: string[]) =>
       grid([
         ...Array(19 - rows.length).fill(".........#"),
@@ -415,7 +415,7 @@ describe("donation cover", () => {
     expect(r.donation).toBe(0);
     expect(r.flags.some((f) => f.kind === "hole")).toBe(true);
   });
-  it("reviews a donation in under 2 ms", () => {
+  it("reviews a donation in under 2 ms", { tags: "speed" }, () => {
     const after = grid(kaidan);
     for (let i = 0; i < 20; i++) reviewPlacement(before, after);
     const ms = bestBatchMs(() => {

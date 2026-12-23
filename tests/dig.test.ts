@@ -108,7 +108,7 @@ describe("reviewDig", () => {
     expect(digPenalty(flags)).toBeGreaterThan(0);
   });
 
-  it("stays fast and weights flags", () => {
+  it("stays fast and weights flags", { tags: "speed" }, () => {
     const bad = place(base, "O", { x: 4, rotation: 0 });
     const t = performance.now();
     for (let i = 0; i < 20; i++)

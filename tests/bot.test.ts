@@ -100,7 +100,7 @@ describe("bot play", () => {
     expect(b.state.alive).toBe(false);
     expect(b.advance(5000)).toEqual([]);
   });
-  it("decides within the time budget", () => {
+  it("decides within the time budget", { tags: "speed" }, () => {
     const bot = new Bot({ seed: 9, pps: 2, skill: 1 });
     run(bot, 30);
     const base = structuredClone(bot.state);
