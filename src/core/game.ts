@@ -174,6 +174,8 @@ export class Game {
     this.state = previous.state;
     this.state.allClearId = null;
     this.state.status = paused ? "paused" : "playing";
+    // The hold rule may have changed since; it is not part of the state.
+    this.state.canHold = !this.noHold && !this.state.usedHold;
     this.rng = previous.rng;
     // Restore the game clock too, so queued garbage, gravity ramp and the
     // opponent replay exactly as the first time.

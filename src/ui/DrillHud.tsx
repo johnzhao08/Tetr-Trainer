@@ -192,9 +192,11 @@ export function CoachChip({
 /**
  * Vertical bar of garbage waiting to land, beside the board, the next packet at
  * the bottom. A packet fills up as it gets ready. `now` is the game's own clock.
+ * The bar is 20 lines tall, or taller when more are waiting.
  */
 export function IncomingMeter({ state, now }: { state: GameState; now: number }) {
   const lines = pendingLines(state.incoming);
+  const tall = Math.max(20, lines);
   const text = incomingText(state.incoming, now);
   return (
     <div
@@ -208,7 +210,7 @@ export function IncomingMeter({ state, now }: { state: GameState; now: number })
       title={text}
     >
       {state.incoming.map((entry, i) => (
-        <span key={i} style={{ height: `${entry.lines * 5}%` }}>
+        <span key={i} style={{ height: `${(entry.lines * 100) / tall}%` }}>
           <i style={{ height: `${Math.floor(readiness(entry, now) * 100)}%` }} />
         </span>
       ))}

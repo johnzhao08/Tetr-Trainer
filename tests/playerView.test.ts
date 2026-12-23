@@ -244,10 +244,25 @@ it("shows only the previews the mode shows", () => {
 });
 
 it("never counts a bag again after an impossible one", () => {
-  // The scripted T makes the first seven TTILJZS; later pieces even out.
-  const game = new VisionGame(5, defaultSettings(), emptyBoard(), ["T"], 9);
-  const views = viewsOf(game);
+  // Two O pieces in the first seven. The second bag looks fine: only T is left.
+  const { game, views } = watch(5);
+  game.state.queue[0] = game.state.active!.type;
   for (let i = 0; i < 8; i++) drop(game);
-  expect(game.log.slice(0, 7).map((p) => p.type).join("")).toBe("TTILJZS");
+  expect(game.log.slice(0, 7).map((p) => p.type).join("")).toBe("OOILJZS");
   expect(views[7]).toMatchObject({ current: "O", queue: [..."JZISL"], unseen: TYPES });
+});
+
+it("follows a change of the hold rule through an undo", () => {
+  for (const before of [true, false]) {
+    const { game, views } = watch(6);
+    game.noHold = before;
+    drop(game);
+    game.noHold = !before;
+    game.undo();
+    drop(game);
+    expect(views[1].canHold).toBe(before);
+    game.undo();
+    press(game, "hold");
+    expect(game.state.usedHold).toBe(before);
+  }
 });
