@@ -160,7 +160,8 @@ it("tells only what the player could count, whatever is hidden", () => {
   const [a, b] = [8, 41].map((seed) =>
     firstView(new VisionGame(seed, defaultSettings(), emptyBoard(), ["T"], 9)));
   expect(a.queue.join("")).toBe("ISLZO");
-  expect([a.unseen, b]).toEqual([["J"], a]);
+  // The T was put there by hand, so the pieces shown are not one whole bag.
+  expect([a.unseen, b]).toEqual([TYPES, a]);
   const swapped = (at: number, type: Tetromino) => {
     const game = new Game(8);
     game.state.queue[at] = type;

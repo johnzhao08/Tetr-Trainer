@@ -74,7 +74,7 @@ export type GameState = {
   usedHold: boolean;
   // What hold had before this turn's hold; null when it was empty or unused.
   holdBefore: Tetromino | null;
-  /** Pieces dealt from whole bags, to tell them from a queue set by hand. */
+  /** Pieces dealt from whole bags, or fewer once one was set by hand. */
   dealt: number;
   status: "playing" | "paused" | "over";
   seed: number;
@@ -202,9 +202,14 @@ export class Game {
   }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */
-  protected setActive(piece: Piece) {
+  private begin(piece: Piece) {
     this.state.active = piece;
     this.pieceStart = piece;
+  }
+  /** The same by hand, not from a bag, so the bags cannot be counted any more. */
+  protected setActive(piece: Piece) {
+    this.begin(piece);
+    this.state.dealt = 0;
   }
   private allClearSequence = 0;
   private lastKickIndex = 0;
@@ -338,7 +343,7 @@ export class Game {
     this.dropAt = Infinity;
     const piece = spawn(type ?? this.state.queue.shift()!);
     this.fillQueue();
-    this.setActive(piece);
+    this.begin(piece);
     if (collides(this.state.board, piece)) {
       this.state.active = null;
       this.state.status = "over";
