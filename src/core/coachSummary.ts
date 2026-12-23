@@ -32,19 +32,21 @@ const toppedOut = (v: Verdict) => Number(v.facts[0].kind === "topOut");
 /** `verdicts` are in piece order; null means the piece could not be judged. */
 export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
   const judged = verdicts.filter((v) => v !== null);
-  const counts = new Map<Fact["kind"], { count: number; last: number }>();
+  const counts = new Map<Fact["kind"], { count: number; last: number; loss: number }>();
   let attackMissed = 0;
   let counted = 0; // Attack over the pieces before this one is added up already.
-  for (const { index, facts, best } of judged) {
+  for (const { index, facts, best, loss, missed } of judged) {
     const fact = facts[0];
     if (!fact) continue;
-    if ((fact.kind === "payoff" || fact.kind === "moreAttack") && index >= counted) {
-      attackMissed += fact.attack - fact.mine;
+    // What my plan makes up for later is not lost.
+    if ((fact.kind === "payoff" || fact.kind === "moreAttack") && index >= counted && missed > 0) {
+      attackMissed += Math.min(fact.attack - fact.mine, missed);
       counted = index + (fact.kind === "payoff" ? fact.at + 2 : best.moves.length);
     }
     const seen = counts.get(fact.kind);
     if (seen && index - seen.last <= NEAR) continue;
-    counts.set(fact.kind, { count: (seen?.count ?? 0) + 1, last: index });
+    const before = seen ?? { count: 0, loss: 0 };
+    counts.set(fact.kind, { count: before.count + 1, last: index, loss: before.loss + loss });
   }
   const moments: Verdict[] = [];
   const worst = judged
@@ -59,8 +61,8 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
     judged: judged.length,
     asGood: judged.length ? good / judged.length : 0,
     leaks: [...counts]
-      .map(([kind, { count }]) => ({ kind, count }))
-      .sort((a, b) => b.count - a.count),
+      .sort(([, a], [, b]) => b.count - a.count || b.loss - a.loss)
+      .map(([kind, { count }]) => ({ kind, count })),
     attackMissed,
     moments: moments.sort((a, b) => a.index - b.index),
   };

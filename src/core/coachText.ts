@@ -87,23 +87,29 @@ export function placeText(move: LineMove, spot = OPEN): string {
   return text[0].toUpperCase() + text.slice(1);
 }
 
+const whenAt = (at: number) =>
+  at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
+
 /**
  * The clear at move `at` of the better line, and when it comes. `more` when new
  * garbage could add to the last one.
  */
 function reach(moves: LineMove[], at: number, lead: string, more: boolean): string {
-  const when = at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
   const surge = moves[at].surge ? " with the Surge it releases" : "";
   const least = more && at === moves.length - 1 ? " or more" : "";
   const worth = attackLines(moves[at].attack) + surge + least;
-  return `${lead} ${aClear(moves[at])} ${when}, worth ${worth}.`;
+  return `${lead} ${aClear(moves[at])} ${whenAt(at)}, worth ${worth}.`;
 }
 
-function wastedT(at: number | null, kept: boolean, best: LineMove[]) {
-  if (at === null)
-    return kept
-      ? "Keeping the T in hold leaves it ready for the next slot."
-      : "The best plan found plays another piece here first.";
+function keepsChain(at: number | null, best: LineMove[], more: boolean) {
+  if (at === null) return "This clears no line, so the chain stays alive.";
+  if (at === 0) return `This clears ${aClear(best[0])} and keeps the chain alive.`;
+  // The chain ends there, for the Surge.
+  if (best[at].b2b < 0) return reach(best, at, "This keeps the chain for", more);
+  return `This keeps the chain alive for ${aClear(best[at])} ${whenAt(at)}.`;
+}
+
+function wastedT(at: number, kept: boolean, best: LineMove[]) {
   if (at === 0) return `This uses the T for ${aClear(best[0])} right away.`;
   const lead = kept ? "Keeping the T gives you" : "The best plan found gets";
   return `${lead} ${aClear(best[at])} ${count(at, "piece")} later.`;
@@ -113,7 +119,7 @@ function wastedT(at: number | null, kept: boolean, best: LineMove[]) {
 function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, yours, more }: Verdict) {
   const my = mine[0];
   const { type } = my.piece;
-  const after = `After your ${type}, the best plan found`;
+  const after = `With your ${type}, the best plan found`;
   const where = landing(my, underOf(yours), levelOf(yours));
   const spun = clearingSpin(my);
   const did = `${my.held ? "held and " : ""}${spun ? "spun" : "put"}`;
@@ -128,13 +134,13 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       return [
         put,
         fact.at
-          ? `The best plan found finishes the run on your ${ordinal(fact.at + 1)} piece from here. After your move, it takes longer.`
+          ? `The best plan found finishes the run on your ${ordinal(fact.at + 1)} piece from here. With your move, it is not done by then.`
           : "This finishes the run right away.",
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
       const made = attackLines(fact.mine);
-      const then = `After your move, the best plan found makes ${made}`;
+      const then = `With your move, the best plan found makes ${made}`;
       const pieces = Math.min(fact.at + 2, mine.length);
       const over = `over the first ${pieces === 1 ? "piece" : `${pieces} pieces`}`;
       return [put, `${reach(best, fact.at, lead, more)} ${then} ${over}.`];
@@ -149,41 +155,37 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "brokeB2b":
       return [
         `Your ${clearName(my)} ended a back-to-back chain of ${fact.chain}.`,
-        best[0].lines
-          ? `This clears ${aClear(best[0])} and keeps the chain alive.`
-          : "This keeps the chain alive for your next big clear.",
+        keepsChain(fact.at, best, more),
       ];
     case "wastedT": {
       const did = my.spin ? "spun the T without clearing a line" : "used the T without a spin";
       return [`You ${did}.`, wastedT(fact.at, fact.kept, best)];
     }
     case "buriedHole": {
-      const did = fact.added ? "covered the hole" : "left the hole";
-      const end = fact.added ? "" : " covered";
-      const open = fact.cleared
+      const [added, open] = [fact.rows > fact.before, !fact.before];
+      const did = open ? "covered the hole" : added ? "went on top of the covered hole" : "left the hole";
+      const end = open ? "," : added ? ", now" : " covered,";
+      const why = fact.cleared
         ? `This clears ${count(fact.cleared, "garbage row")} instead.`
         : "This leaves the garbage hole open, so you can keep digging.";
       return [
-        `Your ${type} ${did} in the top garbage row${end}, ${count(fact.rows, "row")} deep.`,
+        `Your ${type} ${did} in the top garbage row${end} ${count(fact.rows, "row")} deep.`,
         fact.best
           ? `This leaves only ${count(fact.best, "row")} on top of the hole.`
-          : open,
+          : why,
       ];
     }
-    case "smallClear": {
-      const at = best.findIndex((m) => m.attack >= 2);
-      const otherwise = best[0].lines
-        ? `This clears ${aClear(best[0])} instead.`
-        : "This keeps the lines on the board to build a bigger clear.";
+    case "smallClear":
       return [
         `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
-        at < 0 ? otherwise : reach(best, at, "This reaches", more),
+        fact.at
+          ? reach(best, fact.at, "This reaches", more)
+          : `This clears ${aClear(best[0])} instead, worth ${attackLines(best[0].attack)}.`,
       ];
-    }
     case "hole":
       return [
         `Your ${type} leaves ${fact.cells} more buried gap${plural(fact.cells)} than the better move.`,
-        "This keeps your stack cleaner, so it stays easier to clear.",
+        "This keeps your stack cleaner. A row with a buried gap cannot clear until the gap is open again.",
       ];
     case "noFit": {
       const { types } = fact; // Always two or more.
