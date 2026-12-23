@@ -50,14 +50,14 @@ it("explains a missed payoff, later or right away", () => {
     did: "You put the S in columns 7 to 9.",
     instead: "Put the O in columns 1 to 2",
     why: "That sets up a T-spin double on your 3rd piece from here, worth 4 " +
-      "lines of attack. After your move, the best line found makes 0 lines " +
+      "lines of attack. After your move, the best plan found makes 0 lines " +
       "of attack over the first 4 pieces.",
   });
   const now = { ...fact, at: 0, mine: 1 };
   expect(say(now, [{ ...S, held: true }], [tsd])).toMatchObject({
     did: "You held and put the S in columns 7 to 9.",
     why: "That gets you a T-spin double right away, worth 4 lines of " +
-      "attack. After your move, the best line found makes 1 line of attack " +
+      "attack. After your move, the best plan found makes 1 line of attack " +
       "over the first 2 pieces.",
   });
 });
@@ -96,7 +96,7 @@ it("explains a wasted T", () => {
     "Keeping the T gives you a T-spin double 1 piece later.",
     "This uses the T for a T-spin double right away.",
     "Keeping the T in hold leaves it ready for the next slot.",
-    "The best line found keeps the T for later.",
+    "The best plan found keeps the T for later.",
   ]);
 });
 
@@ -127,12 +127,12 @@ it("explains a small clear", () => {
 it("explains a top out", () => {
   const fact = { kind: "topOut", pieces: 4 } as const;
   expect(say(fact, [S], [O, O, O, O, O, O])).toMatchObject({
-    did: "After your S, the best line found tops out within 4 pieces.",
-    why: "The better line is still alive after 6 pieces.",
+    did: "After your S, the best plan found tops out within 4 pieces.",
+    why: "The better plan is still alive after 6 pieces.",
   });
   expect(say({ ...fact, pieces: 1 }, [S], [O])).toMatchObject({
-    did: "After your S, the best line found tops out within 1 piece.",
-    why: "The better line is still alive after 1 piece.",
+    did: "After your S, the best plan found tops out within 1 piece.",
+    why: "The better plan is still alive after 1 piece.",
   });
 });
 
@@ -155,7 +155,7 @@ it("explains attack left on the table", () => {
   const fact = { kind: "moreAttack", attack: 7, mine: 1 } as const;
   expect(say(fact, [S, O], [O, O, O])).toMatchObject({
     did:
-      "After your S, the best line found makes 1 line of attack over 2 pieces.",
+      "After your S, the best plan found makes 1 line of attack over 2 pieces.",
     why: "This reaches 7 lines of attack over 3 pieces.",
   });
 });

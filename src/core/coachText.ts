@@ -58,11 +58,11 @@ function wastedT(at: number | null, mine: LineMove, best: LineMove[]) {
   if (at === null)
     return best[0].held && !mine.held
       ? "Keeping the T in hold leaves it ready for the next slot."
-      : "The best line found keeps the T for later.";
+      : "The best plan found keeps the T for later.";
   if (at === 0) return `This uses the T for ${aClear(best[0])} right away.`;
   // A T placed earlier in the line means a later T does the spin.
   const kept = best.slice(0, at).every((move) => move.piece.type !== "T");
-  const lead = kept ? "Keeping the T gives you" : "The best line found gets";
+  const lead = kept ? "Keeping the T gives you" : "The best plan found gets";
   return `${lead} ${aClear(best[at])} ${count(at, "piece")} later.`;
 }
 
@@ -70,18 +70,18 @@ function wastedT(at: number | null, mine: LineMove, best: LineMove[]) {
 function explain(fact: Fact, mine: LineMove[], best: LineMove[]) {
   const my = mine[0];
   const { type } = my.piece;
-  const after = `After your ${type}, the best line found`;
+  const after = `After your ${type}, the best plan found`;
   const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${columns(my)}.`;
   switch (fact.kind) {
     case "topOut":
       return [
         `${after} tops out within ${count(fact.pieces, "piece")}.`,
-        `The better line is still alive after ${count(best.length, "piece")}.`,
+        `The better plan is still alive after ${count(best.length, "piece")}.`,
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
       const made = attackLines(fact.mine);
-      const then = `After your move, the best line found makes ${made}`;
+      const then = `After your move, the best plan found makes ${made}`;
       const over = `over the first ${fact.at + 2} pieces`;
       return [put, `${reach(best, fact.at, lead)} ${then} ${over}.`];
     }
