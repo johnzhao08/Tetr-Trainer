@@ -160,6 +160,8 @@ it("lands garbage with the first lock after it is ready", () => {
   expect(tanks(mixed).slice(0, 3)).toEqual([5, 0, 3]);
   // The cap leaves the rest for the next lock.
   expect(tanks([{ lines: 10, readyAt: 0 }]).slice(0, 3)).toEqual([8, 2, 0]);
+  const uncapped = state([], { incoming: ready(10), garbageCap: Infinity });
+  expect(best(uncapped).moves[0].tanked).toBe(10);
 });
 
 it("sees that garbage still on its way can be survived", () => {

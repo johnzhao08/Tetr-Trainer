@@ -104,14 +104,14 @@ type Node = Pick<
 
 /** As `dealGarbage`: ready batches rise in order, at most `cap` lines. */
 function land(queue: Incoming[], now: number, cap: number): number {
-  let room = cap;
+  let landed = 0;
   for (const entry of queue) {
     if (entry.readyAt > now) continue;
-    const rows = Math.min(entry.lines, room);
+    const rows = Math.min(entry.lines, cap - landed);
     entry.lines -= rows;
-    room -= rows;
+    landed += rows;
   }
-  return cap - room;
+  return landed;
 }
 
 const bitsOf = (types: readonly Tetromino[]) =>
