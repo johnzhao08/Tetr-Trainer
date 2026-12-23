@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RANK_BENCHMARKS, STAGES, STRETCH } from "../src/core/curriculum";
+import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";
 import type { Outcome } from "../src/core/drillRun";
 import { DrillSession } from "../src/core/drillSession";
@@ -74,18 +75,23 @@ describe("pace at the next rank", () => {
 describe("rank lines", () => {
   it("compares each number with the next rank", () => {
     const metrics = { lastingHoles: 2, wastedT: 0.85, plainClears: 0.9, app: 0.3, pps: 1.2 };
-    expect(rankLine(drill("flat-stack"), metrics, "A")).toEqual([
-      "S rank players leave 0.9 lasting holes per 100 pieces in matches. You left 2.0.",
+    const lines = rankLine(drill("flat-stack"), metrics, "A");
+    expect(lines).toEqual([
+      "Without garbage on the board, U rank and up leave about 2 lasting holes per 100 pieces. You left 2.0.",
       "S rank players waste 79% of their T pieces. You wasted 85%.",
       "At S rank, 77% of clears are singles, doubles or triples without a spin. Yours: 90%.",
-      "S rank players send 0.45 attack per piece in matches. You sent 0.30.",
-      "S rank players average 1.60 pieces per second. You played at 1.20.",
+    ]);
+    // With garbage the match numbers do fit.
+    const def = { ...drill("flat-stack"), options: { cheese: { rows: 4, total: 4 } } } as DrillDef;
+    expect(rankLine(def, metrics, "A")).toEqual([
+      "S rank players leave 0.9 lasting holes per 100 pieces in matches. You left 2.0.",
+      ...lines.slice(1),
     ]);
   });
   it("gives the median 40-line time, and skips missing numbers", () => {
     const time = (rank: "A" | "B") => rankLine(drill("sprint-40"), { timeMs: 70000 }, rank);
-    expect(time("A")).toEqual(["Median 40 lines at S rank: 0:53."]);
-    expect(time("B")).toEqual(["Median 40 lines at A rank: 1:20."]);
+    expect(time("A")).toEqual(["The median S rank player has a best 40 lines of 0:53."]);
+    expect(time("B")).toEqual(["The median A rank player has a best 40 lines of 1:20."]);
     expect(rankLine(drill("flat-stack"), {}, "S")).toEqual([]);
     expect(rankLine(drill("clean-100"), { pps: 1 }, "S")).toEqual([]);
   });
@@ -100,7 +106,7 @@ describe("rank lines", () => {
         onRetry: () => {}, onRetryFrom: () => {}, onPractise: () => "none" as const, onHome: () => {},
       }),
     );
-    expect(html).toContain("S rank players leave 0.9 lasting holes");
+    expect(html).toContain("S rank players waste 79% of their T pieces");
   });
 });
 
