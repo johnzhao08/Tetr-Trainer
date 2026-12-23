@@ -10,6 +10,7 @@ import type { PlayerView } from "../src/core/playerView";
 import { toSearch } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
 import type { Line, LineMove } from "../src/core/search";
+import { FLAT_RAMP } from "../src/core/incoming";
 import { cleanFits, factsFor, judge } from "../src/core/verdict";
 import type { Verdict } from "../src/core/verdict";
 // 277 placements from one real TETRA LEAGUE match (X+ rank, December 2026).
@@ -18,8 +19,8 @@ import match from "./fixtures/real-match.json";
 const view = (rows: string[], over: Partial<PlayerView> = {}): PlayerView => ({
   board: boardFromRows(rows), current: "T", hold: null, unseen: TYPES,
   queue: ["L", "J", "S", "Z", "I"], b2b: -1, combo: -1, incoming: [],
-  lockedAt: 500, pieces: 100, openerPhase: 14, garbageCap: 8, multiplier: 1,
-  ...over,
+  lockedAt: 500, pieces: 100, openerPhase: 14, garbageCap: 8, ramp: FLAT_RAMP,
+  canHold: true, ...over,
 });
 
 const put = (piece: Piece, held = false, spin: LineMove["spin"] = null) =>
@@ -101,8 +102,11 @@ it("reports a covered garbage hole", () => {
   const mine = line(0, move(piece("O", 8, 1)));
   const best = line(1, move(piece("O", 0, 1)));
   expect(facts(mine, best, DIG)).toEqual([
-    { kind: "buriedHole", rows: 2, best: 0, added: true },
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 },
   ]);
+  const dig = line(1, move(piece("I", 8, 2, 1), { lines: 1, garbage: 1 }));
+  expect(facts(mine, dig, DIG)).toContainEqual(
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
   // Both leave the hole covered just as deep.
   const covered = ["........OO", "........OO", ...DIG];
   expect(kinds(line(0, move(piece("O", 0, 1))),
@@ -163,6 +167,24 @@ it("judges a placement and keeps the input unchanged", () => {
   expect(verdict.loss).toBeCloseTo(verdict.best.score - verdict.mine.score);
   expect(judge(input, flat, 500)).toEqual(verdict);
   expect(input).toEqual(before);
+});
+
+it("says whether the better landing lies under other blocks", () => {
+  const dropped = judge(view(SLOT), put(piece("T", 7, 2)), 500)!;
+  // The T-spin slot is under the overhang in column 4.
+  expect([dropped.best.moves[0].spin, dropped.tucked]).toEqual(["full", true]);
+  const open = judge(view(["JJJJJJJJJ."].concat(DIG, DIG, DIG), { current: "I" }),
+    put(piece("I", 1, 4, 2)), 500)!;
+  expect([open.best.moves[0].lines, open.tucked]).toEqual([4, false]);
+});
+
+it("never tells a player to hold when the rules forbid it", () => {
+  const rows = Array<string>(4).fill("JJJJJJJJJ.");
+  const drop = put(piece("O", 0, 4));
+  const see = (canHold: boolean) => judge(view(rows, { current: "O", canHold,
+    queue: ["I", "L", "J", "T", "S"] }), drop, 500)!.best.moves;
+  expect(see(true).some((m) => m.held)).toBe(true);
+  expect(see(false).some((m) => m.held)).toBe(false);
 });
 
 it("gives null when the move cannot be scored or every line tops out", () => {

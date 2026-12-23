@@ -3,6 +3,9 @@ import { emptyBoard, TYPES } from "../src/core/board";
 import type { Tetromino } from "../src/core/board";
 import { toFast } from "../src/core/fastBoard";
 import { Game } from "../src/core/game";
+import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
+import { PuzzleSession } from "../src/core/puzzle";
+import { defaultSettings } from "../src/core/settings";
 import type { Action } from "../src/core/settings";
 import { toSearch } from "../src/core/playerView";
 import type { PlayerView } from "../src/core/playerView";
@@ -34,7 +37,8 @@ it("shows the turn as it began, with five previews", () => {
   press(game, "hardDrop");
   expect(views[0]).toMatchObject({
     ...turn, board: emptyBoard(), b2b: -1, combo: -1, incoming: [],
-    lockedAt: 250, pieces: 0, openerPhase: 0, garbageCap: 8, multiplier: 1,
+    lockedAt: 250, pieces: 0, openerPhase: 0, garbageCap: 8, canHold: true,
+    ramp: { ...FLAT_RAMP, garbageMarginMs: defaultOptions().garbageMarginMs },
   });
   expect(views[0].queue).toHaveLength(5);
 });
@@ -107,7 +111,43 @@ it("builds a search that locks the first piece at the real time", () => {
   const { current, queue, unseen } = view;
   expect(toSearch(view, 400)).toEqual({
     board: toFast(view.board), current, hold: null, canHold: true, queue,
-    unseen, b2b: -1, combo: -1, incoming: [], now: 600, msPerPiece: 400,
-    pieces: 0, openerPhase: 0, garbageCap: 8, multiplier: 1,
+    unseen, b2b: -1, combo: -1, incoming: [], lockAt: 1000, msPerPiece: 400,
+    pieces: 0, openerPhase: 0, garbageCap: 8, ramp: view.ramp, noHold: false,
   });
+  expect(toSearch({ ...view, canHold: false }, 400))
+    .toMatchObject({ canHold: false, noHold: true });
+});
+
+/** The view of the first turn in a puzzle with a fixed queue. */
+function puzzleView(queue: string, allowHold = true) {
+  const session = new PuzzleSession({
+    id: "t", title: "t", themes: [], prompt: "", hint: "", explanation: "",
+    position: { rows: [], queue: [...queue] as Tetromino[] },
+    goal: { kind: "clear", lines: 4 }, pieceLimit: 9, allowHold,
+  } as never, 42, defaultSettings());
+  let seen!: PlayerView;
+  session.game.listenToLocks(({ view }) => (seen = view));
+  press(session.game, "hardDrop");
+  return seen;
+}
+
+it("does not reveal what a fixed queue holds after the previews", () => {
+  // Seven pieces that look like one bag, and seven that do not.
+  for (const queue of ["OLJTZIS", "OLJTZII"])
+    expect(puzzleView(queue).unseen).toEqual(TYPES);
+  // Counting works again in an ordinary game, also after an undo.
+  const { game, views } = watch(8);
+  drop(game);
+  game.undo();
+  drop(game);
+  expect(views[1].unseen).toHaveLength(1);
+  expect(views[1].unseen).toEqual(views[0].unseen);
+});
+
+it("knows when the rules forbid hold", () => {
+  expect(puzzleView("OLJTZIS").canHold).toBe(true);
+  expect(puzzleView("OLJTZIS", false).canHold).toBe(false);
+  const { game, views } = watch(9);
+  press(game, "hold", "hardDrop");
+  expect(views[0].canHold).toBe(true); // Used this turn, not forbidden.
 });

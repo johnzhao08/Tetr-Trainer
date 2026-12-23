@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import type { Tetromino } from "../src/core/board";
+import type { Piece, Tetromino } from "../src/core/board";
 import { advice, clearName, FACT_LABELS, placeText } from "../src/core/coachText";
 import type { LineMove } from "../src/core/search";
 import type { Fact, Verdict } from "../src/core/verdict";
 
 const move = (type: Tetromino, x: number, over: Partial<LineMove> = {},
-  rotation: 0 | 1 = 0) =>
+  rotation: Piece["rotation"] = 0) =>
   ({ piece: { type, x, y: 1, rotation }, held: false, spin: null, lines: 0,
     attack: 0, ...over }) as LineMove;
 
@@ -17,8 +17,8 @@ const tsd = move("T", 4, { spin: "full", lines: 2, attack: 4 });
 const single = move("I", 0, { lines: 1 });
 const quad = move("I", 0, { lines: 4, attack: 4 });
 
-const say = (fact: Fact, mine: LineMove[], best: LineMove[]) =>
-  advice({ facts: [fact], mine: { moves: mine }, best: { moves: best } } as Verdict)!;
+const say = (fact: Fact, mine: LineMove[], best: LineMove[], tucked = false) =>
+  advice({ facts: [fact], mine: { moves: mine }, best: { moves: best }, tucked } as Verdict)!;
 
 it("names clears", () => {
   const names = [tsd, move("T", 4, { spin: "mini", lines: 1 }), quad,
@@ -34,10 +34,27 @@ it("says where to put a piece, in columns 1 to 10", () => {
     "Put the O in columns 1 to 2",
     "Put the I in column 10",
     "Put the I in column 1",
-    "Hold, then put the L in columns 1 to 3",
+    "Hold, then put the L in columns 1 to 3, flat with the hook up",
     "Spin the T into columns 4 to 6 for a T-spin double",
     "Hold, then spin the T into columns 4 to 6 for a T-spin double",
   ]);
+});
+
+it("tells apart the ways a piece can stand in the same columns", () => {
+  const ways = (type: Tetromino) => ([0, 1, 2, 3] as const).map((r) =>
+    placeText(move(type, 4, {}, r)).split(", ")[1]);
+  expect(ways("T")).toEqual(
+    ["pointing up", "pointing right", "pointing down", "pointing left"]);
+  expect(ways("J")).toEqual(["flat with the hook up", "upright with the hook at the top",
+    "flat with the hook down", "upright with the hook at the bottom"]);
+  expect(ways("L")).toEqual(["flat with the hook up", "upright with the hook at the bottom",
+    "flat with the hook down", "upright with the hook at the top"]);
+  for (const type of ["I", "O", "S", "Z"] as const)
+    expect(ways(type)).toEqual(Array(4).fill(undefined));
+  const mine = move("J", 8, {}, 1);
+  const better = move("J", 9, {}, 3);
+  expect(say({ kind: "hole", cells: 2 }, [mine], [better], true).instead)
+    .toBe("Put the J in columns 9 to 10, upright with the hook at the bottom, tucked under the blocks above");
 });
 
 it("says nothing without facts", () => {
@@ -46,7 +63,7 @@ it("says nothing without facts", () => {
 
 it("explains a missed payoff, later or right away", () => {
   const fact = { kind: "payoff", at: 2, attack: 4, mine: 0 } as const;
-  expect(say(fact, [S], [O, O, tsd])).toEqual({
+  expect(say(fact, [S, O, O, O, O], [O, O, tsd])).toEqual({
     did: "You put the S in columns 7 to 9.",
     instead: "Put the O in columns 1 to 2",
     why: "That sets up a T-spin double on your 3rd piece from here, worth 4 " +
@@ -58,7 +75,7 @@ it("explains a missed payoff, later or right away", () => {
     did: "You held and put the S in columns 7 to 9.",
     why: "That gets you a T-spin double right away, worth 4 lines of " +
       "attack. After your move, the best plan found makes 1 line of attack " +
-      "over the first 2 pieces.",
+      "over the first piece.",
   });
 });
 
@@ -87,11 +104,17 @@ it("explains a broken chain", () => {
 it("explains a wasted T", () => {
   const why = (at: number | null, ...best: LineMove[]) =>
     say({ kind: "wastedT", at }, [T], best).why;
-  expect(say({ kind: "wastedT", at: 2 }, [T], [O, O, tsd])).toMatchObject({
+  const [hold, saved] = [{ ...O, held: true }, { ...tsd, held: true }];
+  expect(say({ kind: "wastedT", at: 2 }, [T], [hold, O, saved])).toMatchObject({
     did: "You used the T without a spin.",
     why: "Keeping the T gives you a T-spin double 2 pieces later.",
   });
-  expect([why(1, O, tsd), why(0, tsd), why(null, { ...O, held: true }),
+  // The T that spins may be the next one from the queue.
+  expect([why(1, hold, tsd), why(2, hold, hold, saved)]).toEqual([
+    "The best plan found gets a T-spin double 1 piece later.",
+    "The best plan found gets a T-spin double 2 pieces later.",
+  ]);
+  expect([why(1, hold, saved), why(0, tsd), why(null, hold),
     why(null, O)]).toEqual([
     "Keeping the T gives you a T-spin double 1 piece later.",
     "This uses the T for a T-spin double right away.",
@@ -101,7 +124,7 @@ it("explains a wasted T", () => {
 });
 
 it("explains a covered garbage hole", () => {
-  const fact = { kind: "buriedHole", rows: 2, best: 0, added: true } as const;
+  const fact = { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 } as const;
   expect(say(fact, [J], [O])).toMatchObject({
     did: "Your J covered the hole in the top garbage row, 2 rows deep.",
     why: "This keeps the garbage hole open, so you can keep digging.",
@@ -110,6 +133,8 @@ it("explains a covered garbage hole", () => {
     .toBe("Your J left the hole in the top garbage row covered, 1 row deep.");
   expect(say({ ...fact, best: 1 }, [J], [O]).why)
     .toBe("This leaves only 1 row on top of the hole.");
+  expect([1, 3].map((cleared) => say({ ...fact, cleared }, [J], [O]).why))
+    .toEqual(["This clears 1 garbage row instead.", "This clears 3 garbage rows instead."]);
 });
 
 it("explains a small clear", () => {
@@ -145,7 +170,7 @@ it("explains holes and pieces with no home", () => {
   const noFit = (...types: Tetromino[]) => say({ kind: "noFit", types }, [S], [O]);
   expect(noFit("O", "Z")).toMatchObject({
     did: "After your move the O and Z have no clean spot.",
-    why: "After the better move, they each have a spot that leaves no gap.",
+    why: "After the better move, they each have a spot that adds no new gap.",
   });
   expect(noFit("O", "S", "Z").did)
     .toBe("After your move the O, S and Z have no clean spot.");
