@@ -232,6 +232,16 @@ it("keeps hold forbidden after any kind of lock", () => {
   expect(views.some((v) => v.canHold)).toBe(false);
 });
 
+it("knows the rows a dig drill still pushes in", () => {
+  const cheese = { rows: 4, total: 10, messiness: 0.5 };
+  const { game, views } = { game: new Game(8, defaultSettings(), { cheese }), views: [] as PlayerView[] };
+  game.listenToLocks(({ view }) => views.push(view));
+  drop(game);
+  expect(views[0].cheese).toEqual({ rows: 4, left: 6 });
+  expect(toSearch(views[0], 500).cheese).toEqual({ rows: 4, left: 6 });
+  expect(firstView(new Game(8)).cheese).toBeUndefined();
+});
+
 it("shows only the previews the mode shows", () => {
   // Both show Z then JLI; what follows differs and stays unknown.
   const [a, b] = [76, 80].map((seed) => firstView(new FinesseDrill(seed)));
