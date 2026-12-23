@@ -209,6 +209,20 @@ export class Game {
       if (this.state.pieces >= before) break;
     }
   }
+  /** After a rewind: take back this turn's hold too, so that all of it is open again. */
+  takeBackHold() {
+    const s = this.state;
+    if (!s.usedHold || !s.active) return;
+    // From an empty hold, the active piece came out of the queue.
+    if (s.holdBefore === null) s.queue.unshift(s.active.type);
+    const first = s.hold!;
+    s.hold = s.holdBefore;
+    s.holdBefore = null;
+    s.usedHold = false;
+    s.canHold = !this.noHold;
+    s.stats.keys--;
+    this.spawnNext(first);
+  }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */
   private begin(piece: Piece) {

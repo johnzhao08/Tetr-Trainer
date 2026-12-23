@@ -5,6 +5,8 @@ import { findDrill } from "../core/drillLookup";
 import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
 import { createRun, finishRun } from "../core/drillRun";
+import { saveCoachMoment } from "../core/coachMoment";
+import { coachable } from "../core/coachSummary";
 import { saveMoment } from "../core/harvest";
 import type { MomentResult } from "../core/harvest";
 import type { Outcome } from "../core/drillRun";
@@ -164,6 +166,9 @@ function DrillRun({
     const s = storage();
     if (!s || !runId.current) return "failed";
     try {
+      const entry = run.coach.entries[index];
+      if (coachable(def))
+        return saveCoachMoment(s, entry, `c-${runId.current}-${index}`, def.title);
       return saveMoment(s, session.record(runId.current, Date.now()), index);
     } catch {
       return "failed";

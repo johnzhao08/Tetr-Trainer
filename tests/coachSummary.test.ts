@@ -77,6 +77,9 @@ it("words the headline for one, none, and pieces not checked", () => {
     "No clear mistakes in this run.",
   ]);
   expect(headline(summarize([]), 0)).toEqual(["No pieces to review."]);
+  expect(headline(summarize([null, null]), 2)).toEqual([
+    "None of the 2 pieces could be checked."]);
+  expect(headline(summarize([null]), 1)).toEqual(["The 1 piece could not be checked."]);
 });
 
 it("steps through a line exactly as the game plays it", () => {

@@ -50,6 +50,8 @@ export type Verdict = Spot & {
   yours: Spot;
   /** Only the moves that go as planned whatever garbage rises meanwhile. */
   best: Line;
+  /** The first moves that are as good as the best one, itself first. */
+  good: LineMove[];
   /** The last of those is a quad that may clear new garbage too, for more. */
   more: boolean;
   mine: Line;
@@ -59,8 +61,10 @@ export type Verdict = Spot & {
 
 /** A line scoring below this has topped out. */
 const DEAD_BELOW = -1e5;
-/** Score gaps under these are noise; less visible facts need a wider one. */
-const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
+/** A loss up to this is as good as the best move; the rest is noise. */
+export const AS_GOOD = 0.5;
+/** Less visible facts need a wider gap in score. */
+const [MEDIUM_GAP, LARGE_GAP] = [1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
 const PAYOFF_ATTACK = 4;
 /** A payoff further off than this piece index is too vague to plan for. */
@@ -243,7 +247,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   }
 
   // Everything below compares what the two first moves did.
-  if (loss <= SMALL_GAP) return facts;
+  if (loss <= AS_GOOD) return facts;
   if (my.tanked >= TANKED && their.tanked === 0)
     facts.push({ kind: "tanked", lines: my.tanked, cancelled: their.cancelled });
   if (state.b2b >= 1 && broke(my) && !broke(their))
@@ -321,8 +325,8 @@ function compare(
   if (!mine) return null;
   // Nothing beats the move that reaches the goal of the run.
   const over = certain(state, mine.moves.slice(0, 1)).done;
-  const top = over ? mine : searchLines(state, opts).lines[0];
-  const best = top && top.score > mine.score ? top : mine;
+  const lines = over ? [] : searchLines(state, opts).lines;
+  const best = lines[0]?.score > mine.score ? lines[0] : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   const loss = best.score - mine.score;
@@ -331,7 +335,10 @@ function compare(
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = certain(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
-  return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
+  const good = [best, ...lines.filter((line) => line !== best)]
+    .filter((line) => best.score - line.score <= AS_GOOD)
+    .map((line) => line.moves[0]);
+  return { ...theirs, yours, index, best: shown, good, more, mine, loss, facts };
 }
 
 /** How `placement` compares with the best line found from the same view. */
