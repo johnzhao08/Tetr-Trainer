@@ -52,6 +52,7 @@ export function endText(end: DrillDef["end"]): string {
   if (end.pieces !== undefined) parts.push(`place ${end.pieces} pieces`);
   if (end.lines !== undefined) parts.push(`clear ${end.lines} lines`);
   if (end.garbage) parts.push("dig out all the garbage");
+  if (end.clean) parts.push("fix every covered hole");
   if (end.opponentKO) parts.push("top out the opponent");
   if (end.timeMs !== undefined)
     parts.push(`survive ${Math.round(end.timeMs / 1000)} seconds`);
@@ -67,6 +68,10 @@ export function constraintLines(def: DrillDef): string[] {
     out.push("Quads only: clearing 1 to 3 lines without a spin is a violation.");
   if (def.failOn?.violations !== undefined)
     out.push(`Fails after ${def.failOn.violations} violations.`);
+  if (def.failOn?.overPro !== undefined)
+    out.push(
+      `Fails if you use ${def.failOn.overPro} times as many pieces as the pro without reaching the goal.`,
+    );
   if (def.targetPps !== undefined)
     out.push(
       `Pacer at ${def.targetPps.toFixed(1)} PPS. Slower runs do not count toward speed gates.`,
@@ -92,7 +97,7 @@ export function constraintLines(def: DrillDef): string[] {
     out.push(
       `After ${Math.round((o.garbageMarginMs ?? 180000) / 1000)} seconds all attack grows stronger every second.`,
     );
-  if (def.startIncoming)
+  if (def.startIncoming || def.start === "survive")
     out.push("Garbage is already on its way. Clear lines to cancel it.");
   if (def.failOn?.topOut === false) out.push("Topping out just ends the run.");
   return out;
@@ -136,6 +141,8 @@ export const END_TEXT: Record<EndReason, string> = {
   pieces: "All pieces placed.",
   lines: "Line goal reached.",
   garbage: "All garbage cleared.",
+  clean: "No covered holes left.",
+  tooSlow: "Too many pieces compared with the pro.",
   time: "Time is up.",
   timeout: "Time up: no KO.",
   opponentKO: "The opponent topped out. You win.",

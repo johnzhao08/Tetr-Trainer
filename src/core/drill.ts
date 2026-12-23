@@ -1,4 +1,5 @@
 import type { GameOptions } from "./incoming";
+import type { StartKind } from "./matchStarts";
 import type { MetricId } from "./progress";
 import type { StructureKind } from "./structureCount";
 
@@ -14,6 +15,8 @@ export type DrillDef = {
   how: readonly string[];
   /** Gravity, lock delay, cheese, opponent, garbageCap... */
   options?: Partial<GameOptions>;
+  /** Start from a real match position of this kind, picked by the run's seed. */
+  start?: StartKind;
   /** The hold key does nothing; each attempt is a violation. */
   noHold?: boolean;
   /** Any 1-3 line clear, spins included, is a violation. */
@@ -28,8 +31,10 @@ export type DrillDef = {
   end: {
     pieces?: number;
     lines?: number;
-    /** All cheese dealt and cleared. */
+    /** No garbage row left, once all cheese (if any) is dealt. */
     garbage?: true;
+    /** No empty cell has a filled cell above it. */
+    clean?: true;
     timeMs?: number;
     /** The simulated opponent tops out (you win). */
     opponentKO?: true;
@@ -39,7 +44,12 @@ export type DrillDef = {
   /** B2B counter every run starts with (-1 is none), as Game stores it. */
   startB2b?: number;
   /** Topping out fails the drill unless `topOut` is false (then it just ends). */
-  failOn?: { violations?: number; topOut?: boolean };
+  failOn?: {
+    violations?: number;
+    topOut?: boolean;
+    /** Fails at this many times the pro's pieces with the goal not met. */
+    overPro?: number;
+  };
   /** The headline score. */
   primary: MetricId;
   /** Overrides the primary metric's usual direction (fewer pieces is better). */
