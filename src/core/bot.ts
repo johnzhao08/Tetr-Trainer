@@ -6,6 +6,7 @@ import { stackHeight, toFast } from "./fastBoard";
 import {
   dealGarbage,
   FLAT_RAMP,
+  garbageMultiplierAt,
   LEAGUE_GARBAGE_DELAY_MS,
   newGarbageRng,
   settleAttack,
@@ -104,6 +105,13 @@ const DEFAULT_RULES: BotRules = {
   openerPhase: 0,
 };
 const EPS = 1e-9;
+/** The rules as the search takes them. */
+const searchRules = (rules: BotRules) => {
+  const { openerPhase, garbageCap } = rules;
+  const { garbageMultiplier, garbageIncrease, garbageMarginMs } = rules;
+  const ramp = { garbageMultiplier, garbageIncrease, garbageMarginMs };
+  return { openerPhase, garbageCap, ramp };
+};
 /** The current piece and the previews a player sees. */
 const SEEN = 6;
 
@@ -184,8 +192,6 @@ export class Bot {
   /** Open a plan for the next piece from the state as it is now. */
   replan() {
     const s = this.state;
-    const { openerPhase, garbageCap } = this.rules;
-    const { garbageMultiplier, garbageIncrease, garbageMarginMs } = this.rules;
     refill(s.bag, s);
     // The bag ends on a bag boundary, so this is what is left of the bag that
     // continues after the previews.
@@ -207,9 +213,7 @@ export class Bot {
           lockAt: s.nextAt,
           msPerPiece: this.interval,
           pieces: s.pieces,
-          openerPhase,
-          garbageCap,
-          ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
+          ...searchRules(this.rules),
         },
         level: this.config.rank,
         noiseSeed: BOT_LEVELS[this.config.rank].noise
@@ -218,6 +222,20 @@ export class Bot {
       },
       move: null,
     };
+  }
+  /**
+   * Open the plan again if it was made under other garbage rules. What the bot
+   * saw and its noise stay as they were.
+   */
+  refresh() {
+    const { plan } = this.state;
+    if (!plan) return;
+    const rules = searchRules(this.rules);
+    const { openerPhase, garbageCap, ramp } = plan.state.search;
+    if (JSON.stringify({ openerPhase, garbageCap, ramp }) === JSON.stringify(rules)) return;
+    const search = { ...plan.state.search, ...rules };
+    const ticket = ++this.tickets.last;
+    this.state.plan = { ticket, state: { ...plan.state, search }, move: null };
   }
   /** The open plan, or null when it has its move or the bot is out. */
   planAsk(): BotAsk | null {
@@ -246,7 +264,7 @@ export class Bot {
     refill(s.bag, s);
     return collides(s.board, spawn(s.bag[0]));
   }
-  private place(out: number[], scale: number) {
+  private place(out: number[]) {
     const s = this.state;
     if (this.spawnBlocked()) {
       s.alive = false;
@@ -282,7 +300,7 @@ export class Bot {
     s.attack += attack.total;
     // Scaled and floored first, then it cancels its own pending garbage the
     // way the player does (opener phase included).
-    const gross = Math.floor(attack.total * scale);
+    const gross = Math.floor(attack.total * garbageMultiplierAt(this.rules, s.clock));
     const { sent } = settleAttack(
       s.queue,
       gross,
@@ -309,11 +327,8 @@ export class Bot {
     if (s.alive) this.replan();
     else s.plan = null;
   }
-  /**
-   * Attacks it sends during the next `ms` milliseconds, in order. `scale`
-   * multiplies each attack (floored) like the garbage multiplier ramp.
-   */
-  advance(ms: number, scale = 1): number[] {
+  /** Attacks it sends during the next `ms` milliseconds, in order. */
+  advance(ms: number): number[] {
     const s = this.state;
     const out: number[] = [];
     while (ms > 0 && s.alive) {
@@ -321,9 +336,11 @@ export class Bot {
       ms -= step;
       s.clock += step;
       if (s.clock >= s.nextAt - EPS) {
+        // The exact time the plan was made for, without the rounding of steps.
+        s.clock = s.nextAt;
         // First, so the new plan knows when its piece is due.
         s.nextAt += this.interval;
-        this.place(out, scale);
+        this.place(out);
       }
     }
     return out;
