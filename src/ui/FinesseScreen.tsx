@@ -165,7 +165,7 @@ function FinesseAttempt({
             </div>
             <div className="next-slot">
               <div className="section-label">NEXT</div>
-              {state.queue.slice(0, 3).map((type, i) => (
+              {state.queue.slice(0, drill.previews).map((type, i) => (
                 <div key={i} className="next-piece">
                   <PiecePreview type={type} />
                 </div>

@@ -1,0 +1,117 @@
+import { TYPES } from "./board";
+import type { Board, Tetromino } from "./board";
+import { toFast } from "./fastBoard";
+import type { GameState, Placement } from "./game";
+import type { GameOptions, GarbageRamp, Incoming } from "./incoming";
+import type { SearchState } from "./search";
+
+/**
+ * What the player could see and know when a turn began. `incoming` is the
+ * garbage waiting at the lock, the last moment they could still react to it.
+ */
+export type PlayerView = {
+  board: Board;
+  current: Tetromino;
+  hold: Tetromino | null;
+  /** False only when the rules forbid hold; a turn starts with it ready. */
+  canHold: boolean;
+  queue: Tetromino[];
+  /** What the 7-bag can still deal after the previews, in TYPES order. */
+  unseen: readonly Tetromino[];
+  b2b: number;
+  combo: number;
+  incoming: Incoming[];
+  /** Game time of the lock that ended the turn. */
+  lockedAt: number;
+  pieces: number;
+  openerPhase: number;
+  garbageCap: number;
+  ramp: GarbageRamp;
+};
+
+type Placed = readonly Pick<Placement, "type" | "held">[];
+
+/** The pieces in the order they were dealt; `ahead` follows the last one placed. */
+function dealtOrder(placed: Placed, hold: Tetromino | null, ahead: Tetromino[]) {
+  const order: Tetromino[] = [];
+  let heldAt = -1; // Where the piece now in hold was dealt.
+  for (const { type, held } of placed) {
+    if (!held) {
+      order.push(type);
+      continue;
+    }
+    // The log names the piece that came out. The one that went in is named
+    // when it comes out itself, so until then `type` only keeps its place.
+    const out = heldAt;
+    heldAt = order.length;
+    order.push(type);
+    if (out < 0) order.push(type);
+    else order[out] = type;
+  }
+  if (heldAt >= 0) order[heldAt] = hold!;
+  return [...order, ...ahead];
+}
+
+/**
+ * What is left of the current 7-bag, counted from the pieces seen so far alone.
+ * All seven types at a bag boundary, or once any bag had a piece twice: from
+ * then on the player cannot count.
+ */
+function leftInBag(order: readonly Tetromino[]): readonly Tetromino[] {
+  let bag: readonly Tetromino[] = [];
+  for (let i = 0; i < order.length; i += TYPES.length) {
+    bag = order.slice(i, i + TYPES.length);
+    if (new Set(bag).size < bag.length) return TYPES;
+  }
+  return bag.length < TYPES.length ? TYPES.filter((t) => !bag.includes(t)) : TYPES;
+}
+
+/**
+ * `state` just before a lock, at game time `ms`, with this turn's hold undone.
+ * `placed` lists the pieces locked so far.
+ */
+export function playerView(
+  state: GameState,
+  placed: Placed,
+  ms: number,
+  options: GameOptions,
+  mode: { noHold: boolean; previews: number },
+): PlayerView {
+  const active = state.active!.type;
+  let { hold, queue } = state;
+  let current = active;
+  if (state.usedHold) {
+    current = state.hold!;
+    hold = state.holdBefore;
+    // From an empty hold, the piece that came out was the next preview.
+    if (hold === null) queue = [active, ...queue];
+  }
+  const previews = queue.slice(0, mode.previews);
+  // Pieces added by hand break the bags, so then nothing can be counted.
+  const total = placed.length + 1 + (hold ? 1 : 0) + queue.length;
+  const order = dealtOrder(placed, hold, [current, ...previews]);
+  const { board, b2b, combo, pieces } = state;
+  const { openerPhase, garbageCap } = options;
+  const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
+  return {
+    ...{ board, current, hold, b2b, combo, pieces, openerPhase, garbageCap },
+    queue: previews,
+    canHold: !mode.noHold && (state.canHold || state.usedHold),
+    unseen: total === state.dealt ? leftInBag(order) : TYPES,
+    incoming: state.incoming.map((entry) => ({ ...entry })),
+    lockedAt: ms,
+    ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
+  };
+}
+
+/** A search from this view whose first lock lands at the real lock time. */
+export const toSearch = (
+  { board, lockedAt: lockAt, ...view }: PlayerView,
+  msPerPiece: number,
+): SearchState => ({
+  ...view,
+  board: toFast(board),
+  noHold: !view.canHold,
+  lockAt,
+  msPerPiece,
+});
