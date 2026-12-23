@@ -1,5 +1,6 @@
 import { emptyBoard, HEIGHT, TYPES, WIDTH } from "./board";
 import type { Board, Cell, Tetromino } from "./board";
+import { defaultOptions } from "./incoming";
 
 /** A fixed starting point for a puzzle. State fields mirror GameState. */
 export type Position = {
@@ -24,7 +25,7 @@ const linesOf = (packet: number | { later: number }) =>
   typeof packet === "number" ? packet : packet?.later;
 
 /** What the board does not show: the chain, and the garbage on its way. */
-export function conditions({ b2b = -1, combo = -1, incoming = [] }: Position) {
+export function conditions({ b2b = -1, combo = -1, incoming = [], opener }: Position) {
   const sum = (later: boolean) =>
     incoming
       .filter((packet) => (typeof packet !== "number") === later)
@@ -34,8 +35,12 @@ export function conditions({ b2b = -1, combo = -1, incoming = [] }: Position) {
   const texts: string[] = [];
   if (b2b > 0) texts.push(`Back-to-back chain: ${b2b}`);
   if (combo > 0) texts.push(`Combo: ${combo}`);
-  if (ready) texts.push(`${lines(ready)} ready to rise unless this piece clears a line`);
+  const { garbageCap } = defaultOptions();
+  const rise = ready > garbageCap ? `, ${garbageCap} of them rise` : " to rise";
+  if (ready) texts.push(`${lines(ready)} ready${rise} unless this piece clears a line`);
   if (later) texts.push(`${lines(later, ready ? " more" : "")} on the way`);
+  if (opener && incoming.length)
+    texts.push("Opener phase: attack cancels double when more garbage than that is waiting");
   return texts;
 }
 

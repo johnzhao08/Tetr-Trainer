@@ -166,7 +166,7 @@ function reached({ cheese, ends }: Seen, board: FastBoard, lines: number) {
 }
 
 /** Pieces the run still has room for, this one included. */
-function piecesLeft({ ends, msPerPiece }: Seen) {
+export function piecesLeft({ ends, msPerPiece }: Pick<Seen, "ends" | "msPerPiece">) {
   const { pieces = Infinity, ms = Infinity } = ends ?? {};
   return Math.max(1, Math.min(pieces, 1 + Math.floor(ms / msPerPiece)));
 }
