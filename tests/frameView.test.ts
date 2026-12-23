@@ -23,7 +23,7 @@ describe("frame view", () => {
     expect(frameChanged(before, frameView(g))).toBe(true);
   });
   it("sees a bot placement that changes neither piece nor garbage", () => {
-    const g = new Game(1, defaultSettings(), { bot: { seed: 3, pps: 4, skill: 0 } });
+    const g = new Game(1, defaultSettings(), { bot: { seed: 3, pps: 4, rank: "D" } });
     const before = frameView(g);
     g.tick(300);
     expect(g.state.active).toBe(before.active);
@@ -40,7 +40,7 @@ describe("frame view", () => {
     expect(Math.max(...steps)).toBeLessThanOrEqual(MAX_STEP_MS);
     expect(steps.reduce((a, b) => a + b, 0)).toBe(10000);
     // Stepping in chunks matches one big tick.
-    const mk = () => new Game(1, defaultSettings(), { bot: { seed: 3, pps: 4, skill: 1 } });
+    const mk = () => new Game(1, defaultSettings(), { bot: { seed: 3, pps: 4, rank: "S" } });
     const a = mk();
     const b = mk();
     a.tick(10000);

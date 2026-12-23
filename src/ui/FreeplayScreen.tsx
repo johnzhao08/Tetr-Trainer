@@ -17,6 +17,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useBotPlanner } from "./useBotPlanner";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -65,6 +66,7 @@ export function FreeplayScreen({
   } = useTrainer(session, {
     pps: pressure === "slow" ? SLOW_ROOM_PPS : undefined,
   });
+  useBotPlanner(session);
   const arena = useRef<HTMLDivElement>(null);
   const [showStats, setShowStats] = useState(false);
   const [saveGames, setSaveGames] = useState(readSavePref);
@@ -164,7 +166,7 @@ export function FreeplayScreen({
                 {!state.hold && <span className="empty-hold">Empty</span>}
               </div>
               <div className={meter ? "board-wrap with-meter" : "board-wrap"}>
-                {meter && <IncomingMeter state={state} />}
+                {meter && <IncomingMeter state={state} now={session.elapsedMs} />}
               <div className="board-frame">
                 <BoardCanvas
                   board={state.board}
