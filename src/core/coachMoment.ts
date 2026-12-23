@@ -8,6 +8,19 @@ import type { MomentResult } from "./harvest";
 import { validatePosition } from "./position";
 import type { Position } from "./position";
 import type { PuzzleDef } from "./puzzle";
+import { DEFAULT_OPTIONS } from "./search";
+import type { Fact } from "./verdict";
+
+/** How the run ends, when that decides what the best move is. */
+function ending({ ends }: CoachEntry["view"], kind: Fact["kind"]) {
+  const { pieces = Infinity, lines, garbage } = ends ?? {};
+  if (kind === "finish") {
+    if (lines !== undefined) return ` The run ends after ${lines} more ${lines === 1 ? "line" : "lines"}.`;
+    return ` The run ends once ${garbage ? "the garbage is gone" : "no gap is left"}.`;
+  }
+  if (pieces > DEFAULT_OPTIONS.depth) return "";
+  return pieces === 1 ? " The run ends with it." : ` The run ends after ${pieces} pieces.`;
+}
 
 /** Null when the coach had nothing to say about the placement. */
 export function puzzleFromMoment(
@@ -32,7 +45,7 @@ export function puzzleFromMoment(
     id,
     title: `Fix a mistake: ${inline(FACT_LABELS[kind])}`,
     themes: [...new Set(verdict.facts.map((fact) => FACT_LABELS[fact.kind]))],
-    prompt: "Find the better move for this piece. You may hold it.",
+    prompt: `Find the better move for this piece. You may hold it.${ending(view, kind)}`,
     hint: FACT_TIPS[kind],
     explanation: `In ${drillTitle}: ${said.did} Better: ${inline(said.instead)}. ${said.why}`,
     position,
