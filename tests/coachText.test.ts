@@ -30,7 +30,7 @@ it("names clears", () => {
 it("says where to put a piece, in columns 1 to 10", () => {
   const moves = [O, move("I", 8, {}, 1), move("I", -1, {}, 1),
     move("L", 1, { held: true }), tsd, { ...tsd, held: true }];
-  expect(moves.map(placeText)).toEqual([
+  expect(moves.map((m) => placeText(m))).toEqual([
     "Put the O in columns 1 to 2",
     "Put the I in column 10",
     "Put the I in column 1",
@@ -54,7 +54,7 @@ it("tells apart the ways a piece can stand in the same columns", () => {
   const mine = move("J", 8, {}, 1);
   const better = move("J", 9, {}, 3);
   expect(say({ kind: "hole", cells: 2 }, [mine], [better], true).instead)
-    .toBe("Put the J in columns 9 to 10, upright with the hook at the bottom, tucked under the blocks above");
+    .toBe("Put the J in columns 9 to 10, upright with the hook at the bottom, tucked under the overhang");
 });
 
 it("says nothing without facts", () => {

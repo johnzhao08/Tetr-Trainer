@@ -71,6 +71,8 @@ export type GameState = {
   usedHold: boolean;
   // What hold had before this turn's hold; null when it was empty or unused.
   holdBefore: Tetromino | null;
+  /** Pieces dealt from whole bags, to tell them from a queue set by hand. */
+  dealt: number;
   status: "playing" | "paused" | "over";
   seed: number;
   pieces: number;
@@ -256,6 +258,7 @@ export class Game {
       canHold: true,
       usedHold: false,
       holdBefore: null,
+      dealt: 0,
       status: "playing",
       seed: seed >>> 0,
       pieces: 0,
@@ -298,6 +301,7 @@ export class Game {
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
       this.state.queue.push(...bag);
+      this.state.dealt += bag.length;
     }
   }
   private spawnNext(type?: Tetromino) {

@@ -1,7 +1,7 @@
 // Compares a placement with the best line the search finds and names what
 // makes the better line better.
-import { TYPES } from "./board";
-import type { Tetromino } from "./board";
+import { cells, TYPES } from "./board";
+import type { Piece, Tetromino } from "./board";
 import { BOARD_FEATURES, boardFeatures } from "./features";
 import { lockFast } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
@@ -18,8 +18,17 @@ export type Fact =
   | { kind: "tanked"; lines: number; cancelled: number }
   | { kind: "brokeB2b"; chain: number }
   | { kind: "wastedT"; at: number | null }
-  /** `added` is false when the hole was already covered that deep. */
-  | { kind: "buriedHole"; rows: number; best: number; added: boolean }
+  /**
+   * `added` is false when the hole was already covered that deep, `cleared` is
+   * the garbage rows the better move clears.
+   */
+  | {
+      kind: "buriedHole";
+      rows: number;
+      best: number;
+      added: boolean;
+      cleared: number;
+    }
   | { kind: "smallClear"; lines: number; attack: number }
   | { kind: "hole"; cells: number }
   | { kind: "noFit"; types: Tetromino[] }
@@ -31,6 +40,8 @@ export type Verdict = {
   mine: Line;
   loss: number;
   facts: Fact[];
+  /** The better landing lies under other blocks, so it cannot be dropped in. */
+  tucked: boolean;
 };
 
 /** A line scoring below this has topped out. */
@@ -106,7 +117,8 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   const less = above(bestBoard);
   if (rows > 0 && less < rows) {
     const added = rows > above(state.board);
-    facts.push({ kind: "buriedHole", rows, best: less, added });
+    const cleared = their.garbage;
+    facts.push({ kind: "buriedHole", rows, best: less, added, cleared });
   }
   if (small(my) && !small(their))
     facts.push({ kind: "smallClear", lines: my.lines, attack: my.attack });
@@ -128,6 +140,9 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   return facts;
 }
 
+const underBlocks = ({ rows }: FastBoard, piece: Piece) =>
+  cells(piece).some(([x, y]) => rows.some((row, i) => i > y && (row >> x) & 1));
+
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
   state: SearchState,
@@ -140,7 +155,8 @@ function compare(
   const best = top && top.score > mine.score ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
-  return { index, best, mine, loss: best.score - mine.score, facts };
+  const tucked = underBlocks(state.board, best.moves[0].piece);
+  return { index, best, mine, loss: best.score - mine.score, facts, tucked };
 }
 
 /** How `placement` compares with the best line found from the same view. */

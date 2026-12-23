@@ -104,7 +104,7 @@ it("reports a covered garbage hole", () => {
   expect(facts(mine, best, DIG)).toEqual([
     { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 },
   ]);
-  const dig = line(1, move(piece("I", 8, 2, 1), { lines: 1, garbage: 1 }));
+  const dig = line(1, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }));
   expect(facts(mine, dig, DIG)).toContainEqual(
     { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
   // Both leave the hole covered just as deep.
