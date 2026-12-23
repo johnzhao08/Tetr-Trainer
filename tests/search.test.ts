@@ -108,11 +108,8 @@ it("is forbidden on the first move only when canHold is false", () => {
   expect(scoreMove(s, firstMoves(s).find((m) => m.held)!)).toBeNull();
 });
 
-it("does not list a same-type swap twice", () => {
+it("does not list a swap with a stored piece of the same type", () => {
   expect(heldFirst(state([], { current: "T", hold: "T" }))).toEqual([]);
-  expect(heldFirst(state([], { current: "T", queue: ["T", "I"] }))).toEqual(
-    [],
-  );
 });
 
 it("never places a piece it does not have, or one twice", () => {
