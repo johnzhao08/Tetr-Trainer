@@ -79,13 +79,18 @@ describe("a saved coach moment", () => {
     const entry = entries[0];
     const prompt = (ends?: CoachEntry["view"]["ends"], ...kinds: "finish"[]) => {
       const facts = [...kinds.map((kind) => ({ kind, at: 0 })), ...entry.verdict!.facts];
-      const seen = { ...entry, view: { ...entry.view, ends }, verdict: { ...entry.verdict!, facts } };
+      const seen = { ...entry, msPerPiece: 800, view: { ...entry.view, ends }, verdict: { ...entry.verdict!, facts } };
       return puzzleFromMoment(seen, "c", "Drill")!.prompt.split("You may hold it.")[1];
     };
     expect(prompt()).toBe("");
     expect(prompt({ pieces: 40 })).toBe("");
     expect(prompt({ pieces: 1 })).toBe(" The run ends with it.");
     expect(prompt({ pieces: 6 })).toBe(" The run ends after 6 pieces.");
+    // The coach counts the pieces that still fit into the time.
+    expect(prompt({ ms: 60_000 })).toBe("");
+    expect(prompt({ ms: 3200 })).toBe(" At your speed, time runs out after 5 pieces.");
+    expect(prompt({ ms: 700 })).toBe(" At your speed, time runs out after it.");
+    expect(prompt({ ms: 3200, pieces: 2 })).toBe(" The run ends after 2 pieces.");
     expect(prompt({ garbage: true })).toBe("");
     expect(prompt({ garbage: true }, "finish")).toBe(" The run ends once the garbage is gone.");
     expect(prompt({ clean: true, pieces: 3 }, "finish")).toBe(" The run ends once no gap is left.");
@@ -109,9 +114,12 @@ describe("a saved coach moment", () => {
     // A small clear on the way is worth naming: it is the answer.
     expect(hint(payoff(1), { lines: 1, piece: { ...piece, type: "J" } }, triple))
       .toBe("There is a single on the board right now.");
-    expect(hint({ kind: "wastedT", at: null, kept: false }, {})).toBe("Play another piece here and save the T for a spin.");
-    expect(hint({ kind: "brokeB2b", chain: 3 }, {})).toBe("Leave the lines for now, so that the chain goes on.");
-    expect(hint({ kind: "smallClear", lines: 1, attack: 0 }, {})).toBe(FACT_TIPS.smallClear);
+    const wasted = (kept: boolean) => hint({ kind: "wastedT", at: 1, kept }, {}, triple);
+    expect(wasted(true)).toBe("Play another piece here and save the T for a spin.");
+    // Then this T is not the one that spins.
+    expect(wasted(false)).toBe("Get ready for a T-spin triple on your 2nd piece.");
+    expect(hint({ kind: "brokeB2b", chain: 3, at: null }, {})).toBe("Leave the lines for now, so that the chain goes on.");
+    expect(hint({ kind: "smallClear", lines: 1, attack: 0, at: 1 }, {}, triple)).toBe(FACT_TIPS.smallClear);
   });
 
   it("keeps two moments apart that only look alike", () => {
@@ -167,6 +175,14 @@ describe("a saved coach moment", () => {
     expect(conditions({ rows: [], queue: ["T"], combo: 2, incoming: [{ later: 1 }] }))
       .toEqual(["Combo: 2", "1 garbage line on the way"]);
     expect(conditions({ rows: [], queue: ["T"] })).toEqual([]);
+    // Two things that change what the best move is.
+    const opener = { rows: [], queue: ["T" as const], opener: true as const };
+    expect(conditions(opener)).toEqual([]);
+    expect(conditions({ ...opener, incoming: [6, 6, { later: 8 }] })).toEqual([
+      "12 garbage lines ready, 8 of them rise unless this piece clears a line",
+      "8 more garbage lines on the way",
+      "Opener phase: attack cancels double when more garbage than that is waiting",
+    ]);
     expect(def.explanation).toContain("Survive a spike");
     expect(def.noMirror).toBe(true);
     expect(goalLabel(def.goal)).toBe("The coach's move, or one just as good");

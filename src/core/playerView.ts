@@ -47,8 +47,12 @@ export type RunEnd = {
   timeMs?: number;
   garbage?: true;
   clean?: true;
-  /** What the run is scored on, when that is not attack or reaching the goal. */
-  scores?: "holes" | "chain";
+  /**
+   * What the run is scored on, when that is not attack or reaching the goal:
+   * gaps, the longest chain, chains broken, or T-spin doubles. "other" is for
+   * what the coach has no view on.
+   */
+  scores?: "holes" | "chain" | "breaks" | "tsd" | "other";
 };
 
 function leftOf(end: RunEnd, { pieces, lines }: GameState, now: number): PlayerView["ends"] {
@@ -176,8 +180,8 @@ function viewOf(
   };
 }
 
-/** What the search needs, plus what only the verdict on a move looks at. */
-export type Seen = SearchState & Pick<PlayerView, "cheese" | "ends">;
+/** What the search needs, plus how the run ends. */
+export type Seen = SearchState & Pick<PlayerView, "ends">;
 
 /** A search from this view whose first lock lands at the real lock time. */
 export const toSearch = (

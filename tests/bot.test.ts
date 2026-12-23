@@ -99,8 +99,19 @@ describe("bot play", () => {
   it("digs garbage it receives when it cannot clear", () => {
     const b = make("X", 2, 1);
     b.receive(2);
-    b.advance(6000);
-    expect(botPending(b.state)).toBe(0);
+    const rows = [];
+    for (let i = 0; i < 20; i++) rows.push(run(b, 1).state.board.filter((r) => r.includes("X")).length);
+    // Both lines land under the stack, and later pieces dig into them.
+    expect([Math.max(...rows), botPending(b.state)]).toEqual([2, 0]);
+    expect(rows.at(-1)).toBeLessThan(2);
+  });
+  it("lands garbage that is due at the very moment of its piece", () => {
+    // Its 7th piece is due at 6250 ms, which 7000 / 1.12 misses by a hair.
+    const b = make("X", 1, 1.12);
+    b.advance(5917);
+    b.receive(5, 5917);
+    b.advance(6250 - 5917);
+    expect([b.state.pieces, botPending(b.state)]).toEqual([7, 0]);
   });
   it("tops out under heavy garbage", () => {
     const b = make("B", 3, 1);
@@ -514,6 +525,29 @@ describe("bot review fixes", () => {
     expect(s.endReason).toBe("opponentKO");
     expect(s.metrics().timeMs).toBeCloseTo(s.elapsedMs, 6);
     expect(s.elapsedMs).toBeGreaterThan(lockMs + 400);
+  });
+  it("still plays the frame on which the bot tops out in freeplay", () => {
+    const knockout = (ms: number) => {
+      // The player's piece lands on the first frame and locks at 500 ms.
+      const g = new Game(1, defaultSettings(), { gravity: 30,
+        lockDelayMs: 500 - 1000 / 60, bot: { seed: 1, rank: "D", pps: 2 } });
+      g.state.bot!.board[21][4] = "X"; // So its first piece, at 500 ms, is its last.
+      g.tick(ms);
+      return [g.state.bot!.alive, g.state.pieces];
+    };
+    expect(knockout(499)).toEqual([true, 0]);
+    expect(knockout(501)).toEqual([false, 1]);
+    expect(knockout(500)).toEqual([false, 1]);
+  });
+  it("plays that frame when the tick and the knockout miss it by a hair", () => {
+    // The 7th bot piece is due at 6250 ms, but 7000 / 1.12 is a hair less.
+    const g = new Game(1, defaultSettings(), { gravity: 30,
+      lockDelayMs: 6250 - 1000 / 60, bot: { seed: 1, rank: "D", pps: 1.12 } });
+    g.tick(6000);
+    expect(g.state.pieces).toBe(0);
+    g.state.bot!.board[21][4] = "X";
+    g.tick(250 - 5e-7);
+    expect([g.state.bot!.alive, g.state.pieces, g.elapsedMs]).toEqual([false, 1, 6250]);
   });
   it("names the calibrated bot in the intro", () => {
     const label = botLabel({ rank: "B", pps: 1.07 });
