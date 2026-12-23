@@ -4,6 +4,7 @@ import type { Rank } from "./curriculum";
 import { evaluateGate, METRIC_INFO, SPIN_PREFIX } from "./progress";
 import type { Gate, MetricId, Progress } from "./progress";
 import { nextRank, RANK_NUMBERS } from "./rankGoals";
+import type { RankNumbers } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
 export type Start = { kind: "drill"; id: string; atPace?: true } | { kind: "spin"; tier?: string };
@@ -52,15 +53,17 @@ function goalText(gates: Gate[]): string {
   const [{ drillId, metric, target, over, minPps, failedAs }] = gates;
   const match = drillId === "spar";
   if (metric === "win")
-    return over === "best" ? "Win a match against the bot"
-      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} matches against the bot`;
+    return over === "best" ? 'Win a "Spar" match against the bot'
+      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} "Spar" matches against the bot`;
   const text = gates.map((g) => PHRASES[g.metric]!(g.target)).join(" and ");
   // Slower runs are left out of the average.
   const speed = minPps === undefined ? "" : ` at ${minPps} or more pieces per second`;
-  const runs = match ? "matches" : failedAs === undefined ? "finished runs" : "runs";
+  const runs = match ? '"Spar" matches' : failedAs === undefined ? "finished runs" : "runs";
   const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${runs}`;
   const fails = failedAs === undefined ? "" : `. A run that fails counts as ${failedAs}${failedAs ? "x" : ""}`;
-  return `${text[0].toUpperCase()}${text.slice(1)}, ${span}${speed}${fails}`;
+  // Such as wasted T pieces in a match that ended before the first one.
+  const gaps = match && metric !== "app" ? ". Matches with nothing to measure are left out" : "";
+  return `${text[0].toUpperCase()}${text.slice(1)}, ${span}${speed}${fails}${gaps}`;
 }
 
 function level(title: string, ...gates: Gate[]): SkillLevel {
@@ -134,28 +137,42 @@ export type Check = { label: string; value: number | null; target: number; progr
 export type LevelStatus = { passed: boolean; checks: Check[] };
 export type SkillStatus = { levels: LevelStatus[]; current: number; done: boolean };
 
-function checksFor(l: SkillLevel, progress: Progress): { met: boolean; check: Check }[] {
+function checksFor(l: SkillLevel, progress: Progress): Check[] {
   if ("gates" in l)
     return l.gates.map((gate) => {
       const s = evaluateGate(progress, gate);
       const label = METRIC_INFO[gate.metric].label;
-      return { met: s.met, check: { label, value: s.value, target: gate.target, progress: s.progress } };
+      return { label, value: s.value, target: gate.target, progress: s.progress };
     });
   return l.tiers.map((id) => {
     const s = tierStatus(progress, id);
     const share = s.passed ? 1 : Math.min(s.solved / TIER_PASS, s.tries / TIER_TRIES);
     const label = TIERS.find((t) => t.id === id)!.title;
-    return { met: s.passed, check: { label, value: s.solved, target: TIER_PASS, progress: share } };
+    return { label, value: s.solved, target: TIER_PASS, progress: share };
   });
+}
+
+/**
+ * Whether the level was met after any saved run, so that harder practice in the
+ * same drill cannot take it away. The gates of a level share a drill and have
+ * to be met together; spin tiers are passed one by one.
+ */
+function everMet(l: SkillLevel, progress: Progress): boolean {
+  const after = (drillId: string, met: (then: Progress) => boolean) => {
+    const runs = progress.sessions.filter((s) => s.drillId === drillId);
+    return runs.some((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
+  };
+  if ("gates" in l)
+    return after(l.gates[0].drillId, (then) => l.gates.every((g) => evaluateGate(then, g).met));
+  return l.tiers.every((id) => after(SPIN_PREFIX + id, (then) => tierStatus(then, id).passed));
 }
 
 /** A level counts only when the levels before it are passed. */
 export function skillStatus(skill: Skill, progress: Progress): SkillStatus {
   let open = true;
   const levels = skill.levels.map((l) => {
-    const results = checksFor(l, progress);
-    open &&= results.every((r) => r.met);
-    return { passed: open, checks: results.map((r) => r.check) };
+    open &&= everMet(l, progress);
+    return { passed: open, checks: checksFor(l, progress) };
   });
   const first = levels.findIndex((l) => !l.passed);
   return { levels, current: first < 0 ? levels.length - 1 : first, done: first < 0 };
@@ -219,12 +236,9 @@ export function activeSkills(skills: Skill[], progress: Progress) {
 
 /**
  * For a finished match: the skill whose number is furthest from the next rank's,
- * as a share of the way from the player's rank. Null when all are reached. With
- * no rank between (D, C and X+), a miss is a share of the number itself.
+ * as a share of the way from B to X+. Null when all are reached.
  */
 export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Rank): string | null {
-  const own = numbers(atLeastB(rank));
-  const top = own.rank === nextRank(rank);
   let worst: string | null = null;
   let furthest = 0;
   for (const skill of skillsFor(rank)) {
@@ -236,9 +250,9 @@ export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Ra
     const sign = METRIC_INFO[metric].better === "higher" ? 1 : -1;
     const missing = (target - you) * sign;
     if (missing <= 1e-9) continue;
-    // Some ranks share a number: any miss then counts as the whole way.
-    const step = (target - own[metric as keyof typeof own & MetricId]) * sign;
-    const gap = top ? missing / target : step > 0 ? Math.min(1, missing / step) : 1;
+    // The same scale for all: steps between two ranks are uneven, and some are 0.
+    const at = (r: Rank) => numbers(r)[metric as keyof RankNumbers & MetricId];
+    const gap = missing / Math.abs(at("X+") - at("B"));
     if (gap > furthest + 1e-9) {
       furthest = gap;
       worst = skill.id;

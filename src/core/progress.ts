@@ -392,9 +392,13 @@ const isSpin = (s: SessionRecord) => s.drillId.startsWith(SPIN_PREFIX);
 function capSessions(sessions: SessionRecord[]): SessionRecord[] {
   return stripOldReplays(capCounts(sessions));
 }
+/** A goal can ask for one good run, so each drill's best by these outlives the caps. */
+const KEPT_BESTS: readonly MetricId[] = ["timeMs", "win"];
+
 function capCounts(sessions: SessionRecord[]): SessionRecord[] {
   const seen = new Map<string, number>();
   const keep = new Set<SessionRecord>();
+  const bests = new Map<string, { run: SessionRecord; value: number }>();
   const drills: SessionRecord[] = [];
   const spins: SessionRecord[] = [];
   let free = 0;
@@ -407,7 +411,16 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
     const count = seen.get(s.drillId) ?? 0;
     seen.set(s.drillId, count + 1);
     if (count < MAX_PER_DRILL) (isSpin(s) ? spins : drills).push(s);
+    if (isSpin(s) || !s.completed || s.assisted) continue;
+    for (const metric of KEPT_BESTS) {
+      const value = s.metrics[metric];
+      const key = `${metric} ${s.drillId}`;
+      const best = bests.get(key)?.value ?? null;
+      if (value !== undefined && (best === null || bestOf([best, value], metric) !== best))
+        bests.set(key, { run: s, value });
+    }
   }
+  for (const { run } of bests.values()) keep.add(run);
   for (const s of drills.slice(0, MAX_TOTAL)) keep.add(s);
   for (const s of spins.slice(0, MAX_SPIN)) keep.add(s);
   return sessions.filter((s) => keep.has(s));
@@ -543,7 +556,7 @@ export function recentAverage(
   n: number,
 ): number | null {
   if (!(n >= 1)) return null;
-  const runs = sessionsFor(p, drillId).filter((s) => s.completed);
+  const runs = sessionsFor(p, drillId).filter((s) => s.completed && !s.assisted);
   return averageOf(pick(runs.slice(0, Math.floor(n)), metric, true));
 }
 

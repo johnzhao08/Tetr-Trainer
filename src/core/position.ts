@@ -19,13 +19,15 @@ export type Position = {
   incoming?: (number | { later: number })[];
   /** The next piece is still in the opener phase: its attack cancels double. */
   opener?: true;
+  /** What attack is multiplied by late in a match; 1 when left out. */
+  multiplier?: number;
 };
 
 const linesOf = (packet: number | { later: number }) =>
   typeof packet === "number" ? packet : packet?.later;
 
 /** What the board does not show: the chain, and the garbage on its way. */
-export function conditions({ b2b = -1, combo = -1, incoming = [], opener }: Position) {
+export function conditions({ b2b = -1, combo = -1, incoming = [], opener, multiplier = 1 }: Position) {
   const sum = (later: boolean) =>
     incoming
       .filter((packet) => (typeof packet !== "number") === later)
@@ -41,6 +43,7 @@ export function conditions({ b2b = -1, combo = -1, incoming = [], opener }: Posi
   if (later) texts.push(`${lines(later, ready ? " more" : "")} on the way`);
   if (opener && incoming.length)
     texts.push("Opener phase: attack cancels double when more garbage than that is waiting");
+  if (multiplier >= 1.05) texts.push(`Late in the match: attack counts ${multiplier.toFixed(1)} times`);
   return texts;
 }
 
@@ -90,5 +93,6 @@ export function validatePosition(p: Position): string[] {
   if (p.hold && !TYPES.includes(p.hold)) errors.push("Bad hold piece");
   if (p.incoming?.map(linesOf).some((n) => !Number.isInteger(n) || n < 1))
     errors.push("Incoming garbage must be positive whole numbers");
+  if (p.multiplier !== undefined && !(p.multiplier >= 1 && p.multiplier < 100)) errors.push("Bad multiplier");
   return errors;
 }

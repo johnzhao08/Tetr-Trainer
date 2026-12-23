@@ -5,7 +5,7 @@ import type { AskBest } from "./useCoach";
 
 /**
  * The best move on screen, and the key that asks for it. Without `ask` the key
- * does nothing. `onShown` runs once an answer is actually put on screen.
+ * does nothing. `onShown` runs once an answer has been drawn on screen.
  */
 export function useBestMove(game: Game, ask: AskBest | undefined, onShown: () => void) {
   const [hint] = useState(() => new BestMoveHint());
@@ -19,10 +19,14 @@ export function useBestMove(game: Game, ask: AskBest | undefined, onShown: () =>
     redraw();
     if (!ticket) return;
     void ask(ticket.view, ticket.msPerPiece).then((best) => {
-      if (!hint.answer(game.state, ticket, best)) return;
-      onShown();
-      redraw();
+      if (hint.answer(game.state, ticket, best)) redraw();
     });
-  }, [ask, game, hint, onShown]);
-  return { best: hint.visible(game.state), press };
+  }, [ask, game, hint]);
+  const best = hint.visible(game.state);
+  // Not when the answer arrives: a drop or a pause may still come before it is drawn.
+  const shown = best !== null;
+  useEffect(() => {
+    if (shown) onShown();
+  }, [shown, onShown]);
+  return { best, press };
 }
