@@ -7,6 +7,7 @@ import { reviewDig, withDig } from "./dig";
 import type { DrillReview } from "./dig";
 import { footprint } from "./fastMoves";
 import { Game } from "./game";
+import { defaultOptions } from "./incoming";
 import type { Placement } from "./game";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
@@ -219,7 +220,7 @@ class PuzzleGame extends Game {
     private readonly position?: Position,
     allowHold = true,
   ) {
-    super(seed, settings);
+    super(seed, settings, { ...defaultOptions(), openerPhase: position?.opener ? 1 : 0 });
     this.noHold = !allowHold;
     // Game.restart runs before these fields exist; run it again now.
     this.restart(seed);
@@ -238,7 +239,9 @@ class PuzzleGame extends Game {
     s.hold = p.hold ?? null;
     s.b2b = p.b2b ?? -1;
     s.combo = p.combo ?? -1;
-    for (const lines of p.incoming ?? []) this.receive(lines, 0);
+    for (const packet of p.incoming ?? [])
+      if (typeof packet === "number") this.receive(packet, 0);
+      else this.receive(packet.later, Infinity);
     if (collides(s.board, s.active!)) {
       s.active = null;
       s.status = "over";
