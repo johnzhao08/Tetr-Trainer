@@ -122,6 +122,10 @@ it("names a clear and its attack, and stops after garbage rises", () => {
   expect(steps[0].text).toBe(
     "Put the I in columns 1 to 4. Clears a single, worth 1 line of attack.");
   expect(steps[1].board[0].every((c) => c === null)).toBe(true);
+  // A dig drill pushes a new row in for the one that cleared, while it has any.
+  const dig = (left: number) => lineBoards({ ...view, cheese: { rows: 1, left } },
+    { score: 0, moves: [moves[0], up(-1), up(0)] });
+  expect([dig(4).length, dig(0).length]).toEqual([1, 3]);
 });
 
 it("leaves out drills whose rules forbid the advice", () => {

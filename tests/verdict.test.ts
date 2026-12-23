@@ -65,6 +65,49 @@ it("reports a payoff missed within the next pieces", () => {
   expect(kinds(later, quadAt(2))).toEqual([]);
 });
 
+it("promises only what the hole of new garbage cannot change", () => {
+  // Four rows ready for an I in column 10, and one garbage line on its way.
+  const ready = Array<string>(4).fill("JJJJJJJJJ.");
+  const input = (rows: string[], lines: number) => view(rows, { current: "O", hold: "Z",
+    queue: ["I", "J", "L", "S", "T"], incoming: lines ? [{ lines, readyAt: 0 }] : [] });
+  const cover = put(piece("O", 8, 4));
+  const quad = judge(input(ready, 1), cover, 500)!;
+  // With the hole under the well the I sinks and clears the new row as well.
+  expect(quad.facts[0]).toMatchObject({ kind: "payoff", at: 1, attack: 4 });
+  expect([quad.best.moves.length, quad.more]).toEqual([2, true]);
+  const dry = judge(input(ready, 0), cover, 500)!;
+  expect([dry.best.moves.length, dry.more]).toEqual([6, false]);
+  // Any other piece on one cell of the floor could end up somewhere else.
+  const wait = move(O, { tanked: 1 });
+  const early = line(0, move(FLAT_I), move(FLAT_I));
+  const after = (p: Piece, spin: LineMove["spin"] = null) =>
+    kinds(early, line(3, wait, move(p, { attack: 5, lines: 3, spin })));
+  // After the rise the floor is at y = 1.
+  expect(after(piece("L", 7, 2, 3))).toEqual([]);
+  expect(kinds(early, line(3, move(O), move(piece("L", 7, 1, 3), { attack: 5 }))))
+    .toEqual(["payoff"]);
+  // On two cells it stays where it was, whatever the hole.
+  expect(after(piece("O", 4, 1))).toEqual(["payoff"]);
+  // Flat on the floor a hole can still open a corner beside a T.
+  expect(after(piece("T", 4, 1))).toEqual(["payoff"]);
+  expect(after(piece("T", 4, 1), "mini")).toEqual([]);
+  // The spin of a wasted T may not come either, so it is not promised.
+  const spun = move(piece("T", 8, 2, 1), { spin: "full", lines: 2 });
+  expect(facts(line(0, move(T)), line(1, wait, spun)))
+    .toEqual([{ kind: "wastedT", at: null, kept: false }]);
+});
+
+it("knows that a dig drill pushes new rows in", () => {
+  const rows = ["XXXXX.XXXX", "XXXXXXXXX."];
+  const flat = line(0, move(piece("Z", 0, 2)));
+  const digs = line(2, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }),
+    move(piece("I", 4, 1, 1), { attack: 5, lines: 3 }));
+  expect(kinds(flat, digs, rows)).toEqual(["payoff", "hole"]);
+  // The row it clears is replaced by one with a hole nobody knows.
+  expect(kinds(flat, digs, rows, { cheese: { rows: 2, left: 3 } })).toEqual([]);
+  expect(kinds(flat, digs, rows, { cheese: { rows: 2, left: 0 } })).toEqual(["payoff", "hole"]);
+});
+
 it("reports garbage that rose when it could have been held back", () => {
   const mine = (tanked: number) => line(0, move(O, { tanked }));
   const best = line(1, move(FLAT_I, { cancelled: 2, lines: 2 }));
