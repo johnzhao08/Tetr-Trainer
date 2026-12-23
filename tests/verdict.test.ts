@@ -409,6 +409,16 @@ it("calls no attack missed when my plan makes more in all", () => {
     .toEqual([["payoff"], ["payoff"], []]);
 });
 
+it("knows when my plan only puts an attack off", () => {
+  // A real match-survive position: my J releases the same Surge two pieces later.
+  const seen = view([".J........", ".J.I......", "JJZI......", "IZZI.SSZZ.", "IZ.ISSOOZZ",
+    "ILLL..OO.I", "OOSS....JI", ...Array<string>(3).fill("XX.XXXXXXX"), ...Array<string>(6).fill("XXXXXXX.XX")],
+  { current: "J", hold: "O", queue: ["L", "I", "T", "Z", "O"], b2b: 6, lockedAt: 600, openerPhase: 0 });
+  const v = judge(seen, put(piece("J", 7, 13)), 600)!;
+  expect(v.facts).toEqual([{ kind: "payoff", at: 1, attack: 7, mine: 0 }]);
+  expect(v.missed).toBe(0);
+});
+
 it("reports extra holes", () => {
   const mine = line(0, move(piece("S", 1, 0)));
   const extra = { kind: "hole", cells: 1 };
