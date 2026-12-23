@@ -31,10 +31,10 @@ const add = (p: Progress, drillId: string, metrics: Partial<Record<MetricId, num
   });
 
 // Renders the results screen for a finished quads run with the given progress.
-function results(progress: Progress, onNext?: (id: string) => void, def = quads): string {
+function results(progress: Progress, onNext?: (id: string) => void, def = quads, assisted = false): string {
   const session = new DrillSession(def, 1, defaultSettings());
   session.status = "complete";
-  const outcome: Outcome = { progress, priorBest: null, newBest: false, assisted: false, saved: true };
+  const outcome: Outcome = { progress, priorBest: null, newBest: false, assisted, saved: true };
   return strip(
     renderToString(
       createElement(DrillResults, {
@@ -83,6 +83,9 @@ describe("drill results actions", () => {
     const html = results(emptyProgress(), noop, room);
     expect(html).not.toContain("counts toward the gate");
     expect(html).toContain("Not passed yet. Finish one run to pass it.");
+    expect(results(emptyProgress(), noop, room, true)).toContain(
+      "Not passed yet. Finish one run without undo or retry from here to pass it.",
+    );
   });
 
   it("lists the drill's own gate on the results screen", () => {

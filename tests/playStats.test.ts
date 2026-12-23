@@ -41,6 +41,11 @@ describe("lasting holes", () => {
     const pieces = run(15, (j) => (j === 0 ? 0 : j < 4 ? 2 : 1));
     expect(playStats(pieces).lastingHoles).toBe(100);
   });
+  it("counts holes made one after the other once each", () => {
+    // One hole more after each of the first two placements: 2 holes, not 3.
+    const pieces = run(16, (j) => Math.min(j, 2));
+    expect(playStats(pieces).lastingHoles).toBe(100);
+  });
   it("leaves out placements with garbage rising in the next 14 pieces", () => {
     const pieces = run(20, (j) => (j >= 1 ? 1 : 0));
     // Garbage rises after placement 16, inside the window of placements 3 to 5.
@@ -88,7 +93,8 @@ describe("windows and totals", () => {
   const attacks = (list: number[]) => list.map((attack) => piece({ attack }));
   it("finds the most attack in any 7 placements", () => {
     expect(playStats(attacks([4, 0, 0, 0, 0, 0, 0, 4, 4])).best7).toBe(8);
-    expect(playStats(attacks([2, 3])).best7).toBe(5);
+    expect(playStats(attacks([2, 0, 0, 0, 0, 0, 3])).best7).toBe(5);
+    expect(playStats(attacks([2, 0, 0, 0, 0, 3])).best7).toBeUndefined();
   });
   it("finds the longest 10 placements, including the first piece's time", () => {
     const at = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17].map((n) => n * 500);
