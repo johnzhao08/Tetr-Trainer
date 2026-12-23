@@ -19,6 +19,8 @@ export function createJudge(
       asker
         .ask({ view, placement, msPerPiece })
         .then((reply) => reply && reply.verdict),
+    /** False while judging would hold up the page. */
+    offThread: asker.offThread,
     dispose: asker.dispose,
   };
 }

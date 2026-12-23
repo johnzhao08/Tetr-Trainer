@@ -24,6 +24,8 @@ export function useCoach(run: DrillRun): CoachReport {
   useEffect(() => {
     const current = judge.current;
     if (!current || busy.current) return;
+    // Judging takes too long to do it here during play; the results can wait.
+    if (!current.offThread() && run.session.status === "playing") return;
     const entry = run.coach.next();
     if (!entry) return;
     busy.current = true;

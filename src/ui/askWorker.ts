@@ -1,6 +1,8 @@
 export type AskWorker<Ask, Reply> = {
   /** Resolves to null only after `dispose`. */
   ask(ask: Ask): Promise<Reply | null>;
+  /** Whether a worker answers, and not the main thread. */
+  offThread(): boolean;
   dispose(): void;
 };
 
@@ -68,6 +70,7 @@ export function askWorker<Ask extends object, Reply>({
         pending.set(id, { ask, done });
         worker.postMessage({ ...ask, id });
       }),
+    offThread: () => worker !== null,
     dispose() {
       disposed = true;
       worker?.terminate();
