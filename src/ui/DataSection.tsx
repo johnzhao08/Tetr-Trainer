@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
-import { exportBackup, importBackup } from "../core/backup";
-import { emptyProgress } from "../core/progress";
+import { emptyData, exportBackup, importBackup } from "../core/backup";
 import type { Progress } from "../core/progress";
-import { emptyTraining, isTrainingEmpty } from "../core/training";
+import { isTrainingEmpty } from "../core/training";
 import type { Training } from "../core/training";
-import { emptyPuzzleStore, hasPuzzleData } from "../core/harvest";
+import { hasPuzzleData } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
 import type { Player } from "../core/player";
 import { readPlayer, readPuzzleStore, writeAll } from "./progressStorage";
@@ -157,12 +156,13 @@ export function DataSection({
         </button>
         {confirming ? (
           <>
-            <span>Delete all saved progress and training?</span>
+            <span>Delete all saved progress, training and your rank?</span>
             <button
               className="button danger"
               onClick={() => {
                 setConfirming(false);
-                apply(emptyProgress(), emptyTraining(), emptyPuzzleStore(), "Progress reset.");
+                const none = emptyData();
+                apply(none.progress, none.training, none.puzzles, "Progress reset.", none.player);
               }}
             >
               Yes, reset

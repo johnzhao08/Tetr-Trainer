@@ -82,10 +82,10 @@ describe("pace at the next rank", () => {
     expect(forPlayer(drill("flat-pace"), "S").targetPps).toBe(1.98);
     expect(forPlayer(drill("flat-pace"), "B").targetPps).toBe(1.27);
     expect(forPlayer(drill("flat-stack"), "S")).toBe(drill("flat-stack"));
-    // D and C share B's goals, and X+ keeps its own pace, so name the rank.
+    // The pace is B's for a D player and X+'s own at the top, so name the rank.
     const pacer = (rank: Rank) => constraintLines(forPlayer(drill("flat-pace"), rank))
       .find((text) => text.startsWith("Pacer"));
-    expect(pacer("D")).toContain("Pacer at 1.27 PPS, the average of A rank players.");
+    expect(pacer("D")).toContain("Pacer at 1.07 PPS, the average of B rank players.");
     expect(pacer("X+")).toContain("the average of X+ rank players.");
     expect(drill("flat-pace").summary).not.toContain("next rank");
   });

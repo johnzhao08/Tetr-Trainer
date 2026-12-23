@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportBackup, importBackup, restoreBoth } from "../src/core/backup";
+import { emptyData, exportBackup, importBackup, restoreBoth } from "../src/core/backup";
 import { emptyPuzzleStore } from "../src/core/harvest";
 import { chosenRank, loadPlayer, PLAYER_KEY, savePlayer } from "../src/core/player";
 import type { Player } from "../src/core/player";
@@ -64,6 +64,13 @@ describe("player in backups", () => {
     expect(restoreBoth(s, data)).toBe(true);
     expect(loadPlayer(s)).toEqual(picked);
     expect(importBackup(JSON.stringify({ ...old, player: { version: 9 } }))!.player).toBeNull();
+  });
+  it("forgets the picked rank on a reset, along with everything else", () => {
+    const s = memory();
+    savePlayer(s, picked);
+    expect(restoreBoth(s, emptyData())).toBe(true);
+    expect(loadPlayer(s)).toEqual(none);
+    expect(emptyData()).toEqual({ ...data, player: none });
   });
   it("rolls everything back when the player write fails", () => {
     const s = memory(PLAYER_KEY);

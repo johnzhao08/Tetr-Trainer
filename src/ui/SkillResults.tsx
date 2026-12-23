@@ -2,7 +2,7 @@
 import type { Rank } from "../core/curriculum";
 import { sessionsFor } from "../core/progress";
 import type { MetricId, Progress } from "../core/progress";
-import { atLeastB, goalRank, RANK_NUMBERS } from "../core/rankGoals";
+import { nextRank, RANK_NUMBERS } from "../core/rankGoals";
 import { levelFor, skillsFor, skillStatus, startFor, weakestArea } from "../core/skills";
 import type { Start } from "../core/skills";
 import { levelRows } from "./skillText";
@@ -53,7 +53,7 @@ export function WeakestArea({
   metrics: Partial<Record<MetricId, number>>;
   onStart?: (start: Start) => void;
 }) {
-  const next = goalRank(atLeastB(rank));
+  const next = nextRank(rank);
   const skill = skillsFor(rank).find((s) => s.id === weakestArea(metrics, rank));
   if (!skill) return <p>You reached every {next} number this match measured.</p>;
   const match = skill.levels[2];

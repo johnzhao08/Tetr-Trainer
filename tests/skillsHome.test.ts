@@ -96,6 +96,9 @@ describe("rank picker", () => {
     const picked = home(runs, "skills", "U");
     expect(picked).toContain("Your rank: U. Goals are what X players do.");
     expect(picked).toContain('<option value="U" selected="">U</option>');
+    const low = home(runs, "skills", "D");
+    expect(low).toContain("Your rank: D. Goals are what B players do.");
+    expect(low).toContain('<option value="D" selected="">D</option>');
   });
 });
 
@@ -165,8 +168,8 @@ describe("starting a skill", () => {
     expect(startFor(levels[1], emptyProgress())).toEqual({ kind: "drill", id: "match-dig", atPace: true });
     const dig = findDrill("match-dig")!.drill;
     expect(forPlayer(dig, "S", true).targetPps).toBe(1.98);
-    // D and C aim where B aims, the same as the goals.
-    expect(forPlayer(dig, "D", true).targetPps).toBe(1.27);
+    // D and C aim at B, the same as the goals.
+    expect(forPlayer(dig, "D", true).targetPps).toBe(1.07);
     expect(forPlayer(dig, "S").targetPps).toBeUndefined();
   });
   it("opens the first spin tier not yet passed", () => {
