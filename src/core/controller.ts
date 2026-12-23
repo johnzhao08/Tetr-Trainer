@@ -9,6 +9,8 @@ export interface Controller {
   readonly settings: Settings;
   readonly canUndo: boolean;
   readonly elapsedMs: number;
+  /** The clock garbage lands by, when `elapsedMs` leaves out undone time. */
+  readonly clock?: number;
   /** A change here forces a re-render (for example a drill finishing). */
   readonly phase?: string;
   keyDown(action: Action): void;
@@ -40,6 +42,9 @@ export function drillController(
     },
     get elapsedMs() {
       return session.elapsedMs;
+    },
+    get clock() {
+      return game.elapsedMs;
     },
     get phase() {
       return session.status;

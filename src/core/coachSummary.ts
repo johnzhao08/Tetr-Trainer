@@ -6,7 +6,7 @@ import type { DrillDef } from "./drill";
 import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
 import type { Line } from "./search";
-import { spot } from "./verdict";
+import { garbageRows, refill, spot } from "./verdict";
 import type { Fact, Verdict } from "./verdict";
 
 /** A loss up to this is as good as the best move. */
@@ -93,7 +93,8 @@ export type LineStep = { board: Board; piece: Piece; text: string };
 
 /**
  * The line one move at a time, each with the board it is played on. Risen
- * garbage has an unknown hole, so the list ends with the move that let it rise.
+ * garbage has an unknown hole, so the list ends with the move that let it rise,
+ * or that made a dig drill push new rows in.
  */
 export function lineBoards(view: PlayerView, line: Line): LineStep[] {
   const steps: LineStep[] = [];
@@ -104,6 +105,7 @@ export function lineBoards(view: PlayerView, line: Line): LineStep[] {
     steps.push({ board, piece: move.piece, text });
     if (move.tanked) break;
     board = lock(board, move.piece).board;
+    if (refill(view.cheese, garbageRows(toFast(board)))) break;
   }
   return steps;
 }

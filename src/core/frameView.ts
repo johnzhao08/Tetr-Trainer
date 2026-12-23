@@ -1,13 +1,15 @@
 import type { Controller } from "./controller";
 import { pendingLines } from "./incoming";
 
-type Source = Pick<Controller, "state" | "elapsedMs" | "phase">;
+type Source = Pick<Controller, "state" | "elapsedMs" | "clock" | "phase">;
 
 /** What the screen shows that changes between animation frames. */
 export type FrameView = {
   active: Source["state"]["active"];
   phase: Source["phase"];
   pending: number;
+  /** The part of `pending` that can land now. */
+  ready: number;
   /** Changes 20 times a second while a packet is getting ready to land. */
   filling: number;
   second: number;
@@ -16,18 +18,23 @@ export type FrameView = {
   botAlive: boolean;
 };
 
-export const frameView = (game: Source): FrameView => ({
-  active: game.state.active,
-  phase: game.phase,
+export function frameView(game: Source): FrameView {
+  const { active, incoming, bot } = game.state;
+  const now = game.clock ?? game.elapsedMs;
   // Opponent attacks change the garbage meter without moving the piece.
-  pending: pendingLines(game.state.incoming),
-  filling: game.state.incoming.some((entry) => entry.readyAt > game.elapsedMs)
-    ? Math.floor(game.elapsedMs / 50)
-    : -1,
-  second: Math.floor(game.elapsedMs / 1000),
-  botPieces: game.state.bot?.pieces ?? 0,
-  botAlive: game.state.bot?.alive ?? true,
-});
+  const pending = pendingLines(incoming);
+  const ready = pendingLines(incoming.filter((entry) => entry.readyAt <= now));
+  return {
+    active,
+    phase: game.phase,
+    pending,
+    ready,
+    filling: ready < pending ? Math.floor(now / 50) : -1,
+    second: Math.floor(game.elapsedMs / 1000),
+    botPieces: bot?.pieces ?? 0,
+    botAlive: bot?.alive ?? true,
+  };
+}
 
 /**
  * Longest stretch of game time simulated in one animation frame. A late frame
@@ -92,6 +99,7 @@ export const frameChanged = (a: FrameView, b: FrameView) =>
   a.active !== b.active ||
   a.phase !== b.phase ||
   a.pending !== b.pending ||
+  a.ready !== b.ready ||
   a.filling !== b.filling ||
   a.second !== b.second ||
   a.botPieces !== b.botPieces ||
