@@ -93,6 +93,9 @@ export type BotState = {
   plan: BotPlan | null;
 };
 
+/** Lines sent to the player at `at` on the game clock. */
+export type BotAttack = { lines: number; at: number };
+
 /** The match rules the bot shares with the player. */
 export type BotRules = Pick<
   GameOptions,
@@ -264,7 +267,7 @@ export class Bot {
     refill(s.bag, s);
     return collides(s.board, spawn(s.bag[0]));
   }
-  private place(out: number[]) {
+  private place(out: BotAttack[]) {
     const s = this.state;
     if (this.spawnBlocked()) {
       s.alive = false;
@@ -308,7 +311,7 @@ export class Bot {
       s.pieces,
       this.rules.openerPhase,
     );
-    if (sent > 0) out.push(sent);
+    if (sent > 0) out.push({ lines: sent, at: s.clock });
     if (lines === 0) {
       const dealt = dealGarbage(
         s.board,
@@ -328,9 +331,9 @@ export class Bot {
     else s.plan = null;
   }
   /** Attacks it sends during the next `ms` milliseconds, in order. */
-  advance(ms: number): number[] {
+  advance(ms: number): BotAttack[] {
     const s = this.state;
-    const out: number[] = [];
+    const out: BotAttack[] = [];
     while (ms > 0 && s.alive) {
       const step = Math.min(ms, Math.max(0, s.nextAt - s.clock));
       ms -= step;
