@@ -77,7 +77,7 @@ it("words the headline for one, none, and pieces not checked", () => {
 
 it("steps through a line exactly as the game plays it", () => {
   const game = new Game(7);
-  const view = playerView(game.state, [], 0, defaultOptions(), false);
+  const view = playerView(game.state, [], 0, defaultOptions(), game);
   const line = searchLines(toSearch(view, 500), { depth: 4, width: 4, moves: 4 }).lines[0];
   const steps = lineBoards(view, line);
   expect(steps).toHaveLength(line.moves.length);
@@ -90,7 +90,8 @@ it("steps through a line exactly as the game plays it", () => {
 });
 
 it("names a clear and its attack, and stops after garbage rises", () => {
-  const view = playerView(new Game(1).state, [], 0, defaultOptions(), false);
+  const game = new Game(1);
+  const view = playerView(game.state, [], 0, defaultOptions(), game);
   view.board = emptyBoard();
   view.board[0].fill("X", 4);
   const move = (over: Partial<LineMove>) => ({ piece: { ...spawn("I"), x: 1, y: -1 },

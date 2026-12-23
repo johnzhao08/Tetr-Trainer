@@ -125,11 +125,12 @@ export class Game {
   }
   /** True when the rules forbid hold for the whole game. */
   noHold = false;
+  /** How many next pieces this mode shows; the view tells no more than that. */
+  previews = 5;
   /** What the player can see right now; null once there is no piece in play. */
   view(): PlayerView | null {
     if (!this.state.active) return null;
-    const placed = this.log.map((entry) => entry.type);
-    return liveView(this.state, placed, this.time, this.options, this.noHold);
+    return liveView(this.state, this.log, this.time, this.options, this);
   }
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
@@ -184,6 +185,7 @@ export class Game {
     this.frames = previous.frames;
     if (this.opponent) this.opponent.state = this.state.opponent!;
     if (this.bot) this.bot.state = this.state.bot!;
+    this.bot?.refresh();
     this.log.length = this.state.pieces;
     this.keptAt.length = this.state.pieces;
     this.refunded = this.time - (this.keptAt.at(-1) ?? 0);
@@ -241,6 +243,7 @@ export class Game {
   setOptions(options: Partial<GameOptions>) {
     this.options = { ...this.options, ...options };
     if (this.bot) this.bot.rules = this.options;
+    this.bot?.refresh();
     if (this.lockAt !== Infinity)
       this.lockAt = this.lockSince + this.options.lockDelayMs;
     // A held drop follows the new cap; with no cap it locks on the next tick.
@@ -272,7 +275,7 @@ export class Game {
       active: null,
       queue: [],
       hold: null,
-      canHold: true,
+      canHold: !this.noHold,
       usedHold: false,
       holdBefore: null,
       dealt: 0,
@@ -391,11 +394,7 @@ export class Game {
       ))
         this.receive(lines);
     if (this.bot)
-      for (const lines of this.bot.advance(
-        dt,
-        garbageMultiplierAt(this.options, this.time),
-      ))
-        this.receive(lines);
+      for (const lines of this.bot.advance(dt)) this.receive(lines);
     if (!this.state.active) return;
     if (this.gravityOn) {
       this.fall += (this.gravityAt(this.time) * 60 * dt) / 1000;
@@ -643,14 +642,9 @@ export class Game {
       landing,
       this.pieceStart?.type === p.type ? this.pieceStart : undefined,
     );
-    const placed = this.log.map((entry) => entry.type);
-    const view = playerView(
-      this.state,
-      placed,
-      this.time,
-      this.options,
-      this.noHold,
-    );
+    const view = this.onLock
+      ? playerView(this.state, this.log, this.time, this.options, this)
+      : null;
     this.history.push({
       state: structuredClone(this.state),
       rng: this.rng,
@@ -731,7 +725,7 @@ export class Game {
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);
-    this.onLock?.({ before, after: result.board, placement, view });
+    if (view) this.onLock?.({ before, after: result.board, placement, view });
     if (spin || result.cleared) {
       const clearName = ["", "Single", "Double", "Triple", "Quad"][
         result.cleared
@@ -748,7 +742,7 @@ export class Game {
         spin,
       };
     }
-    this.state.canHold = true;
+    this.state.canHold = !this.noHold;
     this.state.usedHold = false;
     this.state.holdBefore = null;
     if (result.cleared === 0) {

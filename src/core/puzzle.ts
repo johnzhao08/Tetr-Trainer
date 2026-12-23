@@ -204,9 +204,10 @@ class PuzzleGame extends Game {
     seed: number,
     settings: Settings,
     private readonly position?: Position,
-    private readonly allowHold = true,
+    allowHold = true,
   ) {
     super(seed, settings);
+    this.noHold = !allowHold;
     // Game.restart runs before these fields exist; run it again now.
     this.restart(seed);
   }
@@ -225,17 +226,10 @@ class PuzzleGame extends Game {
     s.b2b = p.b2b ?? -1;
     s.combo = p.combo ?? -1;
     for (const lines of p.incoming ?? []) this.receive(lines, 0);
-    s.canHold = this.allowHold;
     if (collides(s.board, s.active!)) {
       s.active = null;
       s.status = "over";
     }
-  }
-
-  override keyDown(action: Action) {
-    if (action === "hold" && !this.allowHold) return;
-    super.keyDown(action);
-    if (!this.allowHold) this.state.canHold = false;
   }
 }
 

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Piece, Tetromino } from "../src/core/board";
 import { advice, clearName, FACT_LABELS, placeText } from "../src/core/coachText";
 import type { LineMove } from "../src/core/search";
-import type { Fact, Verdict } from "../src/core/verdict";
+import type { Fact, Spot, Verdict } from "../src/core/verdict";
 
 const move = (type: Tetromino, x: number, over: Partial<LineMove> = {},
   rotation: Piece["rotation"] = 0) =>
@@ -18,7 +18,8 @@ const single = move("I", 0, { lines: 1 });
 const quad = move("I", 0, { lines: 4, attack: 4 });
 
 const say = (fact: Fact, mine: LineMove[], best: LineMove[],
-  { tucked = false, row = null as number | null } = {}) => advice({ facts: [fact],
+  { tucked = false, row = null as number | null } = {},
+  yours: Spot = { tucked: false, row: null }) => advice({ facts: [fact], yours,
   mine: { moves: mine }, best: { moves: best }, tucked, row } as Verdict)!;
 
 it("names clears", () => {
@@ -91,6 +92,15 @@ it("explains a missed payoff, later or right away", () => {
       "attack. After your move, the best plan found makes 1 line of attack " +
       "over the first piece.",
   });
+});
+
+it("says exactly where the player's own piece went", () => {
+  const fact = { kind: "payoff", at: 0, attack: 4, mine: 0 } as const;
+  const did = (yours: Spot) => say(fact, [S], [tsd], {}, yours).did;
+  expect(did({ tucked: true, row: null }))
+    .toBe("You put the S in columns 7 to 9, tucked under the overhang.");
+  expect(did({ tucked: false, row: 3 }))
+    .toBe("You put the S in columns 7 to 9, with its lowest block in row 3 from the bottom.");
 });
 
 it("names the Surge when that is where the attack comes from", () => {
