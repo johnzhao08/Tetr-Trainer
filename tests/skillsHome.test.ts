@@ -14,6 +14,7 @@ import { DrillResults } from "../src/ui/DrillResults";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { HomeTab } from "../src/ui/HomeTabs";
 import { readPlayer, writePlayer } from "../src/ui/progressStorage";
+import { levelRows } from "../src/ui/skillText";
 
 let at = 0;
 type Run = [string, Partial<Record<MetricId, number>>, boolean?, boolean?];
@@ -48,7 +49,7 @@ const memory = (saved: Record<string, string> = {}) => {
 afterEach(() => vi.unstubAllGlobals());
 
 const noop = () => {};
-const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'");
+const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
 function home(progress: Progress, tab: HomeTab = "skills", rank: Rank | null = null) {
   memory({ [PROGRESS_KEY]: JSON.stringify(progress) });
   return text(renderToString(createElement(HomeScreen, {
@@ -108,7 +109,7 @@ describe("skills home", () => {
       expect(html).toContain(skill.levels[0].goal);
     }
     expect(html).toContain("Level 1 of 3: No clock");
-    expect(html).toContain("Shows after 3 runs");
+    expect(html).toContain("0 of 3 runs played");
     expect(html).toContain("Opens after you pass level 1 of one more skill");
     for (const n of [2, 3, 4]) expect(html).toContain(`Opens after you pass level 1 of ${n} more skills`);
     expect(html).toContain("Play freeplay");
@@ -121,6 +122,15 @@ describe("skills home", () => {
     const flat = skillsFor("S")[0];
     expect(html).toContain(flat.levels[0].goal);
     expect(html).toContain("Your last 3 runs, lasting holes per 100: 3.4");
+  });
+  it("counts the runs on the way to an average, only those at pace for level 2", () => {
+    const slow = times(2, emptyProgress(), "match-dig", { vsPro: 2, pps: 0.5 });
+    const p = times(1, slow, "match-dig", { vsPro: 1, pps: 2 });
+    const [calm, fast] = skillsFor("B").find((s) => s.id === "dig")!.levels;
+    const row = (l: typeof calm) => levelRows(l, { passed: false, checks: [
+      { label: "", value: null, target: 1, progress: 0 }] }, p)[0].text;
+    expect(row(calm)).toBe("3 of 5 runs played (a failed run counts as 3x)");
+    expect(row(fast)).toBe("1 of 5 runs at this speed played (a failed run counts as 3x)");
   });
   it("says what a failed run counts as beside the average", () => {
     const p = times(5, flat1(emptyProgress()), "match-dig", { vsPro: 2, pps: 1 });

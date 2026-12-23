@@ -573,11 +573,12 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions, plus lost matches and failed runs when asked.
-// A recent-N gate has no value until N qualifying sessions exist.
-export function evaluateGate(p: Progress, gate: Gate): GateStatus {
-  const minPps = gate.minPps;
-  const { failedAs } = gate;
+/**
+ * The runs a gate counts, newest first: completed ones, plus lost matches and
+ * failed runs when asked.
+ */
+export function gateValues(p: Progress, gate: Gate): number[] {
+  const { failedAs, minPps } = gate;
   const failed = (s: SessionRecord) => failedAs !== undefined && !s.completed && !s.assisted;
   const eligible = sessionsFor(p, gate.drillId).filter(
     (s) =>
@@ -586,7 +587,12 @@ export function evaluateGate(p: Progress, gate: Gate): GateStatus {
         (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&
       (gate.requireZero ?? []).every((m) => s.metrics[m] === 0),
   );
-  const values = eligible.flatMap((s) => (failed(s) ? [failedAs!] : pick([s], gate.metric, false)));
+  return eligible.flatMap((s) => (failed(s) ? [failedAs!] : pick([s], gate.metric, false)));
+}
+
+/** A recent-N gate has no value until N qualifying sessions exist. */
+export function evaluateGate(p: Progress, gate: Gate): GateStatus {
+  const values = gateValues(p, gate);
   let value: number | null;
   if (gate.over === "best") value = bestOf(values, gate.metric, gate.better);
   else {
