@@ -222,6 +222,7 @@ export class DrillSession {
     if (!Number.isInteger(index) || index < 0) return;
     if (index >= this.game.state.pieces) return;
     this.game.rewindTo(index);
+    this.game.takeBackHold();
     this.resync();
   }
 
