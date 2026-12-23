@@ -167,8 +167,11 @@ it("reports two or more piece types left without a home", () => {
   const best = line(2, move(FLAT_I));
   const homeless = { kind: "noFit", types: ["S", "Z"] };
   expect(facts(line(0, move(LEFT_I)), best)).toEqual([homeless]);
-  const one = line(0, move(piece("J", 3, 1, 2)));
-  expect(kinds(one, best)).not.toContain("noFit");
+  // Only the Z is left out: one empty column at the wall still takes the S.
+  const rows = ["JJJJJ....."];
+  const one = line(0, move(piece("I", 6, 0, 2)));
+  expect(fits(["JJJJJJJJJ."])).toEqual(["I", "J", "L", "O", "S", "T"]);
+  expect(kinds(one, line(2, move(piece("I", 8, 1, 1))), rows)).not.toContain("noFit");
 });
 
 it("reports more attack only when nothing else explains the loss", () => {

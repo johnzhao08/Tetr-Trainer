@@ -1,11 +1,11 @@
 // Compares a placement with the best line the search finds and names what
 // makes the better line better.
-import { cells, TYPES } from "./board";
+import { cells, TYPES, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
 import { BOARD_FEATURES, boardFeatures } from "./features";
-import { lockFast } from "./fastBoard";
+import { columnHeights, FULL_ROW, lockFast } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
-import { fastMoves } from "./fastMoves";
+import { fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
 import type { PlayerView } from "./playerView";
@@ -17,7 +17,8 @@ export type Fact =
   | { kind: "payoff"; at: number; attack: number; mine: number }
   | { kind: "tanked"; lines: number; cancelled: number }
   | { kind: "brokeB2b"; chain: number }
-  | { kind: "wastedT"; at: number | null }
+  /** `kept` means that very T waits in hold for the spin, or for later. */
+  | { kind: "wastedT"; at: number | null; kept: boolean }
   /**
    * `added` is false when the hole was already covered that deep, `cleared` is
    * the garbage rows the better move clears.
@@ -34,14 +35,21 @@ export type Fact =
   | { kind: "noFit"; types: Tetromino[] }
   | { kind: "moreAttack"; attack: number; mine: number };
 
-export type Verdict = {
+/** What a landing needs besides its columns to be found on the board. */
+export type Spot = {
+  /** It lies under other blocks, so it cannot be dropped in. */
+  tucked: boolean;
+  /** Its lowest row, 1 at the floor, when a twin landing differs in height only. */
+  row: number | null;
+};
+
+/** `tucked` and `row` are about the better landing. */
+export type Verdict = Spot & {
   index: number;
   best: Line;
   mine: Line;
   loss: number;
   facts: Fact[];
-  /** The better landing lies under other blocks, so it cannot be dropped in. */
-  tucked: boolean;
 };
 
 /** A line scoring below this has topped out. */
@@ -56,6 +64,8 @@ const PAYOFF_SOON = 3;
 const ATTACK_GAP = 3;
 /** One risen line is routine; two or more is worth holding back. */
 const TANKED = 2;
+/** A clear that sends more than this is not a small one. */
+const SMALL_ATTACK = 2;
 /** One type without a clean spot is normal, since S and Z often lack one. */
 const NO_FIT = 2;
 /** A wider, longer search that a fact has to survive. */
@@ -64,13 +74,22 @@ const DEEP = { width: 24, moves: 24 };
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
 
-/** Piece types with a landing on `board` that adds no hole. */
+/** Piece types with a landing on `board` that buries no cell open from above. */
 export function cleanFits(board: FastBoard): Tetromino[] {
-  const holes = feature(board, "holes");
+  const heights = columnHeights(board);
+  const clean = (piece: Piece) => {
+    const spots = cells(piece);
+    const bits = (row: number) =>
+      spots.reduce((sum, [x, y]) => (y === row ? sum | (1 << x) : sum), 0);
+    return spots.every(([x, y]) => {
+      // A row that clears covers nothing.
+      if ((board.rows[y] | bits(y)) === FULL_ROW) return true;
+      const own = spots.filter(([cx, cy]) => cx === x && cy < y).length;
+      return y - heights[x] <= own;
+    });
+  };
   return TYPES.filter((type) =>
-    fastMoves(board, type).some(
-      ({ piece }) => feature(lockFast(board, piece).board, "holes") <= holes,
-    ),
+    fastMoves(board, type).some(({ piece }) => clean(piece)),
   );
 }
 
@@ -80,6 +99,18 @@ const broke = (move: LineMove) => move.lines > 0 && move.b2b < 0;
 const small = (move: LineMove) => !move.spin && (move.lines === 1 || move.lines === 2);
 const spun = (move: LineMove) => !!move.spin && move.lines > 0;
 const wasted = (move: LineMove) => move.piece.type === "T" && !spun(move);
+
+/** Whether the T that `my` played waits in hold in `moves`, until `at` if given. */
+function keepsT(
+  hold: Tetromino | null,
+  my: LineMove,
+  moves: readonly LineMove[],
+  at: number | null,
+) {
+  const stored = my.held ? hold === "T" && !moves[0].held : moves[0].held;
+  const waits = moves.slice(1, at ?? moves.length).every((move) => !move.held);
+  return stored && waits && (at === null || moves[at].held);
+}
 
 /** What the best line does better, most important first. */
 export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
@@ -107,7 +138,9 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
     facts.push({ kind: "brokeB2b", chain: state.b2b });
   if (wasted(my) && !wasted(their)) {
     const t = best.moves.findIndex((m) => m.piece.type === "T" && spun(m));
-    facts.push({ kind: "wastedT", at: t < 0 ? null : t });
+    const at = t < 0 ? null : t;
+    const kept = keepsT(state.hold, my, best.moves, at);
+    facts.push({ kind: "wastedT", at, kept });
   }
   const mineBoard = lockFast(state.board, my.piece).board;
   const bestBoard = lockFast(state.board, their.piece).board;
@@ -120,7 +153,7 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
     const cleared = their.garbage;
     facts.push({ kind: "buriedHole", rows, best: less, added, cleared });
   }
-  if (small(my) && !small(their))
+  if (small(my) && my.attack <= SMALL_ATTACK && !small(their))
     facts.push({ kind: "smallClear", lines: my.lines, attack: my.attack });
 
   if (loss > MEDIUM_GAP) {
@@ -142,6 +175,22 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
 
 const underBlocks = ({ rows }: FastBoard, piece: Piece) =>
   cells(piece).some(([x, y]) => rows.some((row, i) => i > y && (row >> x) & 1));
+const lowest = (piece: Piece) => Math.min(...cells(piece).map(([, y]) => y));
+/** The same for two landings that differ in height only. */
+const stance = (piece: Piece) =>
+  cells(piece).map(([x, y]) => (y - lowest(piece)) * WIDTH + x).sort().join();
+
+export function spot(board: FastBoard, { piece, spin, lines }: LineMove): Spot {
+  const tucked = underBlocks(board, piece);
+  const twin = fastMoves(board, piece.type).some((other) => {
+    if (stance(other.piece) !== stance(piece)) return false;
+    if (footprint(other.piece) === footprint(piece)) return false;
+    // Only what the advice would describe in the same words can be mixed up.
+    if (!spin || !lines) return underBlocks(board, other.piece) === tucked;
+    return other.spin && lockFast(board, other.piece).lines === lines;
+  });
+  return { tucked, row: twin ? lowest(piece) + 1 : null };
+}
 
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
@@ -155,8 +204,8 @@ function compare(
   const best = top && top.score > mine.score ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
-  const tucked = underBlocks(state.board, best.moves[0].piece);
-  return { index, best, mine, loss: best.score - mine.score, facts, tucked };
+  const loss = best.score - mine.score;
+  return { ...spot(state.board, best.moves[0]), index, best, mine, loss, facts };
 }
 
 /** How `placement` compares with the best line found from the same view. */

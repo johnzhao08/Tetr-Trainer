@@ -1,7 +1,7 @@
 // Plain sentences for a verdict: what happened, what to do instead and why.
 import { cells } from "./board";
 import type { LineMove } from "./search";
-import type { Fact, Verdict } from "./verdict";
+import type { Fact, Spot, Verdict } from "./verdict";
 
 export const FACT_LABELS: Record<Fact["kind"], string> = {
   topOut: "Moves that led to a top out", payoff: "Big attacks missed",
@@ -39,21 +39,28 @@ function columns({ piece }: LineMove): string {
 
 /** Which way it stands, for the pieces that fit the same columns two ways. */
 function facing({ piece: { type, rotation } }: LineMove): string {
-  if (type === "T")
-    return `, pointing ${["up", "right", "down", "left"][rotation]}`;
+  if (type === "T") return `pointing ${["up", "right", "down", "left"][rotation]}`;
   if (type !== "J" && type !== "L") return "";
   const up = type === "J" ? rotation < 2 : rotation === 0 || rotation === 3;
-  if (rotation % 2) return `, upright with the hook at the ${up ? "top" : "bottom"}`;
-  return `, flat with the hook ${up ? "up" : "down"}`;
+  if (rotation % 2) return `upright with the hook at the ${up ? "top" : "bottom"}`;
+  return `flat with the hook ${up ? "up" : "down"}`;
 }
 
-export function placeText(move: LineMove, tucked = false): string {
+/** Columns and facing, then any further `notes` that are not empty. */
+const landing = (move: LineMove, ...notes: string[]) =>
+  [columns(move), facing(move), ...notes].filter(Boolean).join(", ");
+
+export function placeText(
+  move: LineMove,
+  { tucked, row }: Spot = { tucked: false, row: null },
+): string {
   const { type } = move.piece;
-  const under = tucked ? ", tucked under the overhang" : "";
+  const level = row ? `with its lowest block in row ${row} from the bottom` : "";
+  const under = tucked ? "tucked under the overhang" : "";
   const text =
     move.spin && move.lines
-      ? `spin the ${type} into ${columns(move)} for ${aClear(move)}`
-      : `put the ${type} in ${columns(move)}${facing(move)}${under}`;
+      ? `spin the ${type} into ${landing(move, level, `for ${aClear(move)}`)}`
+      : `put the ${type} in ${landing(move, under, level)}`;
   if (move.held) return `Hold, then ${text}`;
   return text[0].toUpperCase() + text.slice(1);
 }
@@ -66,17 +73,12 @@ function reach(moves: LineMove[], at: number, lead: string): string {
   return `${lead} ${aClear(moves[at])} ${when}, worth ${worth}.`;
 }
 
-function wastedT(at: number | null, mine: LineMove, best: LineMove[]) {
+function wastedT(at: number | null, kept: boolean, best: LineMove[]) {
   if (at === null)
-    return best[0].held && !mine.held
+    return kept
       ? "Keeping the T in hold leaves it ready for the next slot."
-      : "The best plan found keeps the T for later.";
+      : "The best plan found plays another piece here first.";
   if (at === 0) return `This uses the T for ${aClear(best[0])} right away.`;
-  // It is the same T only if it waits in hold until the spin takes it out.
-  const kept =
-    mine.held !== best[0].held &&
-    best[at].held &&
-    best.slice(1, at).every((move) => !move.held);
   const lead = kept ? "Keeping the T gives you" : "The best plan found gets";
   return `${lead} ${aClear(best[at])} ${count(at, "piece")} later.`;
 }
@@ -86,7 +88,7 @@ function explain(fact: Fact, mine: LineMove[], best: LineMove[]) {
   const my = mine[0];
   const { type } = my.piece;
   const after = `After your ${type}, the best plan found`;
-  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${columns(my)}${facing(my)}.`;
+  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${landing(my)}.`;
   switch (fact.kind) {
     case "topOut":
       return [
@@ -117,14 +119,14 @@ function explain(fact: Fact, mine: LineMove[], best: LineMove[]) {
       ];
     case "wastedT": {
       const did = my.spin ? "spun the T without clearing a line" : "used the T without a spin";
-      return [`You ${did}.`, wastedT(fact.at, my, best)];
+      return [`You ${did}.`, wastedT(fact.at, fact.kept, best)];
     }
     case "buriedHole": {
       const did = fact.added ? "covered the hole" : "left the hole";
       const end = fact.added ? "" : " covered";
       const open = fact.cleared
         ? `This clears ${count(fact.cleared, "garbage row")} instead.`
-        : "This keeps the garbage hole open, so you can keep digging.";
+        : "This leaves the garbage hole open, so you can keep digging.";
       return [
         `Your ${type} ${did} in the top garbage row${end}, ${count(fact.rows, "row")} deep.`,
         fact.best
@@ -170,5 +172,5 @@ export function advice(
   const fact = v.facts[0];
   if (!fact) return null;
   const [did, why] = explain(fact, v.mine.moves, v.best.moves);
-  return { did, instead: placeText(v.best.moves[0], v.tucked), why };
+  return { did, instead: placeText(v.best.moves[0], v), why };
 }
