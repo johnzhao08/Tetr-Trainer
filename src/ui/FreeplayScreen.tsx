@@ -17,6 +17,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useBotPlanner } from "./useBotPlanner";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -65,6 +66,7 @@ export function FreeplayScreen({
   } = useTrainer(session, {
     pps: pressure === "slow" ? SLOW_ROOM_PPS : undefined,
   });
+  useBotPlanner(session);
   const arena = useRef<HTMLDivElement>(null);
   const [showStats, setShowStats] = useState(false);
   const [saveGames, setSaveGames] = useState(readSavePref);
