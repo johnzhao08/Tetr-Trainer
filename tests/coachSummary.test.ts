@@ -56,7 +56,7 @@ it("words the headline for many", () => {
   list[50] = v(50, 0, "payoff");
   expect(headline({ ...summarize(list), attackMissed: 24 }, 100)).toEqual([
     "You played the best move, or one just as good, on 61 of 100 pieces.",
-    "Your biggest leak: T pieces used without a spin, 10 times.",
+    "Your biggest leak: T pieces used without a clearing spin, 10 times.",
     "The missed chances add up to about 24 lines of attack.",
   ]);
 });

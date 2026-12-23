@@ -9,6 +9,7 @@ import type { Placement } from "../src/core/game";
 import type { PlayerView } from "../src/core/playerView";
 import { toSearch } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
+import { scoreMove } from "../src/core/search";
 import type { Line, LineMove } from "../src/core/search";
 import { FLAT_RAMP } from "../src/core/incoming";
 import { cleanFits, factsFor, judge, spot } from "../src/core/verdict";
@@ -146,6 +147,14 @@ it("compares the same garbage hole before and after a clear", () => {
     { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
 });
 
+it("says nothing about a garbage row with two holes", () => {
+  // The I fills one of them. The other one is not the hole the O covered.
+  const mine = line(0, move(piece("O", 8, 1)));
+  const fills = line(1, move(piece("I", 7, 1, 1)));
+  expect(cells(fills.moves[0].piece).map(([x]) => x)).toEqual([8, 8, 8, 8]);
+  expect(kinds(mine, fills, ["XX.XXXXX.X"])).not.toContain("buriedHole");
+});
+
 it("counts the garbage that rises on the lock among the gaps", () => {
   const rows = ["J.........", ".JJJJJJJJJ"]; // Every column has a block.
   const overhang = (tanked: number) => line(0, move(piece("S", 5, 1), { tanked }));
@@ -205,6 +214,21 @@ it("reports two or more piece types left without a home", () => {
   expect(kinds(one, line(2, move(piece("I", 8, 1, 1))), rows)).not.toContain("noFit");
 });
 
+it("looks for clean spots after the garbage has risen", () => {
+  const rows = ["......J...", "J.....JJ.J", "JJ.J.JJJ.J", ...Array<string>(18).fill("XXXXXXXXX.")];
+  const board = toFast(boardFromRows(rows));
+  expect(cleanFits(board)).toContain("I");
+  // Two more lines under the stack leave an I no room to enter.
+  expect(cleanFits(board, 2)).toEqual(["J", "L", "S", "T", "Z"]);
+  const input = view(rows, { current: "I", queue: ["J", "L", "O", "S", "T"],
+    incoming: [{ lines: 2, readyAt: 0 }] });
+  const stands = fastMoves(board, "I").find(({ piece: p }) =>
+    p.rotation % 2 && cells(p).every(([x]) => x === 6))!;
+  // Without the rise the I would be named too, as if it still had a spot.
+  expect(judge(input, put(stands.piece), 500)!.facts)
+    .toEqual([{ kind: "noFit", types: ["J", "L"] }]);
+});
+
 it("reports more attack only when nothing else explains the loss", () => {
   const mine = line(0, move(FLAT_I, { attack: 1, lines: 2, spin: "mini" }));
   const best = (attack: number, score = 3) =>
@@ -217,8 +241,6 @@ it("reports more attack only when nothing else explains the loss", () => {
 });
 
 const SLOT = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];
-/** An O dropped on the overhang, away from the T-spin slot. */
-const WASTE = put(piece("O", 0, 3));
 
 it("judges a placement and keeps the input unchanged", () => {
   const input = view(SLOT, { current: "T" });
@@ -268,8 +290,13 @@ it("never tells a player to hold when the rules forbid it", () => {
 it("gives null when the move cannot be scored or every line tops out", () => {
   const floating = put(piece("T", 4, 10));
   expect(judge(view([]), floating, 500)).toBeNull();
-  const full = Array<string>(23).fill("XXXXXXXXX.");
-  expect(judge(view(full), WASTE, 500)).toBeNull();
+  // Four lines rise under a legal O, and no line of play survives that.
+  const full = view(Array<string>(20).fill("XXXXXXXXX."), { current: "O",
+    canHold: false, incoming: [{ lines: 4, readyAt: 0 }] });
+  const drop = fastMoves(toFast(full.board), "O")[0];
+  const scored = scoreMove(toSearch(full, 500), { ...drop, held: false });
+  expect(scored!.score).toBeLessThan(-1e5);
+  expect(judge(full, put(drop.piece), 500)).toBeNull();
 });
 
 const cellsOf = (p: Piece) =>

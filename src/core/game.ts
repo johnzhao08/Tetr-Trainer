@@ -123,8 +123,15 @@ export class Game {
   listenToLocks(listener?: Game["onLock"]) {
     this.onLock = listener;
   }
+  private holdForbidden = false;
   /** True when the rules forbid hold for the whole game. */
-  noHold = false;
+  get noHold() {
+    return this.holdForbidden;
+  }
+  set noHold(on: boolean) {
+    this.holdForbidden = on;
+    this.state.canHold = !on && !this.state.usedHold;
+  }
   /** How many next pieces this mode shows; the view tells no more than that. */
   previews = 5;
   /** What the player can see right now; null once there is no piece in play. */
@@ -393,8 +400,6 @@ export class Game {
         garbageMultiplierAt(this.options, this.time),
       ))
         this.receive(lines);
-    if (this.bot)
-      for (const lines of this.bot.advance(dt)) this.receive(lines);
     if (!this.state.active) return;
     if (this.gravityOn) {
       this.fall += (this.gravityAt(this.time) * 60 * dt) / 1000;
@@ -419,6 +424,16 @@ export class Game {
       // A hard drop held to this deadline wins the tie and counts as a press.
       this.lockPiece(this.state.active, { hard: this.dropAt !== Infinity });
   }
+  /**
+   * Move the clock. The bot plays up to that moment first, so what the player
+   * does now cannot reach a placement that was due earlier, or the other way.
+   */
+  private setTime(time: number) {
+    this.time = time;
+    const { bot } = this;
+    for (const { lines, at } of bot?.advance(time - bot.state.clock) ?? [])
+      this.state.incoming.push({ lines, readyAt: at + LEAGUE_GARBAGE_DELAY_MS });
+  }
   // Pressure steps run on a persistent 60 Hz clock: frame k ends at
   // k * 1000 / 60 ms of game time, whatever the tick sizes were.
   private advanceTo(end: number) {
@@ -439,11 +454,11 @@ export class Game {
         return;
       }
       if (boundary > end + FRAME_EPS) {
-        this.time = end;
+        this.setTime(end);
         return;
       }
       this.frames++;
-      this.time = Math.max(this.time, boundary);
+      this.setTime(Math.max(this.time, boundary));
       this.pressure(FRAME_MS);
     }
   }
