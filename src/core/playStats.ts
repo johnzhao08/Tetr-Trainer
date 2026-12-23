@@ -21,7 +21,7 @@ export type PlayPiece = {
   optimalKeys: number;
 };
 
-/** A hole counts as lasting when it is still there this many pieces later. */
+/** A rise in the number of holes counts when it lasts for this many pieces. */
 const HOLE_WINDOW = 14;
 const HOLES = Object.keys(BOARD_FEATURES).indexOf("holes");
 
@@ -30,7 +30,7 @@ const sameBoard = (a: Board, b: Board) =>
   a.every((row, y) => row.every((cell, x) => cell === b[y][x]));
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-/** New holes still open HOLE_WINDOW pieces later, per 100 pieces. */
+/** How far pieces raised the hole count for HOLE_WINDOW pieces, per 100 pieces. */
 function lastingHoles(pieces: readonly PlayPiece[]): number | undefined {
   const after = pieces.map((p) => holes(p.after));
   // Board changed between two locks: garbage rose, which is not a misplay.
