@@ -3,51 +3,31 @@ import type { DrillDef } from "./drill";
 import { estimateRank, RANK_BENCHMARKS } from "./curriculum";
 import { FREEPLAY_ID, recentAverage } from "./progress";
 import type { Progress } from "./progress";
+import type { Rank } from "./curriculum";
 
 /** Freeplay games averaged to measure the player. */
 export const CALIBRATION_GAMES = 10;
-/** Used when there is no saved freeplay game yet. */
-export const DEFAULT_PPS = 1;
 /** The bot plays a touch faster than the player, so it stays just within reach. */
 export const PPS_MARGIN = 1.05;
 const MIN_PPS = 0.5;
 const MAX_PPS = 4;
-const MIN_SKILL = 0.1;
-
-const clamp = (n: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, n));
+const DEFAULT_RANK: Rank = "B";
 
 /**
- * Where a bot should sit for this player. PPS is the recent freeplay average
- * (1.0 without saves) times PPS_MARGIN. Skill places the recent APP between
- * the rank benchmarks (the nearest rank from `estimateRank`, shifted by how
- * far APP sits toward its neighbour) on a 0 to 1 scale, plus half a rank so
- * the bot is slightly better than the player. Without APP it plays like the
- * lowest rank.
+ * Where a bot should sit for this player: the rank closest to their recent
+ * freeplay PPS and APP (B without saves), at their recent PPS times
+ * PPS_MARGIN (the rank's own PPS without saves).
  */
 export function calibrateBot(progress: Progress, seed = 1): BotConfig {
-  const pps =
-    recentAverage(progress, FREEPLAY_ID, "pps", CALIBRATION_GAMES) ??
-    DEFAULT_PPS;
+  const pps = recentAverage(progress, FREEPLAY_ID, "pps", CALIBRATION_GAMES);
   const app = recentAverage(progress, FREEPLAY_ID, "app", CALIBRATION_GAMES);
-  let skill = MIN_SKILL;
-  if (app !== null && app > 0 && pps > 0) {
-    const top = RANK_BENCHMARKS.length - 1;
-    const rank = estimateRank({ pps, app });
-    const i = RANK_BENCHMARKS.findIndex((b) => b.rank === rank);
-    const row = RANK_BENCHMARKS[i];
-    const up = app >= row.app;
-    const other = RANK_BENCHMARKS[clamp(i + (up ? 1 : -1), 0, top)];
-    const shift =
-      other === row
-        ? 0
-        : clamp((app - row.app) / (other.app - row.app), 0, 1) * (up ? 0.5 : -0.5);
-    skill = clamp((i + shift + 0.5) / top, MIN_SKILL, 1);
-  }
+  const rank =
+    pps !== null && app !== null ? estimateRank({ pps, app }) : DEFAULT_RANK;
+  const own = RANK_BENCHMARKS.find((row) => row.rank === rank)!.pps;
   return {
     seed,
-    pps: clamp(pps * PPS_MARGIN, MIN_PPS, MAX_PPS),
-    skill,
+    rank,
+    pps: Math.min(MAX_PPS, Math.max(MIN_PPS, pps === null ? own : pps * PPS_MARGIN)),
   };
 }
 

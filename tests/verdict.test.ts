@@ -5,13 +5,15 @@ import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
 import { lockFast, toFast } from "../src/core/fastBoard";
 import type { FastBoard } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
+import { Game } from "../src/core/game";
 import type { Placement } from "../src/core/game";
 import type { PlayerView } from "../src/core/playerView";
 import { toSearch } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
 import { scoreMove } from "../src/core/search";
 import type { Line, LineMove } from "../src/core/search";
-import { FLAT_RAMP } from "../src/core/incoming";
+import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
+import { defaultSettings } from "../src/core/settings";
 import { cleanFits, factsFor, judge, spot } from "../src/core/verdict";
 import type { Verdict } from "../src/core/verdict";
 // 277 placements from one real TETRA LEAGUE match (X+ rank, December 2026).
@@ -44,9 +46,70 @@ const kinds = (...args: Parameters<typeof facts>) => facts(...args).map((f) => f
 
 it("reports a top out only when the better line survives", () => {
   const mine = line(-1e6, move(FLAT_I), move(O));
-  const survives = line(0, move(FLAT_I));
-  expect(facts(mine, survives)).toEqual([{ kind: "topOut", pieces: 2 }]);
+  const up = (y: number) => move(piece("I", 1, y, 2));
+  const survives = line(0, up(0), up(1), up(2));
+  expect(facts(mine, survives)).toEqual([{ kind: "topOut", pieces: 2, alive: 3 }]);
   expect(kinds(mine, line(-999000, move(FLAT_I)))).toEqual([]);
+  // It has to last at least as long as my own line, whatever comes next.
+  expect(kinds(mine, line(0, up(0)))).toEqual([]);
+  const tall = Array<string>(22).fill("......J...");
+  const low = [move(piece("O", 0, 0)), move(piece("O", 0, 2))];
+  const alive = (queue: Tetromino[], unseen: readonly Tetromino[] = TYPES) =>
+    facts(line(-1e6, move(O)), line(0, ...low), tall, { queue, unseen }).map(
+      (f) => f.kind === "topOut" && f.alive);
+  // An I could not enter here, so a plan is only safe while no I can come.
+  expect(alive(["L", "J"])).toEqual([2]);
+  expect(alive(["L"])).toEqual([1]);
+  expect(alive(["L"], ["S", "Z"])).toEqual([2]);
+  expect(alive(["I", "J"])).toEqual([]);
+});
+
+/** Plays the better plan in place of my move, exactly as it is shown. */
+function playPlan(game: Game, { best }: Verdict) {
+  game.undo();
+  return best.moves.map((m) => {
+    const before = game.state.stats.attack;
+    const ok = game.placeAt(m.piece, m.held, m.spin);
+    return ok && game.state.stats.attack - before === m.attack && game.state.status;
+  });
+}
+
+it("plans a dig drill only up to the move that lets new rows in", () => {
+  const dig = (rows: string[], queue: string, total: number) => {
+    const game = new Game(123, defaultSettings(), { ...defaultOptions(),
+      start: { rows: rows.join("/"), queue, hold: null, b2b: -1, combo: -1 },
+      cheese: { rows: rows.length, total, messiness: 1 } });
+    let seen!: { view: PlayerView; placement: Placement };
+    game.listenToLocks((info) => (seen = info));
+    game.keyDown("hardDrop");
+    game.keyUp("hardDrop");
+    const v = judge(seen.view, seen.placement, 500)!;
+    return { v, played: playPlan(game, v), dealt: game.state.cheese!.dealt };
+  };
+  // The quad on the second piece would be an all clear, but for the new row.
+  const well = ".XXXXXXXX.";
+  const quad = dig([".XXXXXXXXX", well, well, well, "XXXXXXXXX."], "IITLJSO", 18);
+  expect(quad.played).toEqual(quad.v.best.moves.map(() => "playing"));
+  expect([quad.v.more, quad.v.facts.map((f) => f.kind)]).toEqual([false, []]);
+  // Without new rows the plan goes on, all clear and all.
+  const rows = Array<string>(4).fill("XXXXXXXXX.");
+  expect(dig(rows, "IOTLJSZ", 4).v.best.moves).toHaveLength(1);
+  expect(dig(rows, "IOTLJSZ", 0).v.best.moves).toHaveLength(6);
+});
+
+it("survives as long as it says, with whatever piece comes next", () => {
+  const rows = [...Array<string>(2).fill("....J....."), ...Array<string>(18).fill("....J.J...")];
+  const game = new Game(143, defaultSettings(), { ...defaultOptions(),
+    start: { rows: rows.join("/"), queue: "", hold: null, b2b: -1, combo: -1 } });
+  let seen!: { view: PlayerView; placement: Placement };
+  game.listenToLocks((info) => (seen = info));
+  expect(game.placeAt(piece("I", 5, 19, 1), false, null)).toBe(true);
+  game.keyDown("hardDrop");
+  const v = judge(seen.view, seen.placement, 500)!;
+  const [fact] = v.facts;
+  // The sixth piece is not in the previews, and an I cannot enter any more.
+  expect(fact).toEqual({ kind: "topOut", pieces: 1, alive: 4 });
+  expect(playPlan(game, v)).toEqual([...Array(4).fill("playing"), "over", false]);
 });
 
 const quadAt = (at: number) =>
@@ -401,7 +464,7 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
   const gained = total(v.best.moves) - total(v.mine.moves);
   switch (f.kind) {
     case "topOut":
-      return v.mine.score < -1e5 && v.best.score > -1e5;
+      return v.mine.score < -1e5 && v.best.score > -1e5 && f.alive >= f.pieces;
     case "payoff":
       return f.at <= 3 && v.best.moves[f.at].attack >= 4 &&
         f.mine === total(v.mine.moves.slice(0, f.at + 2)) && f.attack - f.mine >= 3;

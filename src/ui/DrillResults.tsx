@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Stage } from "../core/curriculum";
+import type { Rank, Stage } from "../core/curriculum";
 import type { Board } from "../core/board";
 import type { Outcome } from "../core/drillRun";
 import type { MomentResult } from "../core/harvest";
@@ -13,8 +13,10 @@ import {
   flagText,
 } from "../core/drillView";
 import { recommendedStage } from "../core/curriculum";
+import { drillGates } from "../core/drillLookup";
 import { drillPassed, firstUnpassedDrill } from "../core/level";
 import { METRIC_INFO } from "../core/progress";
+import { rankLine } from "../core/rankGoals";
 import { DrillGates, GateBars } from "./GateBars";
 import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
@@ -32,9 +34,11 @@ export function DrillResults({
   onPractise,
   onNext,
   onHome,
+  rank = "B",
 }: {
   session: DrillSession;
   stage: Stage;
+  rank?: Rank;
   outcome: Outcome;
   /** Board before each placement, by placement index. */
   before: readonly Board[];
@@ -78,6 +82,9 @@ export function DrillResults({
             {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
           </span>
         </div>
+        {rankLine(def, metrics, rank).map((line) => (
+          <p key={line} className="step-note">{line}</p>
+        ))}
         <DrillGates
           stage={stage}
           drillId={def.id}
@@ -99,7 +106,11 @@ export function DrillResults({
             ? `Passed. Up next: ${advance.title}.`
             : passed
               ? "Passed. Run it again to push your best, or go home to pick another drill."
-              : "Not passed yet. Another run counts toward the gate."}
+              : drillGates(stage, def.id).length > 0
+                ? "Not passed yet. Another run counts toward the gate."
+                : outcome.assisted
+                  ? "Not passed yet. Finish one run without undo or retry from here to pass it."
+                  : "Not passed yet. Finish one run to pass it."}
         </p>
         <div className="board-actions results-actions">
           {advance && onNext ? (

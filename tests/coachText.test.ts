@@ -130,6 +130,8 @@ it("tells a spin from the same landing without one", () => {
     did: "You put the T in columns 1 to 2, pointing right.",
     instead: "Spin the T into columns 1 to 2, pointing right, for a T-spin mini single",
   });
+  expect(say(fact, [spun], [{ ...plain, held: true }]).instead).toBe(
+    "Hold, then put the T in the same place, but rotate it before its last move, so that it is no spin");
   // Both without lines are the same move to the player.
   expect(say(fact, [{ ...spun, lines: 0 }], [S]).did)
     .toBe("You put the T in columns 1 to 2, pointing right.");
@@ -206,12 +208,12 @@ it("explains a small clear", () => {
 });
 
 it("explains a top out", () => {
-  const fact = { kind: "topOut", pieces: 4 } as const;
+  const fact = { kind: "topOut", pieces: 4, alive: 6 } as const;
   expect(say(fact, [S], [O, O, O, O, O, O])).toMatchObject({
     did: "After your S, the best plan found tops out within 4 pieces.",
     why: "The better plan is still alive after 6 pieces.",
   });
-  expect(say({ ...fact, pieces: 1 }, [S], [O])).toMatchObject({
+  expect(say({ ...fact, pieces: 1, alive: 1 }, [S], [O])).toMatchObject({
     did: "After your S, the best plan found tops out within 1 piece.",
     why: "The better plan is still alive after 1 piece.",
   });
