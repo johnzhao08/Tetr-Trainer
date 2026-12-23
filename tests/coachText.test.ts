@@ -17,8 +17,9 @@ const tsd = move("T", 4, { spin: "full", lines: 2, attack: 4 });
 const single = move("I", 0, { lines: 1 });
 const quad = move("I", 0, { lines: 4, attack: 4 });
 
-const say = (fact: Fact, mine: LineMove[], best: LineMove[], tucked = false) =>
-  advice({ facts: [fact], mine: { moves: mine }, best: { moves: best }, tucked } as Verdict)!;
+const say = (fact: Fact, mine: LineMove[], best: LineMove[],
+  { tucked = false, row = null as number | null } = {}) => advice({ facts: [fact],
+  mine: { moves: mine }, best: { moves: best }, tucked, row } as Verdict)!;
 
 it("names clears", () => {
   const names = [tsd, move("T", 4, { spin: "mini", lines: 1 }), quad,
@@ -35,8 +36,8 @@ it("says where to put a piece, in columns 1 to 10", () => {
     "Put the I in column 10",
     "Put the I in column 1",
     "Hold, then put the L in columns 1 to 3, flat with the hook up",
-    "Spin the T into columns 4 to 6 for a T-spin double",
-    "Hold, then spin the T into columns 4 to 6 for a T-spin double",
+    "Spin the T into columns 4 to 6, pointing up, for a T-spin double",
+    "Hold, then spin the T into columns 4 to 6, pointing up, for a T-spin double",
   ]);
 });
 
@@ -53,8 +54,21 @@ it("tells apart the ways a piece can stand in the same columns", () => {
     expect(ways(type)).toEqual(Array(4).fill(undefined));
   const mine = move("J", 8, {}, 1);
   const better = move("J", 9, {}, 3);
-  expect(say({ kind: "hole", cells: 2 }, [mine], [better], true).instead)
+  expect(say({ kind: "hole", cells: 2 }, [mine], [better], { tucked: true }).instead)
     .toBe("Put the J in columns 9 to 10, upright with the hook at the bottom, tucked under the overhang");
+});
+
+it("tells apart two spins and two heights in the same columns", () => {
+  const spin = (r: Piece["rotation"]) =>
+    placeText(move("L", 2, { spin: "mini", lines: 1 }, r));
+  expect([spin(0), spin(2)]).toEqual([
+    "Spin the L into columns 2 to 4, flat with the hook up, for an L-spin single",
+    "Spin the L into columns 2 to 4, flat with the hook down, for an L-spin single",
+  ]);
+  expect(placeText(O, { tucked: true, row: 4 })).toBe("Put the O in columns " +
+    "1 to 2, tucked under the overhang, with its lowest block in row 4 from the bottom");
+  expect(placeText({ ...O, spin: "mini", lines: 1 }, { tucked: true, row: 1 })).toBe(
+    "Spin the O into columns 1 to 2, with its lowest block in row 1 from the bottom, for an O-spin single");
 });
 
 it("says nothing without facts", () => {
@@ -108,24 +122,20 @@ it("explains a broken chain", () => {
 });
 
 it("explains a wasted T", () => {
-  const why = (at: number | null, ...best: LineMove[]) =>
-    say({ kind: "wastedT", at }, [T], best).why;
-  const [hold, saved] = [{ ...O, held: true }, { ...tsd, held: true }];
-  expect(say({ kind: "wastedT", at: 2 }, [T], [hold, O, saved])).toMatchObject({
+  const why = (at: number | null, kept: boolean, ...best: LineMove[]) =>
+    say({ kind: "wastedT", at, kept }, [T], best).why;
+  const waste = { kind: "wastedT", at: 2, kept: true } as const;
+  expect(say(waste, [T], [O, O, tsd])).toMatchObject({
     did: "You used the T without a spin.",
     why: "Keeping the T gives you a T-spin double 2 pieces later.",
   });
-  // The T that spins may be the next one from the queue.
-  expect([why(1, hold, tsd), why(2, hold, hold, saved)]).toEqual([
-    "The best plan found gets a T-spin double 1 piece later.",
-    "The best plan found gets a T-spin double 2 pieces later.",
-  ]);
-  expect([why(1, hold, saved), why(0, tsd), why(null, hold),
-    why(null, O)]).toEqual([
+  expect([why(1, true, O, tsd), why(1, false, O, tsd), why(0, false, tsd),
+    why(null, true, O), why(null, false, O)]).toEqual([
     "Keeping the T gives you a T-spin double 1 piece later.",
+    "The best plan found gets a T-spin double 1 piece later.",
     "This uses the T for a T-spin double right away.",
     "Keeping the T in hold leaves it ready for the next slot.",
-    "The best plan found keeps the T for later.",
+    "The best plan found plays another piece here first.",
   ]);
 });
 
@@ -133,7 +143,7 @@ it("explains a covered garbage hole", () => {
   const fact = { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 } as const;
   expect(say(fact, [J], [O])).toMatchObject({
     did: "Your J covered the hole in the top garbage row, 2 rows deep.",
-    why: "This keeps the garbage hole open, so you can keep digging.",
+    why: "This leaves the garbage hole open, so you can keep digging.",
   });
   expect(say({ ...fact, rows: 1, added: false }, [J], [O]).did)
     .toBe("Your J left the hole in the top garbage row covered, 1 row deep.");

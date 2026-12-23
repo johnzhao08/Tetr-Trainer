@@ -11,7 +11,7 @@ import { toSearch } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
 import type { Line, LineMove } from "../src/core/search";
 import { FLAT_RAMP } from "../src/core/incoming";
-import { cleanFits, factsFor, judge } from "../src/core/verdict";
+import { cleanFits, factsFor, judge, spot } from "../src/core/verdict";
 import type { Verdict } from "../src/core/verdict";
 // 277 placements from one real TETRA LEAGUE match (X+ rank, December 2026).
 import match from "./fixtures/real-match.json";
@@ -88,11 +88,30 @@ it("reports a T used without a clearing spin", () => {
   const mine = line(0, move(T));
   const tsd = move(T, { spin: "full", lines: 2 });
   const best = line(1, move(FLAT_I), move(O), tsd);
-  expect(facts(mine, best)).toEqual([{ kind: "wastedT", at: 2 }]);
+  expect(facts(mine, best)).toEqual([{ kind: "wastedT", at: 2, kept: false }]);
   const never = line(1, move(FLAT_I));
-  expect(facts(mine, never)).toEqual([{ kind: "wastedT", at: null }]);
+  expect(facts(mine, never)).toEqual([{ kind: "wastedT", at: null, kept: false }]);
   expect(kinds(line(0, tsd), best)).toEqual([]);
   expect(kinds(mine, line(1, move(T)))).toEqual([]);
+});
+
+it("knows whether the wasted T itself would have waited in hold", () => {
+  const [i, o] = [move(FLAT_I), move(O)];
+  const tsd = move(T, { spin: "full", lines: 2 });
+  const held = (m: LineMove) => ({ ...m, held: true });
+  const kept = (hold: Tetromino | null, mine: LineMove, ...best: LineMove[]) =>
+    facts(line(0, mine), line(1, ...best), [], { hold })
+      .flatMap((f) => (f.kind === "wastedT" ? [f.kept] : []));
+  // The current T goes into hold and comes back out for the spin, or stays.
+  expect(kept("I", move(T), held(i), o, held(tsd))).toEqual([true]);
+  expect(kept(null, move(T), held(i), o)).toEqual([true]);
+  // Another hold takes that T out first, or the spin uses a T from the queue.
+  expect(kept("I", move(T), held(i), held(o), held(tsd))).toEqual([false]);
+  expect(kept("I", move(T), held(i), o, tsd)).toEqual([false]);
+  // The T was waiting in hold already, and the better line leaves it there.
+  expect(kept("T", held(move(T)), i, held(tsd))).toEqual([true]);
+  // Hold was empty: the T came from the queue, so it never waited in hold.
+  expect(kept(null, held(move(T)), i, held(tsd))).toEqual([false]);
 });
 
 // Column 10 is the hole of the garbage row.
@@ -111,6 +130,14 @@ it("reports a covered garbage hole", () => {
   const covered = ["........OO", "........OO", ...DIG];
   expect(kinds(line(0, move(piece("O", 0, 1))),
     line(1, move(piece("O", 2, 1))), covered)).toEqual([]);
+});
+
+it("does not call a clear small when it sends a lot", () => {
+  const single = (attack: number) =>
+    line(0, move(piece("O", 8, 0), { lines: 1, attack }));
+  const best = line(1, move(piece("O", 0, 1)));
+  expect(kinds(single(2), best, ["JJJJJJJJ.."])).toContain("smallClear");
+  expect(kinds(single(9), best, ["JJJJJJJJ.."])).not.toContain("smallClear");
 });
 
 it("reports a small clear that is not a spin", () => {
@@ -135,6 +162,8 @@ it("reports two or more piece types left without a home", () => {
   const fits = (rows: string[]) => cleanFits(toFast(boardFromRows(rows)));
   expect(fits([])).toEqual(["I", "J", "L", "O", "T"]);
   expect(fits(["JJJ......."])).toEqual(TYPES);
+  // Rows that clear take old gaps away, but the piece still covers a new one.
+  expect(fits(["JJJJJJ.JJJ", "J.J..J.JJJ"])).toEqual(["I", "J", "L", "O", "T"]);
   const best = line(2, move(FLAT_I));
   const homeless = { kind: "noFit", types: ["S", "Z"] };
   expect(facts(line(0, move(LEFT_I)), best)).toEqual([homeless]);
@@ -176,6 +205,21 @@ it("says whether the better landing lies under other blocks", () => {
   const open = judge(view(["JJJJJJJJJ."].concat(DIG, DIG, DIG), { current: "I" }),
     put(piece("I", 1, 4, 2)), 500)!;
   expect([open.best.moves[0].lines, open.tucked]).toEqual([4, false]);
+});
+
+it("gives the row when two landings would read the same", () => {
+  const spots = (rows: string[], p: Piece, over = {}) =>
+    spot(toFast(boardFromRows(rows)), move(p, over));
+  // Two ledges, one above the other, both under blocks in columns 1 and 2.
+  const ledges = ["JJ", "..", "..", "JJ", "..", ".."].map((r) => r.padEnd(10, "."));
+  expect(spots(ledges, piece("O", 0, 3))).toEqual({ tucked: true, row: 4 });
+  expect(spots(ledges, piece("O", 0, 0))).toEqual({ tucked: true, row: 1 });
+  // On top there is only one landing, and one ledge alone needs no row.
+  expect(spots(ledges, piece("O", 0, 6))).toEqual({ tucked: false, row: null });
+  expect(spots(ledges.slice(3), piece("O", 0, 0))).toEqual({ tucked: true, row: null });
+  // A spin that clears is only mistaken for another spin with the same clear.
+  const slot = [spots(SLOT, piece("T", 4, 1, 2), { spin: "full", lines: 2 })];
+  expect(slot).toEqual([{ tucked: true, row: null }]);
 });
 
 it("never tells a player to hold when the rules forbid it", () => {
