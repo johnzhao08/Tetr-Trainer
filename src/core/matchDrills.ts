@@ -31,7 +31,7 @@ export const MATCH_SPIKE: DrillDef = {
   id: "match-spike",
   title: "Send a spike",
   summary: "Send as many lines as you can with 7 pieces, from a board a pro attacked from.",
-  why: "A spike is a lot of attack sent at once. In real matches the best 7 pieces of a round send 9 lines at B rank and 20 at X+.",
+  why: "A spike is a lot of attack sent at once. In real matches the best 7 pieces of a round make 9 lines of attack at B rank and 20 at X+.",
   how: ["Look at the board and the queue before you move.", "Keep the chain going with quads and spins.", "Clear lines back to back for combos."],
   start: "spike",
   end: { pieces: 7 },

@@ -130,6 +130,8 @@ it("tells a spin from the same landing without one", () => {
     did: "You put the T in columns 1 to 2, pointing right.",
     instead: "Spin the T into columns 1 to 2, pointing right, for a T-spin mini single",
   });
+  expect(say(fact, [spun], [{ ...plain, held: true }]).instead).toBe(
+    "Hold, then put the T in the same place, but rotate it before its last move, so that it is no spin");
   // Both without lines are the same move to the player.
   expect(say(fact, [{ ...spun, lines: 0 }], [S]).did)
     .toBe("You put the T in columns 1 to 2, pointing right.");
@@ -206,15 +208,25 @@ it("explains a small clear", () => {
 });
 
 it("explains a top out", () => {
-  const fact = { kind: "topOut", pieces: 4 } as const;
+  const fact = { kind: "topOut", pieces: 4, alive: 6 } as const;
   expect(say(fact, [S], [O, O, O, O, O, O])).toMatchObject({
     did: "After your S, the best plan found tops out within 4 pieces.",
     why: "The better plan is still alive after 6 pieces.",
   });
-  expect(say({ ...fact, pieces: 1 }, [S], [O])).toMatchObject({
+  expect(say({ ...fact, pieces: 1, alive: 1 }, [S], [O])).toMatchObject({
     did: "After your S, the best plan found tops out within 1 piece.",
     why: "The better plan is still alive after 1 piece.",
   });
+});
+
+it("explains a goal reached sooner", () => {
+  expect(say({ kind: "finish", at: 0 }, [S], [O])).toEqual({
+    did: "You put the S in columns 7 to 9.",
+    instead: "Put the O in columns 1 to 2",
+    why: "This finishes the run right away.",
+  });
+  expect(say({ kind: "finish", at: 2 }, [S], [O, O, O]).why).toBe(
+    "The best plan found finishes the run on your 3rd piece from here. After your move, it takes longer.");
 });
 
 it("explains holes and pieces with no home", () => {
@@ -243,7 +255,7 @@ it("explains attack left on the table", () => {
 
 it("labels every kind without engine words", () => {
   const labels = Object.values(FACT_LABELS);
-  expect(labels).toHaveLength(10);
+  expect(labels).toHaveLength(11);
   expect(FACT_LABELS.wastedT).toBe("T pieces used without a clearing spin");
   for (const text of labels) expect(text).not.toMatch(/score|loss|eval|beam/i);
 });

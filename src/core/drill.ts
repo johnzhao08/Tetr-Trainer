@@ -1,3 +1,4 @@
+import type { Rank } from "./curriculum";
 import type { GameOptions } from "./incoming";
 import type { StartKind } from "./matchStarts";
 import type { MetricId } from "./progress";
@@ -27,6 +28,12 @@ export type DrillDef = {
   structure?: StructureKind;
   /** Shows a pacer; sessions below it do not count for gates with minPps. */
   targetPps?: number;
+  /** The rank whose average speed `targetPps` is, when it is one. */
+  paceRank?: Rank;
+  /** `targetPps` becomes the average PPS of `nextRank` (see `forPlayer`). */
+  pace?: "next";
+  /** Results compare the run with the next rank (see `rankLine`). */
+  compare?: true;
   /** The first condition reached completes the drill. */
   end: {
     pieces?: number;

@@ -15,12 +15,14 @@ export function createJudge(
     pauseMs: 100,
   });
   return {
+    /** Undefined when dropped, null when the move cannot be judged. */
     judge: (view: PlayerView, placement: Placement, msPerPiece: number) =>
       asker
         .ask({ view, placement, msPerPiece })
-        .then((reply) => reply && reply.verdict),
+        .then((reply) => reply?.verdict),
     /** False while judging would hold up the page. */
     offThread: asker.offThread,
+    drop: asker.drop,
     dispose: asker.dispose,
   };
 }
