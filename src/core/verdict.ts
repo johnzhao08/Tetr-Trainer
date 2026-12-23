@@ -501,15 +501,15 @@ function compare(
 ): Verdict | null {
   const mine = scoreMove(state, { piece, held, spin }, mineOpts);
   if (!mine) return null;
-  const { lines } = searchLines(state, opts);
   // In a drill with a score of its own, only a plan that does as well on it is
   // better. Anything beats a top out, though.
   const [own, alive] = [scored(state, mine), mine.score >= DEAD_BELOW];
-  const top = (alive && lines.find((line) => scored(state, line) >= own)) || lines[0];
+  const lines = searchLines(state, opts).lines.filter(
+    (line) => !alive || scored(state, line) >= own);
+  const top = lines[0] ?? mine;
   const first = goalAt(state, mine);
   const asSoon = first < Infinity && first <= goalAt(state, top);
-  const worse = alive && scored(state, top) < own;
-  const best = top.score > mine.score && !asSoon && !worse ? top : mine;
+  const best = top.score > mine.score && !asSoon ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   // When only the best line reaches the goal soon, the loss is in pieces: up to
