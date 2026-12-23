@@ -120,8 +120,8 @@ export const isReady = ({ readyAt }: Incoming, now: number) => readyAt <= now + 
 /** The meter starts to fill a packet this long before it is ready. */
 const METER_LEAD_MS = 1000;
 /** How full the meter shows a packet at game time `now`; 1 can land. */
-export const readiness = ({ readyAt }: Incoming, now: number) =>
-  Math.min(1, Math.max(0, 1 - (readyAt - now) / METER_LEAD_MS));
+export const readiness = (entry: Incoming, now: number) =>
+  isReady(entry, now) ? 1 : Math.max(0, 1 - (entry.readyAt - now) / METER_LEAD_MS);
 
 /** "8 garbage lines incoming: 3 ready, 5 in 0.4 s". */
 export function incomingText(queue: readonly Incoming[], now: number): string {

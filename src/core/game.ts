@@ -466,7 +466,9 @@ export class Game {
       }
       // A knockout can stop the clock before the frame ends, or end a drill.
       const on = this.setTime(Math.max(this.time, boundary));
-      if (!on && (this.time < boundary || this.stopTick?.())) continue;
+      if (!on && (this.time < boundary - FRAME_EPS || this.stopTick?.())) continue;
+      // A knockout a hair before the end of a frame is on that frame.
+      this.time = Math.max(this.time, boundary);
       this.frames++;
       this.pressure(FRAME_MS);
     }

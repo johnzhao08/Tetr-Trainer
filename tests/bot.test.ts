@@ -539,6 +539,16 @@ describe("bot review fixes", () => {
     expect(knockout(501)).toEqual([false, 1]);
     expect(knockout(500)).toEqual([false, 1]);
   });
+  it("plays that frame when the tick and the knockout miss it by a hair", () => {
+    // The 7th bot piece is due at 6250 ms, but 7000 / 1.12 is a hair less.
+    const g = new Game(1, defaultSettings(), { gravity: 30,
+      lockDelayMs: 6250 - 1000 / 60, bot: { seed: 1, rank: "D", pps: 1.12 } });
+    g.tick(6000);
+    expect(g.state.pieces).toBe(0);
+    g.state.bot!.board[21][4] = "X";
+    g.tick(250 - 5e-7);
+    expect([g.state.bot!.alive, g.state.pieces, g.elapsedMs]).toEqual([false, 1, 6250]);
+  });
   it("names the calibrated bot in the intro", () => {
     const label = botLabel({ rank: "B", pps: 1.07 });
     expect(label).toBe("Bot: plays like a B rank player at 1.1 pieces per second.");
