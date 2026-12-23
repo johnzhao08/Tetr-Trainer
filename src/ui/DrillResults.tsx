@@ -29,6 +29,8 @@ import { PaceChart } from "./PaceChart";
 import { ProCompare } from "./ProCompare";
 import { skillRun, WeakestArea } from "./SkillResults";
 
+const MATCH_END: Record<string, string> = { opponentKO: "You won", topOut: "You lost" };
+
 export function DrillResults({
   session,
   stage,
@@ -89,7 +91,9 @@ export function DrillResults({
     <main className="drill-results">
       <section className="results-head" aria-labelledby="results-title">
         <h2 id="results-title" ref={heading} tabIndex={-1} className={done ? "verdict done" : "verdict failed"}>
-          {done ? "Drill complete" : "Drill failed"}
+          {def.end.opponentKO
+            ? MATCH_END[session.endReason ?? ""] ?? "No winner"
+            : done ? "Drill complete" : "Drill failed"}
         </h2>
         <p>{session.endReason ? END_TEXT[session.endReason] : ""}</p>
         <div className="headline">

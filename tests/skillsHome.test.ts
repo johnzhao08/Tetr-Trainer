@@ -187,10 +187,16 @@ describe("starting a skill", () => {
   });
 });
 
-function results(id: string, progress: Progress, metrics?: Partial<Record<MetricId, number>>) {
+function results(
+  id: string,
+  progress: Progress,
+  metrics?: Partial<Record<MetricId, number>>,
+  endReason: DrillSession["endReason"] = null,
+) {
   const { drill, stage } = findDrill(id)!;
   const session = new DrillSession(drill, 1, defaultSettings());
   session.status = "complete";
+  session.endReason = endReason;
   if (metrics) session.metrics = () => metrics;
   return text(renderToString(createElement(DrillResults, {
     session, stage, before: [], rank: "S", onRetry: noop, onRetryFrom: noop, onHome: noop,
@@ -218,5 +224,12 @@ describe("skill results", () => {
     expect(html).toContain("Full match");
     expect(html).toContain("Furthest from SS: T pieces. You wasted 81%, SS players waste 66%.");
     expect(html).toContain("Practise Spin vision");
+  });
+  it("says who won a match", () => {
+    const title = (end: DrillSession["endReason"]) =>
+      results("spar", emptyProgress(), {}, end).match(/<h2[^>]*>([^<]*)/)![1];
+    expect(title("opponentKO")).toBe("You won");
+    expect(title("topOut")).toBe("You lost");
+    expect(title("time")).toBe("No winner");
   });
 });
