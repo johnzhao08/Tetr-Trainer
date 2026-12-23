@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { Board, Piece } from "../core/board";
 import { headline, lineBoards } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
@@ -53,10 +52,6 @@ export function MomentActions({
   );
 }
 
-function LandingBoard({ board, piece, label }: { board: Board; piece: Piece; label: string }) {
-  return <MiniBoard rows={boardRows(board, piece)} label={label} />;
-}
-
 /** Walks through a line one move at a time. */
 export function LineViewer({ view, line }: { view: PlayerView; line: Line }) {
   const [at, setAt] = useState(0);
@@ -67,7 +62,10 @@ export function LineViewer({ view, line }: { view: PlayerView; line: Line }) {
       <p aria-live="polite">
         <strong>Move {at + 1} of {steps.length}</strong>: {step.text}
       </p>
-      <LandingBoard board={step.board} piece={step.piece} label={`Board at move ${at + 1}`} />
+      <MiniBoard
+        rows={boardRows(step.board, step.piece)}
+        label={`Board at move ${at + 1}`}
+      />
       <div>
         <button className="button" disabled={at === 0} onClick={() => setAt(at - 1)}>
           Previous
@@ -92,15 +90,22 @@ function Moment({
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
   const number = verdict.index + 1;
-  const boards = [["You", verdict.mine], ["Better", verdict.best]] as const;
+  const boards = ([["You", verdict.mine], ["Better", verdict.best]] as const).map(
+    ([name, line]) => ({ name, rows: boardRows(view.board, line.moves[0].piece) }),
+  );
+  // Padded to one height, so both floors and labels line up.
+  const height = Math.max(...boards.map((b) => b.rows.length));
   return (
     <li className="coach-moment">
       <h4>Piece {number}</h4>
       <div className="coach-boards">
-        {boards.map(([name, line]) => (
+        {boards.map(({ name, rows }) => (
           <figure key={name}>
             <figcaption>{name}</figcaption>
-            <LandingBoard board={view.board} piece={line.moves[0].piece} label={`${name}, piece ${number}`} />
+            <MiniBoard
+              rows={[...Array<string>(height - rows.length).fill(".........."), ...rows]}
+              label={`${name}, piece ${number}`}
+            />
           </figure>
         ))}
       </div>

@@ -1158,7 +1158,7 @@ kbd {
 .coach-moments { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; align-content: start; }
 .coach-moment p { margin: 6px 0; }
 .coach-moment .button { margin-top: 6px; }
-.coach-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 12px; align-items: end; }
+.coach-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 12px; }
 .coach-boards figure { margin: 0; }
 .line-viewer .mini-board { max-width: 180px; }
 .pro-replay [aria-disabled="true"] { opacity: 0.4; cursor: default; }
