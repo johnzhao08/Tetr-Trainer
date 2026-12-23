@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { headline, lineBoards } from "../core/coachSummary";
+import { headline, lineBoards, plural } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
 import { boardRows } from "../core/drillView";
@@ -138,7 +138,7 @@ export function CoachSummary({ coach, ...actions }: Actions & { coach: CoachRepo
           <ul className="coach-leaks">
             {summary.leaks.map(({ kind, count }) => (
               <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {count}</strong> {FACT_TIPS[kind]}
+                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}
               </li>
             ))}
           </ul>
