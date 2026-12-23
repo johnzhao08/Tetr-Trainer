@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { emptyBoard, spawn } from "../src/core/board";
-import { headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
+import { besideRank, headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
 import { findDrill } from "../src/core/drillLookup";
 import { Game } from "../src/core/game";
 import { defaultOptions } from "../src/core/incoming";
@@ -73,6 +73,24 @@ it("words the headline for one, none, and pieces not checked", () => {
     "No clear mistakes in this run.",
   ]);
   expect(headline(summarize([]), 0)).toEqual(["No pieces to review."]);
+});
+
+it("sets the run beside the next rank's matches", () => {
+  // 50 pieces: 30 as good as the best, 5 wasted T pieces far apart.
+  const list = Array.from({ length: 50 }, (_, i) =>
+    i % 10 === 0 ? v(i, 2, "wastedT") : v(i, i < 34 ? 0 : 1));
+  const beside = besideRank(summarize(list), "A");
+  expect(beside.asGood).toBe(
+    "In real matches, S rank players do that on about 50 of 100 pieces. You: 60 of 100.");
+  expect(beside.leaks).toEqual({
+    wastedT: "S rank players: about 5 per 100 pieces. You: 10." });
+});
+
+it("compares only leaks that tell ranks apart, and only after enough pieces", () => {
+  const list = Array.from({ length: 40 }, (_, i) => (i ? v(i, 0) : v(i, 2, "hole")));
+  expect(besideRank(summarize(list), "S").leaks).toEqual({});
+  const short = besideRank(summarize(list.slice(0, 39)), "S");
+  expect(short).toEqual({ asGood: null, leaks: {} });
 });
 
 it("steps through a line exactly as the game plays it", () => {
