@@ -114,6 +114,25 @@ export const newGarbageRng = (seed: number): GarbageRng => ({
 export const pendingLines = (queue: readonly Incoming[]) =>
   queue.reduce((sum, entry) => sum + entry.lines, 0);
 
+/** The meter starts to fill a packet this long before it is ready. */
+const METER_LEAD_MS = 1000;
+/** How full the meter shows a packet at game time `now`; 1 can land. */
+export const readiness = ({ readyAt }: Incoming, now: number) =>
+  Math.min(1, Math.max(0, 1 - (readyAt - now) / METER_LEAD_MS));
+
+/** "8 garbage lines incoming: 3 ready, 5 in 0.4 s". */
+export function incomingText(queue: readonly Incoming[], now: number): string {
+  const lines = pendingLines(queue);
+  if (!lines) return "No garbage incoming";
+  const later = queue.filter((entry) => entry.readyAt > now);
+  const ready = lines - pendingLines(later);
+  // Rounded up, so a packet that is not ready never says 0.0 s.
+  const wait = (ms: number) => (Math.ceil(ms / 100) / 10).toFixed(1);
+  const parts = later.map((e) => `${e.lines} in ${wait(e.readyAt - now)} s`);
+  if (ready) parts.unshift(`${ready} ready`);
+  return `${lines} garbage line${lines === 1 ? "" : "s"} incoming: ${parts.join(", ")}`;
+}
+
 /** How the garbage multiplier grows during a match. */
 export type GarbageRamp = Pick<
   GameOptions,

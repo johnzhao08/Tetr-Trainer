@@ -177,6 +177,7 @@ it("knows when the rules forbid hold", () => {
   expect(puzzleView("OLJTZIS", false).canHold).toBe(false);
   const drill = findDrill("no-hold-40l")!.drill;
   const session = new DrillSession(drill, 8, defaultSettings());
+  expect(session.game.state.canHold).toBe(false);
   expect(firstView(session.game).canHold).toBe(false);
   session.restart();
   expect(firstView(session.game).canHold).toBe(false);
@@ -194,9 +195,11 @@ it("refuses hold in a game that forbids it", () => {
   const before = start(game);
   press(game, "hold");
   expect(start(game)).toEqual(before);
-  const next = { type: game.state.queue[0], x: 3, y: 1, rotation: 0 } as const;
+  const next = { type: game.state.queue[0], x: 3, y: -1, rotation: 0 } as const;
   expect(game.placeAt(next, true, null)).toBe(false);
   expect(start(game)).toEqual(before);
+  // The same placement is fine where hold is allowed.
+  expect(new Game(8).placeAt(next, true, null)).toBe(true);
 });
 
 /** Every view of `game` from here on. */
@@ -207,18 +210,20 @@ function viewsOf(game: Game) {
 }
 
 it("keeps hold forbidden after any kind of lock", () => {
-  const scenario = { goals: [{ kind: "clear", lines: 4 }], queue: [..."OLJTZIS"], allowHold: false };
-  const slow = () => new ScenarioDrill(42, defaultSettings(), scenario as never);
-  for (const game of [puzzleGame("OLJTZIS", false), slow()]) {
-    const views = viewsOf(game);
-    // Placed directly, not through a key press.
-    expect(game.placeAt({ type: "O", x: 3, y: 0, rotation: 0 }, false, null)).toBe(true);
-    expect(game.state.canHold).toBe(false);
-    press(game, "hold", "hardDrop");
-    expect(views.map((v) => [v.current, v.canHold])).toEqual([["O", false], ["L", false]]);
-    expect(game.placeAt({ type: "T", x: 3, y: 4, rotation: 0 }, true, null)).toBe(false);
-  }
-  const falling = slow();
+  const scenario = (allowHold: boolean) => new ScenarioDrill(42, defaultSettings(),
+    { goals: [{ kind: "clear", lines: 4 }], queue: [..."OLJTZIS"], allowHold } as never);
+  for (const make of [(on: boolean) => puzzleGame("OLJTZIS", on), scenario])
+    for (const allowed of [false, true]) {
+      const game = make(allowed);
+      const views = viewsOf(game);
+      // Placed directly, not through a key press.
+      expect(game.placeAt({ type: "O", x: 3, y: 0, rotation: 0 }, false, null)).toBe(true);
+      expect(game.state.canHold).toBe(allowed);
+      press(game, "hardDrop");
+      expect(views.map((v) => [v.current, v.canHold])).toEqual([["O", allowed], ["L", allowed]]);
+      expect(game.placeAt({ type: "T", x: 3, y: 3, rotation: 0 }, true, null)).toBe(allowed);
+    }
+  const falling = scenario(false);
   const views = viewsOf(falling);
   falling.setOptions({ gravity: 20, lockDelayMs: 0 });
   falling.tick(500);
