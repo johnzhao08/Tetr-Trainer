@@ -75,15 +75,15 @@ describe("skills", () => {
     expect(gates(skill("sprint", "B").levels[0])[0].target).toBe(79000);
   });
   const shared = (pps: string) => [
-    "Use at most 1.50x the pieces the real player used on the same board, averaged over your last 5 runs",
+    "Use at most 1.5x the pieces the real player used on the same board, averaged over your last 5 runs",
     `Use at most 1.25x the pieces the real player used on the same board at ${pps} pieces per second or faster, averaged over your last 5 runs`,
   ];
   const wording = (n: Record<string, string>) => [
     `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs`,
     `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces at ${n.pps} pieces per second or faster, averaged over your last 3 runs`,
     "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 matches",
-    "Pass In your hand and One setup piece: solve 8 of your last 10 first try",
-    "Pass Two setup pieces, T-spin triples and All-spin in hand: solve 8 of your last 10 first try",
+    'Pass "In your hand" and "One setup piece": solve 8 of your last 10 on the first try',
+    'Pass "Two setup pieces", "T-spin triples" and "All-spin in hand": solve 8 of your last 10 on the first try',
     `Waste at most ${n.t} of your T pieces, averaged over your last 3 matches`,
     ...shared(n.pps),
     `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 matches`,
