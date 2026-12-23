@@ -11,13 +11,14 @@ import { forPlayer } from "../core/rankGoals";
 import { levelFor } from "../core/skills";
 import type { Start } from "../core/skills";
 import { createRun, finishRun } from "../core/drillRun";
+import { saveCoachMoment } from "../core/coachMoment";
+import { coachable } from "../core/coachSummary";
 import { saveMoment } from "../core/harvest";
 import type { MomentResult } from "../core/harvest";
 import type { Outcome } from "../core/drillRun";
 import { newSessionId } from "./sessionId";
 import { keyLabel, saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
-import { coachable } from "../core/coachSummary";
 import { BestMoveText } from "./BestMoveText";
 import { BoardCanvas } from "./BoardCanvas";
 import { DrillGoal, DrillHud, IncomingMeter } from "./DrillHud";
@@ -155,7 +156,7 @@ function DrillRun({
     createRun(def, newSeed(), initial),
   );
   const { session } = run;
-  const coach = useCoach(run.coach, coachable(def));
+  const coach = useCoach(run.coach, coachable(def), session.status === "playing");
   const hint = useBestMove(session.game, coach.askBest, run.markPeeked);
   const {
     state, settings, settingsOpen, refresh, undo, restart, togglePause,
@@ -201,6 +202,9 @@ function DrillRun({
     const s = storage();
     if (!s || !runId.current) return "failed";
     try {
+      const entry = run.coach.entries[index];
+      if (coachable(def))
+        return saveCoachMoment(s, entry, `c-${runId.current}-${index}`, def.title);
       return saveMoment(s, session.record(runId.current, Date.now()), index);
     } catch {
       return "failed";

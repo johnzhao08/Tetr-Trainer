@@ -56,3 +56,12 @@ it("answers null once disposed", async () => {
   expect(await open).toBeNull();
   expect(w.terminated).toBe(true);
 });
+
+it("tells whether judging stays off the main thread", () => {
+  const { w, judge } = setup();
+  expect(judge.offThread()).toBe(true);
+  w.onerror!();
+  expect(judge.offThread()).toBe(false);
+  delete (globalThis as { Worker?: unknown }).Worker;
+  expect(createJudge().offThread()).toBe(false);
+});
