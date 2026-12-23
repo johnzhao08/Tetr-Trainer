@@ -78,7 +78,7 @@ export function constraintLines(def: DrillDef): string[] {
     );
   if (def.targetPps !== undefined)
     out.push(
-      `Pacer at ${ppsText(def.targetPps)} PPS. When a goal names a speed, only runs at that speed or faster count.`,
+      `Pacer at ${ppsText(def.targetPps)} PPS${def.paceRank ? `, the average of ${def.paceRank} rank players` : ""}. When a goal names a speed, only runs at that speed or faster count.`,
     );
   const o = def.options;
   if (o?.ppsCap)
