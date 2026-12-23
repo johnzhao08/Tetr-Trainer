@@ -52,8 +52,8 @@ export type SearchState = {
   cheese?: { rows: number; left: number };
   /** The run ends after this many pieces and is scored on their attack alone. */
   finalPieces?: number;
-  /** Whether the run is over once `board` is left after `lines` more lines. */
-  reached?: (board: FastBoard, lines: number) => boolean;
+  /** Whether `board`, left after `lines` lines and `pieces` pieces, ends the run. */
+  reached?: (board: FastBoard, lines: number, pieces: number) => boolean;
 };
 
 /** `garbage` is rows cleared; `tanked` is pending lines that rose. */
@@ -407,7 +407,9 @@ function place(
     worth = total(node, "attack") + attack + worth / 1000;
   // Holes in risen garbage are not known yet, so then no goal is sure.
   const over =
-    !dead && !rise && !!state.reached?.(locked.board, total(node, "lines") + lines);
+    !dead &&
+    !rise &&
+    !!state.reached?.(locked.board, total(node, "lines") + lines, depth + 1);
   if (over) worth = OVER - (depth + 1) + worth / 1000;
   const score = worth + (dead ? DEAD : 0);
   return {

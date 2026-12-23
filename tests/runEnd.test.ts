@@ -167,6 +167,26 @@ it("says when the better plan finishes the run and mine does not", () => {
   expect(judge(next, put(piece("O", 0, 1)), 500)).toMatchObject({ loss: 0, facts: [] });
 });
 
+it("claims a quicker finish only when it can be trusted", () => {
+  // A real match-repair position. My J opens the last gap on the fourth piece
+  // as well, in a way that a narrow search passes over.
+  const seen = view(["S.........", "SS......Z.", "ISI....ZZZ", "I.I.OOTZZZ", "I.IJOOTTZL",
+    "I.IJJJTLLL"], { current: "O", hold: "J", queue: ["T", "L", "S", "Z", "S"], pieces: 0,
+    ends: { pieces: 18, clean: true } });
+  const v = judge(seen, put(piece("J", 3, 4), true), 500)!;
+  expect(v.facts).toEqual([]);
+  expect(v.loss).toBeLessThan(0.5);
+  // Further ahead than that the search is no proof, so other facts count again.
+  const well = move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 });
+  const wait = [0, 1, 2, 3, 4].map((x) => move(piece("I", 1, 1 + x, 2)));
+  const get = (n: number, score = 3) =>
+    facts(line(0, move(piece("S", 1, 1)), ...wait), line(score, ...wait.slice(0, n - 1), well),
+      ["XXXXXXXXX."], { ends: { garbage: true } });
+  expect(get(4)).toEqual(["finish"]);
+  expect(get(5)).toContain("hole");
+  expect(get(5)).not.toContain("finish");
+});
+
 it("wants attack from the last pieces, not a chain or a stack for later", () => {
   // Two lines now release a Surge of 8, or an I keeps the chain for later.
   const rows = ["J.........", "JJJJJJJJ..", "JJJJJJJJ.."];

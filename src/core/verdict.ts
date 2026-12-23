@@ -64,6 +64,12 @@ export type Verdict = Spot & {
 const DEAD_BELOW = -1e5;
 /** Only lines that reach the goal of the run score more. */
 const DONE_ABOVE = 500;
+/**
+ * How many pieces ahead a finish is looked for. My own move is searched `WIDE`
+ * then, since a line that is passed over would be a wrong claim against it.
+ */
+const FINISH_SOON = 4;
+const WIDE = 200;
 /** Score gaps under these are noise; less visible facts need a wider one. */
 const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
@@ -273,7 +279,8 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const { ends } = state;
   // The goal ends the run, so nothing else counts once a plan reaches it, but
   // for what the drill is scored on.
-  if (plan.done && !ends?.scores) {
+  const near = plan.done && plan.count <= FINISH_SOON;
+  if (near && !ends?.scores) {
     if (!done || plan.count < mineSure) facts.push({ kind: "finish", at: plan.count - 1 });
     return facts;
   }
@@ -326,7 +333,7 @@ export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
     if (open.length - left.length >= NO_FIT)
       facts.push({ kind: "noFit", types });
   }
-  const last = ends && (plan.done || piecesLeft(state) <= best.moves.length);
+  const last = ends && (near || piecesLeft(state) <= best.moves.length);
   const gain = total(sure) - total(mine.moves);
   const kept = last ? facts.filter((f) => counts(f, ends, best.moves.length, gain)) : facts;
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
@@ -354,16 +361,30 @@ export function spot(board: FastBoard, { piece, spin, lines }: LineMove): Spot {
   return { tucked, row: twin ? lowest(piece) + 1 : null };
 }
 
+/** After how many pieces `line` surely reaches the goal of the run, if it does. */
+function goalAt(state: Seen, { moves }: Line) {
+  const { done, count } = certain(state, moves);
+  return done && !state.ends?.scores ? count : Infinity;
+}
+
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
   state: Seen,
   { landing: piece, held, spin, index }: Placement,
   opts: Partial<SearchOptions>,
 ): Verdict | null {
-  const mine = scoreMove(state, { piece, held, spin }, opts);
+  const move = { piece, held, spin };
+  let mine = scoreMove(state, move, opts);
   if (!mine) return null;
   const top = searchLines(state, opts).lines[0];
-  const best = top && top.score > mine.score ? top : mine;
+  const depth = top.moves.length;
+  if (top.score > DONE_ABOVE && goalAt(state, mine) > depth) {
+    const wide = scoreMove(state, move, { ...opts, depth, width: WIDE });
+    if (wide && wide.score > DONE_ABOVE) mine = wide;
+  }
+  const first = goalAt(state, mine);
+  const asSoon = first < Infinity && first <= goalAt(state, top);
+  const best = top.score > mine.score && !asSoon ? top : mine;
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   // When only the best line is seen to reach the goal, mine takes a piece more
@@ -390,7 +411,8 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   const depth = Math.min(opts.depth ?? DEFAULT_OPTIONS.depth, left);
   const { ends } = state;
   if (!ends || ends.scores) return { state, opts: { ...opts, depth } };
-  if (hasGoal(ends)) state.reached = (board, lines) => reached(state, board, lines);
+  if (hasGoal(ends)) state.reached = (board, lines, pieces) =>
+      pieces <= FINISH_SOON && reached(state, board, lines);
   else if (left === depth) state.finalPieces = left;
   return { state, opts: { ...opts, depth } };
 }
