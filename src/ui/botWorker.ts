@@ -2,7 +2,8 @@ import { planMove } from "../core/bot";
 import type { BotAsk } from "../core/bot";
 import type { FirstMove } from "../core/search";
 
-export type BotReply = { move: FirstMove | null };
+/** `skipped` when the plan was over before its turn, so nobody looked. */
+export type BotReply = { move: FirstMove | null; skipped?: boolean };
 
 declare const WorkerGlobalScope: unknown;
 

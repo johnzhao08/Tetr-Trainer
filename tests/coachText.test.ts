@@ -173,6 +173,10 @@ it("explains a small clear", () => {
     did: "You cleared 2 lines for 1 attack.",
     why: "This keeps the lines on the board to build a bigger clear.",
   });
+  // With a low garbage multiplier even these send less than 2 lines.
+  const low = [move("I", 0, { lines: 3, attack: 1 }), move("T", 0, { spin: "mini", lines: 1 })];
+  expect(low.map((m) => say(fact, [single], [m]).why)).toEqual([
+    "This clears a triple instead.", "This clears a T-spin mini single instead."]);
 });
 
 it("explains a top out", () => {
@@ -214,6 +218,6 @@ it("explains attack left on the table", () => {
 it("labels every kind without engine words", () => {
   const labels = Object.values(FACT_LABELS);
   expect(labels).toHaveLength(10);
-  expect(FACT_LABELS.wastedT).toBe("T pieces used without a spin");
+  expect(FACT_LABELS.wastedT).toBe("T pieces used without a clearing spin");
   for (const text of labels) expect(text).not.toMatch(/score|loss|eval|beam/i);
 });

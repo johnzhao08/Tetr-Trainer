@@ -80,10 +80,19 @@ const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
 const bitsIn = (piece: Piece, y: number) =>
   cells(piece).reduce((bits, [x, cy]) => (cy === y ? bits | (1 << x) : bits), 0);
 
-/** Whether the garbage row on top of `board` is still there after `piece`. */
-function keepsTopGarbage({ rows, garbage }: FastBoard, piece: Piece) {
-  const top = garbage.lastIndexOf(1);
-  return top >= 0 && (rows[top] | bitsIn(piece, top)) !== FULL_ROW;
+/** The row of the topmost garbage on `board`, or -1 without garbage. */
+const topGarbage = ({ garbage }: FastBoard) => garbage.lastIndexOf(1);
+
+/** Whether that row has one hole. With more, "the hole" could be any of them. */
+function oneHole(board: FastBoard) {
+  const open = FULL_ROW & ~(board.rows[topGarbage(board)] ?? 0);
+  return open !== 0 && (open & (open - 1)) === 0;
+}
+
+/** Whether that row is still there after `piece`. */
+function keepsTopGarbage(board: FastBoard, piece: Piece) {
+  const top = topGarbage(board);
+  return top >= 0 && (board.rows[top] | bitsIn(piece, top)) !== FULL_ROW;
 }
 
 /**
@@ -96,8 +105,11 @@ function gaps(board: FastBoard, tanked: number): number | null {
   return feature(board, "holes") + tanked;
 }
 
-/** Piece types with a landing on `board` that buries no cell open from above. */
-export function cleanFits(board: FastBoard): Tetromino[] {
+/**
+ * Piece types with a landing on `board` that buries no cell open from above,
+ * once `rise` lines of garbage have pushed it closer to where pieces enter.
+ */
+export function cleanFits(board: FastBoard, rise = 0): Tetromino[] {
   const heights = columnHeights(board);
   const clean = (piece: Piece) => {
     const spots = cells(piece);
@@ -109,7 +121,7 @@ export function cleanFits(board: FastBoard): Tetromino[] {
     });
   };
   return TYPES.filter((type) =>
-    fastMoves(board, type).some(({ piece }) => clean(piece)),
+    fastMoves(board, type, rise).some(({ piece }) => clean(piece)),
   );
 }
 
@@ -166,7 +178,7 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   const bestBoard = lockFast(state.board, their.piece).board;
   // `overHole` is one more than the rows on top of the hole, or 0 when open.
   const above = (b: FastBoard) => Math.max(0, feature(b, "overHole") - 1);
-  const rows = above(mineBoard);
+  const rows = oneHole(state.board) ? above(mineBoard) : 0;
   const less = above(bestBoard);
   // Compare one and the same hole: a clear can bring up another garbage row.
   const dug = !keepsTopGarbage(state.board, their.piece);
@@ -183,8 +195,8 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   if (loss > MEDIUM_GAP && mineGaps !== null && bestGaps !== null) {
     const cells = mineGaps - bestGaps;
     if (cells > 0) facts.push({ kind: "hole", cells });
-    const left = cleanFits(mineBoard);
-    const open = cleanFits(bestBoard);
+    const left = cleanFits(mineBoard, my.tanked);
+    const open = cleanFits(bestBoard, their.tanked);
     const types = open.filter((type) => !left.includes(type));
     if (open.length - left.length >= NO_FIT)
       facts.push({ kind: "noFit", types });
