@@ -2,14 +2,15 @@
 import { RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import { evaluateGate, METRIC_INFO, SPIN_PREFIX } from "./progress";
-import type { Gate, MetricId, Progress } from "./progress";
+import type { Gate, MetricId, Pass, Progress } from "./progress";
 import { nextRank, RANK_NUMBERS } from "./rankGoals";
 import type { RankNumbers } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
 export type Start = { kind: "drill"; id: string } | { kind: "spin"; tier?: string };
 export type SkillLevel = { title: string; goal: string; start: Start } & ({ gates: Gate[] } | { tiers: string[] });
-export type Skill = { id: string; title: string; blurb: string; levels: SkillLevel[] };
+/** `rank` is the player's, which sets the goals. */
+export type Skill = { id: string; rank: Rank; title: string; blurb: string; levels: SkillLevel[] };
 
 /** Match numbers start at B, so D and C are measured from there. */
 const atLeastB = (rank: Rank): Rank => (rank === "D" || rank === "C" ? "B" : rank);
@@ -106,7 +107,7 @@ export function skillsFor(rank: Rank): Skill[] {
   ];
   const forty = (aim: Rank) =>
     level(aim === rank ? `${aim} rank time` : `Toward ${aim} rank`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
-  const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({ id, title, blurb, levels });
+  const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({ id, rank, title, blurb, levels });
 
   return [
     skill("flat", "Flat stacking", "Keep the board clean and save your T pieces.",
@@ -152,22 +153,46 @@ function checksFor(l: SkillLevel, progress: Progress): Check[] {
 }
 
 /**
- * Whether the level was met after any saved run, so that harder practice in the
- * same drill cannot take it away. All its goals have to be met at that moment.
+ * The first saved run after which the level was met, so that harder practice in
+ * the same drill cannot take it away. All its goals have to be met at that moment.
  */
-function everMet(l: SkillLevel, progress: Progress): boolean {
+function metBy(l: SkillLevel, progress: Progress) {
   const ids = "gates" in l ? l.gates.map((g) => g.drillId) : l.tiers.map((id) => SPIN_PREFIX + id);
   const met = (then: Progress) =>
     "gates" in l ? l.gates.every((g) => evaluateGate(then, g).met) : l.tiers.every((id) => tierStatus(then, id).passed);
   const runs = progress.sessions.filter((s) => ids.includes(s.drillId));
-  return runs.some((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
+  return runs.find((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
+}
+
+const RANKS: readonly string[] = RANK_BENCHMARKS.map((b) => b.rank);
+const levelKey = (skill: Skill, index: number) => `${skill.id} ${index}`;
+
+/** Goals never get easier as the rank goes up, so a pass counts for all ranks below too. */
+const hasPass = ({ passes = [] }: Progress, level: string, rank: string) =>
+  passes.some((p) => p.level === level && RANKS.indexOf(p.rank) >= RANKS.indexOf(rank));
+
+/**
+ * `progress` with every level that its runs pass written down, each for the
+ * highest rank it is good for. Only so many runs are saved, so call this
+ * whenever one is added.
+ */
+export function keepPasses(progress: Progress): Progress {
+  const passes: Pass[] = [...(progress.passes ?? [])];
+  for (const { rank } of [...RANK_BENCHMARKS].reverse())
+    for (const skill of skillsFor(rank))
+      skill.levels.forEach((l, i) => {
+        const level = levelKey(skill, i);
+        const run = !hasPass({ ...progress, passes }, level, rank) && metBy(l, progress);
+        if (run) passes.push({ level, rank, run: run.id });
+      });
+  return passes.length ? { ...progress, passes } : progress;
 }
 
 /** A level counts only when the levels before it are passed. */
 export function skillStatus(skill: Skill, progress: Progress): SkillStatus {
   let open = true;
-  const levels = skill.levels.map((l) => {
-    open &&= everMet(l, progress);
+  const levels = skill.levels.map((l, i) => {
+    open &&= hasPass(progress, levelKey(skill, i), skill.rank) || !!metBy(l, progress);
     return { passed: open, checks: checksFor(l, progress) };
   });
   const first = levels.findIndex((l) => !l.passed);
@@ -220,13 +245,15 @@ function practises(skill: Skill, drillId: string) {
 const ALWAYS_OPEN = ["sprint", "match"];
 
 /**
- * The first two skills are open, plus one more for each level 1 passed. `active`
- * is up to 3 open skills not done: the one played last, then the least progress.
+ * The first two skills are open, plus one more for each level 1 passed. A new
+ * rank brings new goals, but what was open stays open. `active` is up to 3 open
+ * skills not done: the one played last, then the least progress.
  */
 export function activeSkills(skills: Skill[], progress: Progress) {
   const ordered = skills.filter((s) => !ALWAYS_OPEN.includes(s.id));
   const status = new Map(ordered.map((s) => [s, skillStatus(s, progress)]));
-  const passed = ordered.filter((s) => status.get(s)!.levels[0].passed).length;
+  const passed = ordered.filter((s) =>
+    status.get(s)!.levels[0].passed || hasPass(progress, levelKey(s, 0), RANKS[0])).length;
   const open = ordered.slice(0, 2 + passed);
   const todo = open.filter((s) => !status.get(s)!.done)
     .sort((a, b) => share(status.get(a)!) - share(status.get(b)!));

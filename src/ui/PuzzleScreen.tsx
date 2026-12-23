@@ -12,7 +12,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { PuzzlePanel } from "./PuzzlePanel";
 import { PuzzleResult } from "./PuzzleResult";
-import { readProgress, writeProgress } from "./progressStorage";
+import { readProgress, writeProgress, writeResult } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
 import { useTrainer } from "./useTrainer";
@@ -119,13 +119,14 @@ export function PuzzleRun({
       return;
     }
     // Puzzles from your own games are practice, not rated history.
+    if (def.source === "session") writeResult(def, status);
     if (playing || def.source === "session") {
       runId.current = null;
       return;
     }
     runId.current ??= newSessionId();
     writeProgress(recordSession(readProgress(), session.record(runId.current, Date.now())));
-  }, [playing, session, def.source, onFinish]);
+  }, [playing, status, session, def, onFinish]);
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus({ preventScroll: true });
   }, [playing, settingsOpen, state.pieces]);

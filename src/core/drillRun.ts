@@ -15,6 +15,7 @@ import {
 } from "./progress";
 import type { Progress } from "./progress";
 import type { Settings } from "./settings";
+import { keepPasses } from "./skills";
 
 export type Outcome = {
   /** Saved progress including this run. */
@@ -125,7 +126,7 @@ export function finishRun(
     record.completed &&
     value !== undefined &&
     (priorBest === null || (higher ? value > priorBest : value < priorBest));
-  const progress = recordSession(loaded, record);
+  const progress = keepPasses(recordSession(loaded, record));
   const saved = storage ? saveProgress(storage, progress) : false;
   // Mistakes from this run become puzzles; never let that break saving.
   if (storage && saved)

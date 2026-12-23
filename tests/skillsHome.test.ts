@@ -9,7 +9,7 @@ import { evaluateGate, emptyProgress, PROGRESS_KEY, recordSession } from "../src
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { forPlayer } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
-import { levelFor, playsAtPace, skillsFor, startFor } from "../src/core/skills";
+import { keepPasses, levelFor, playsAtPace, skillsFor, startFor } from "../src/core/skills";
 import { DrillResults } from "../src/ui/DrillResults";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { HomeTab } from "../src/ui/HomeTabs";
@@ -19,7 +19,8 @@ import { levelRows } from "../src/ui/skillText";
 let at = 0;
 type Run = [string, Partial<Record<MetricId, number>>, boolean?, boolean?];
 const add = (p: Progress, ...[drillId, metrics, completed = true, assisted]: Run) =>
-  recordSession(p, { id: `h${++at}`, drillId, endedAt: at, durationMs: 1, completed, metrics, ...(assisted && { assisted }) });
+  // As the app saves a run.
+  keepPasses(recordSession(p, { id: `h${++at}`, drillId, endedAt: at, durationMs: 1, completed, metrics, ...(assisted && { assisted }) }));
 const times = (n: number, p: Progress, ...run: Run) =>
   Array.from({ length: n }).reduce<Progress>((acc) => add(acc, ...run), p);
 const clean = { lastingHoles: 1, wastedT: 0.5 };
@@ -232,10 +233,13 @@ describe("skill results", () => {
   });
   it("says once that a level is passed, not after every later run", () => {
     const bad = { lastingHoles: 9, wastedT: 1 };
-    const html = results("flat-stack", times(3, flat1(emptyProgress()), "flat-stack", bad));
-    expect(html).toContain("lasting holes per 100: 9.0");
-    expect(html).not.toContain("Level 1 passed");
-    expect(html).toContain("Start next level");
+    // Also once the runs that passed it are no longer saved.
+    for (const later of [3, 45]) {
+      const html = results("flat-stack", times(later, flat1(emptyProgress()), "flat-stack", bad));
+      expect(html).toContain("lasting holes per 100: 9.0");
+      expect(html).not.toContain("Level 1 passed");
+      expect(html).toContain("Start next level");
+    }
   });
   it("names every level a run passed and offers the first one left", () => {
     const run = (ms: number) => results("sprint-40", add(emptyProgress(), "sprint-40", { timeMs: ms }));
