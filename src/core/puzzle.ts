@@ -74,6 +74,8 @@ export type PuzzleDef = {
   credit?: string;
   /** Harvested from the player's own drill runs, not a built-in puzzle. */
   source?: "session";
+  /** One of those that the player has solved. */
+  solved?: true;
   /** Set when the mirrored position is not solvable (kick asymmetry). */
   noMirror?: boolean;
 };

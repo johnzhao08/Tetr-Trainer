@@ -48,9 +48,9 @@ it("counts only attack that my plan does not make up for later", () => {
   expect(summarize([late(0, 2)]).attackMissed).toBe(2);
   // Nothing was lost at piece 1, so the chance at piece 2 is not part of it.
   expect(summarize([late(0, 0), v(1, 2, "payoff")]).attackMissed).toBe(5);
-  // Nor is it a leak.
+  // Nor is it a leak, or a moment to show.
   expect(summarize([late(0, -3), v(9, 2, "hole")])).toMatchObject(
-    { attackMissed: 0, leaks: [{ kind: "hole", count: 1 }] });
+    { attackMissed: 0, leaks: [{ kind: "hole", count: 1 }], moments: [{ index: 9 }] });
 });
 
 it("names the leak that cost the most when two came up as often", () => {
@@ -92,6 +92,7 @@ it("words the headline for one, none, and pieces not checked", () => {
     "You played the best move, or one just as good, on 1 of the 1 piece checked.",
     "No clear mistakes in this run.",
   ]);
+  expect(headline(summarize([v(0, 2)]), 1)[1]).toBe("What made the others worse is not clear.");
   expect(headline(summarize([]), 0)).toEqual(["No pieces to review."]);
   expect(headline(summarize([null, null]), 2)).toEqual(["None of the 2 pieces could be checked."]);
   expect(headline(summarize([null]), 1)).toEqual(["The 1 piece could not be checked."]);
@@ -125,12 +126,14 @@ it("names a clear and its attack, and stops after garbage rises", () => {
   expect(steps).toHaveLength(2);
   expect(steps[0].text).toBe("Put the I in columns 1 to 4. Clears a single, worth 1 line of attack.");
   expect(steps[1].board[0].every((c) => c === null)).toBe(true);
+  expect(steps[1].text).toContain("columns 1 to 4. New garbage comes in now, with");
   const last = lineBoards(view, { score: 0, moves: [move({ lines: 1, attack: 5, allClear: true })] });
   expect(last[0].text).toContain("a single, worth 5 lines of attack with the all clear.");
   // A dig drill pushes a new row in for the one that cleared, while it has any.
   const dig = (left: number) => lineBoards({ ...view, cheese: { rows: 1, left } },
     { score: 0, moves: [moves[0], up(-1), up(0)] });
   expect([dig(4).length, dig(0).length]).toEqual([1, 3]);
+  expect([dig(4)[0].text, steps[0].text].map((t) => t.includes("garbage"))).toEqual([true, false]);
 });
 
 it("leaves out drills whose rules forbid the advice", () => {

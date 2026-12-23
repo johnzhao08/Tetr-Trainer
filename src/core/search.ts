@@ -52,6 +52,8 @@ export type SearchState = {
   cheese?: { rows: number; left: number };
   /** The run ends after this many pieces and is scored on their attack alone. */
   finalPieces?: number;
+  /** The run is scored on its longest chain, so ending one is a loss. */
+  keepChain?: boolean;
   /** Whether `board`, left after `lines` lines and `pieces` pieces, ends the run. */
   reached?: (board: FastBoard, lines: number, pieces: number) => boolean;
 };
@@ -99,6 +101,12 @@ const DISCOUNT = 0.92;
 const DEAD = -1e6;
 /** What a line that reaches the goal scores, less one for each piece it took. */
 const OVER = 1000;
+/**
+ * What ending a chain costs per link with `keepChain`. From 2 on, no Surge is
+ * worth it any more: in 12 runs of 150 pieces the average longest chain grew
+ * from 19 to 30, without a top out.
+ */
+const LINK = 4;
 
 type Node = Pick<
   SearchState,
@@ -383,7 +391,8 @@ function place(
         type: piece.type,
         allClear,
         b2bBefore: node.b2b,
-      });
+      }) -
+    (state.keepChain && lines && result.b2b < 0 ? LINK * Math.max(0, node.b2b) : 0);
   // The game ends when the next piece cannot enter or cells leave the board.
   // Below the visible top neither can happen.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
