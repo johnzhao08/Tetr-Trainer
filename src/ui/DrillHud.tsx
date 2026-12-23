@@ -142,7 +142,7 @@ export function VersusInfo({
       </div>
       {state.bot && (
         <MiniBoard
-          className="bot-board"
+          className="mini-board bot-board"
           rows={boardRows(state.bot.board)}
           label="Bot board"
         />
