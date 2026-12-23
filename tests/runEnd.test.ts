@@ -181,7 +181,7 @@ it("claims a quicker finish only when it can be trusted", () => {
   const well = move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 });
   const wait = [0, 1, 2, 3, 4].map((x) => move(piece("I", 1, 1 + x, 2)));
   const get = (n: number, score = 3) =>
-    facts(line(0, move(piece("S", 1, 1)), ...wait), line(score, ...wait.slice(0, n - 1), well),
+    facts(line(0, move(piece("S", 1, 1)), ...wait.slice(2)), line(score, ...wait.slice(0, n - 1), well),
       ["XXXXXXXXX."], { ends: { garbage: true } });
   expect(get(3)).toEqual(["finish"]);
   expect(get(4)).toContain("hole");
@@ -243,8 +243,8 @@ it("still counts what the drill is scored on at the very end", () => {
     drop();
     return seen[0].view.ends!.scores;
   };
-  expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send"].map(scores))
-    .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel"]);
+  expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send", "td-run"].map(scores))
+    .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel", "other"]);
   // Only the first 7 of its 14 pieces are measured.
   expect(scores("match-survive")).toBe("other");
 });
@@ -283,6 +283,56 @@ it("knows the longest chain of the run so far", () => {
   expect(seen[0].view.ends).toMatchObject({ scores: "chain", longest: 12 });
 });
 
+it("never advises ending a long chain where the longest chain is the score", () => {
+  // 92 pieces into a run of 150, with a chain of 13.
+  const rows = [".J.......J", "JJJ......J", "JJJ...JJJJ", "JJJJ..JJJJ", "JJJJ.JJJJJ", "JJJJ.JJJJJ", "JJJJ.JJJJJ"];
+  const v = (ends: PlayerView["ends"], mine = put(piece("I", -1, 7, 1))) =>
+    judge(view(rows, { current: "I", hold: "T", queue: [..."OLSTO"] as Tetromino[], b2b: 13,
+      pieces: 92, lockedAt: 46500, ends }), mine, 500)!;
+  const cashes = ({ best }: { best: Line }) => best.moves.some((m) => m.lines && m.b2b < 0);
+  const plain = v({ pieces: 58 });
+  expect([cashes(plain), plain.facts.map((f) => f.kind)]).toEqual([true, ["payoff"]]);
+  const goal = { pieces: 58, scores: "chain", longest: 13 } as const;
+  expect(cashes(v(goal))).toBe(false);
+  expect(v(goal).facts.map((f) => f.kind)).not.toContain("payoff");
+  // What the plan above advises is the mistake here, however much it sends.
+  const [cash] = plain.best.moves;
+  const surge = { ...put(cash.piece, cash.held), spin: cash.spin };
+  expect(v({ pieces: 58 }, surge)).toMatchObject({ loss: 0, facts: [] });
+  expect(v(goal, surge).facts).toContainEqual({ kind: "brokeB2b", chain: 13, at: null });
+  // With too few pieces left to beat the longest one, ending it costs nothing.
+  expect(v({ ...goal, longest: 90 }, surge)).toMatchObject({ loss: 0, facts: [] });
+  // Reasons are left for a plan that keeps the chain at least as long as mine.
+  const run = (over: PlayerView["ends"] = {}) => ({ b2b: 3, ends: { pieces: 58, scores: "chain", longest: 9, ...over } } as const);
+  const clear = (b2b: number, attack = 0) => move(FLAT, { lines: 4, b2b, attack });
+  const [S, quiet] = [move(piece("S", 1, 0), { b2b: 3 }), move(FLAT, { b2b: 3 })];
+  expect(facts(line(0, S, quiet), line(3, quiet, clear(4, 5)), [], run())).toEqual(["payoff"]);
+  expect(facts(line(0, S, clear(4)), line(3, quiet, quiet), [], run())).toEqual([]);
+  expect(facts(line(0, S, quiet), line(3, quiet, clear(-1, 9)), [], run())).toEqual([]);
+  // Mine ends it at once. Ending it a clear later only helps once it is the longest.
+  const later = [line(0, clear(-1)), line(3, clear(4), clear(-1, 9))] as const;
+  expect(facts(...later, [], run())).toEqual([]);
+  expect(facts(...later, [], run({ longest: 3 }))).toEqual(["brokeB2b"]);
+});
+
+it("gives no reason for a plan that does worse on the score of the drill", () => {
+  const run = (scores: NonNullable<PlayerView["ends"]>["scores"]) => ({ ends: { pieces: 58, scores } });
+  const O = (y: number, over = {}) => move(piece("O", 8, y), over);
+  const [S, quad] = [move(piece("S", 1, 0)), O(0, { lines: 4, attack: 5 })];
+  const clean = line(0, move(piece("I", 1, 0, 2)), O(0), O(2));
+  const holes = line(3, S, quad, O(2));
+  expect(facts(clean, holes, [], {})).toEqual(["payoff"]);
+  for (const scores of ["holes", "lasting"] as const) expect(facts(clean, holes, [], run(scores))).toEqual([]);
+  const tsd = move(piece("T", 4, 0), { spin: "full", lines: 2, attack: 1 });
+  expect(facts(line(0, S, tsd), line(3, quad), [], run("tsd"))).toEqual([]);
+  expect(facts(line(0, S, S), line(3, quad), [], run("tsd"))).not.toEqual([]);
+  const cancels = (cancelled: number) => line(0, S, { ...S, lines: 2, cancelled });
+  expect(facts(cancels(2), line(3, quad), [], run("cancel"))).toEqual([]);
+  expect(facts(cancels(0), line(3, quad), [], run("cancel"))).not.toEqual([]);
+  // A top out ends every run, whatever is scored.
+  expect(facts(line(-1e6, tsd), line(3, move(FLAT)), [], run("tsd"))).toEqual(["topOut"]);
+});
+
 it("asks a T-spin double hunt for nothing but T-spin doubles at the end", () => {
   const T = piece("T", 4, 0);
   const tsd = move(T, { spin: "full", lines: 2, attack: 4, b2b: 0 });
@@ -306,6 +356,12 @@ it("claims nothing about a score it cannot judge", () => {
   expect(v({ garbage: true, scores: "other" }).facts.map((f) => f.kind)).not.toContain("finish");
   const last = v({ pieces: 1, scores: "other" });
   expect(last.facts).toEqual([]);
+  // My move ends the run, so nothing that comes later can be missed.
+  const ending = line(0, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }));
+  const mine = (ends?: PlayerView["ends"]) => facts(ending,
+    line(3, move(FLAT), move(FLAT, { lines: 4, attack: 9 })), ["XXXXXXXXX."], { ends });
+  expect(mine()).not.toEqual([]);
+  expect(mine({ garbage: true, scores: "other" })).toEqual([]);
 });
 
 it("does not speak of attack in a run that fails either way", () => {

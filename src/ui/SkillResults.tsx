@@ -10,7 +10,11 @@ import { levelRows } from "./skillText";
 /** The level the newest run of this drill belongs to, or null for other drills. */
 export function skillRun(rank: Rank, progress: Progress, drillId: string) {
   const run = sessionsFor(progress, drillId)[0];
-  const before: Progress = { version: 1, sessions: progress.sessions.filter((s) => s !== run) };
+  const before: Progress = {
+    ...progress,
+    sessions: progress.sessions.filter((s) => s !== run),
+    passes: progress.passes?.filter((p) => p.run !== run?.id),
+  };
   const found = levelFor(rank, before, drillId);
   if (!found) return null;
   const { skill, index } = found;

@@ -44,11 +44,15 @@ export type SessionRecord = {
   completed: boolean;
   /** The best move, undo or retry was used, so the run counts toward nothing. */
   assisted?: true;
+  /** Kept as a best only: the runs that came after it are gone. */
+  old?: true;
   metrics: Partial<Record<MetricId, number>>;
   /** Drill runs only; kept for the newest REPLAYS_KEPT sessions. */
   replay?: Replay;
 };
-export type Progress = { version: 1; sessions: SessionRecord[] };
+/** A skill level that was met with goals up to those of `rank`, and by which run. */
+export type Pass = { level: string; rank: string; run: string };
+export type Progress = { version: 1; sessions: SessionRecord[]; passes?: Pass[] };
 
 const fixed = (digits: number) => (n: number) => n.toFixed(digits);
 // Ratios (finesse, garbageShare, accuracy, tsdRate) are stored as fractions 0..1.
@@ -365,6 +369,7 @@ function parseSession(value: unknown): SessionRecord | null {
     durationMs: s.durationMs,
     completed: s.completed,
     ...(s.assisted === true && { assisted: true as const }),
+    ...(s.old === true && { old: true as const }),
     metrics,
     ...(replay && { replay }),
   };
@@ -408,8 +413,10 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
       if (free++ < MAX_FREEPLAY) keep.add(s);
       continue;
     }
-    const count = seen.get(s.drillId) ?? 0;
-    seen.set(s.drillId, count + 1);
+    // Runs with help count toward nothing, so they take no place of those that do.
+    const kind = `${s.drillId} ${!!s.assisted}`;
+    const count = seen.get(kind) ?? 0;
+    seen.set(kind, count + 1);
     if (count < MAX_PER_DRILL) (isSpin(s) ? spins : drills).push(s);
     if (isSpin(s) || !s.completed || s.assisted) continue;
     for (const metric of KEPT_BESTS) {
@@ -420,11 +427,18 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
         bests.set(key, { run: s, value });
     }
   }
-  for (const { run } of bests.values()) keep.add(run);
   for (const s of drills.slice(0, MAX_TOTAL)) keep.add(s);
   for (const s of spins.slice(0, MAX_SPIN)) keep.add(s);
-  return sessions.filter((s) => keep.has(s));
+  const old = new Set([...bests.values()].map(({ run }) => run).filter((s) => !keep.has(s)));
+  return sessions
+    .filter((s) => keep.has(s) || old.has(s))
+    .map((s) => (old.has(s) ? { ...s, old: true as const } : s));
 }
+
+const isPass = (value: unknown): value is Pass => {
+  const { level, rank, run } = (value ?? {}) as Record<string, unknown>;
+  return [level, rank, run].every((s) => typeof s === "string");
+};
 
 function parseProgressCounted(
   value: unknown,
@@ -442,8 +456,9 @@ function parseProgressCounted(
   }
   sessions.sort((a, b) => a.endedAt - b.endedAt);
   const kept = capSessions(sessions);
+  const passes = Array.isArray(p.passes) ? p.passes.filter(isPass) : [];
   return {
-    progress: { version: 1, sessions: kept },
+    progress: { version: 1, sessions: kept, ...(passes.length && { passes }) },
     accepted: kept.length,
     skipped: p.sessions.length - sessions.length,
     trimmed: sessions.length - kept.length,
@@ -489,7 +504,9 @@ export function recordSession(p: Progress, s: SessionRecord): Progress {
       ? [...p.sessions, valid]
       : p.sessions.map((x, i) => (i === index ? valid : x));
   sessions.sort((a, b) => a.endedAt - b.endedAt);
-  return { version: 1, sessions: capSessions(sessions) };
+  // What the record before it passed does not count for the new one.
+  const passes = p.passes?.filter(({ run }) => run !== valid.id);
+  return { version: 1, sessions: capSessions(sessions), ...(passes?.length && { passes }) };
 }
 
 // Newest first.
@@ -597,6 +614,7 @@ export function gateValues(p: Progress, gate: Gate): number[] {
   const failed = (s: SessionRecord) => failedAs !== undefined && !s.completed && !s.assisted;
   const eligible = sessionsFor(p, gate.drillId).filter(
     (s) =>
+      (gate.over === "best" || !s.old) &&
       (s.completed || failed(s) || (gate.countLosses && s.metrics.win === 0)) &&
       (minPps === undefined ||
         (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&

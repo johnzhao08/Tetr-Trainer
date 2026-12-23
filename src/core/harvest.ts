@@ -10,7 +10,7 @@ import type { DrillFlag, DrillReview } from "./dig";
 import { findDrill } from "./drillLookup";
 import { toFast } from "./fastBoard";
 import { fastMoves, footprint } from "./fastMoves";
-import type { CoachView, Goal, PuzzleDef } from "./puzzle";
+import type { CoachView, Goal, PuzzleDef, PuzzleStatus } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
@@ -282,12 +282,10 @@ export function harvestPuzzles(
 }
 
 /** What to practise now: saved moments, unsolved ones first, and the latest mistakes. */
-export function practiceSets(puzzles: readonly PuzzleDef[], sessions: readonly SessionRecord[]) {
-  const done = new Set(sessions.filter((s) => s.completed).map((s) => s.drillId));
-  const solved = (p: PuzzleDef) => done.has(`puzzle:${p.id}`);
+export function practiceSets(puzzles: readonly PuzzleDef[]) {
   const saved = puzzles.filter(isSaved);
   return {
-    saved: [...saved.filter((p) => !solved(p)), ...saved.filter(solved)].slice(0, SET_SIZE),
+    saved: [...saved.filter((p) => !p.solved), ...saved.filter((p) => p.solved)].slice(0, SET_SIZE),
     mistakes: puzzles.filter((p) => !isSaved(p)).slice(0, SET_SIZE),
   };
 }
@@ -392,6 +390,7 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     ...(p.noMirror === true && { noMirror: true }),
     ...(p.dig === true && { dig: true as const }),
     ...(p.allowHold === false && { allowHold: false }),
+    ...(p.solved === true && { solved: true as const }),
     guide,
     source: "session",
   };
@@ -498,4 +497,16 @@ export function reconcileHarvest(
     processed: [...stored.processed, ...todo.map((r) => r.id)],
   });
   return puzzles;
+}
+
+/** Marks a puzzle from your own games as solved, for good, once it is. */
+export function keepResult(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  { id }: PuzzleDef,
+  status: PuzzleStatus,
+) {
+  if (status !== "solved") return;
+  const stored = readStored(storage);
+  const puzzles = stored.puzzles.map((p) => (p.id === id ? { ...p, solved: true as const } : p));
+  writeStored(storage, { ...stored, puzzles });
 }
