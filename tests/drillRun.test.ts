@@ -71,22 +71,23 @@ describe("drill run", () => {
         session.keyUp(action);
       };
       const turn = (n: number) => {
+        // Some presses before the hold too: they are part of the turn.
+        press("cw");
         if (n % 2 === 0) press("hold");
         for (let i = 0; i < 4; i++) press(n % 3 ? "left" : "right");
         press("hardDrop");
+        return session.game.state.stats.keys;
       };
-      for (let n = 0; n < 6; n++) turn(n);
+      const keys = [0, 1, 2, 3, 4, 5].map(turn);
       const seen = coach.entries.map((e) => ({ ...e }));
-      const { keys } = session.game.state.stats;
       expect(seen.map((e) => e.placement.held)).toContain(true);
       for (let n = seen.length - 1; n >= 0; n--) {
         run.retryFrom(n);
         expect(session.game.state.canHold).toBe(true);
-        turn(n);
-        // The same keys again give the same turn, seen the same way.
+        // The same keys again give the same turn, counted and seen the same way.
+        expect(turn(n)).toBe(keys[n]);
         expect(coach.entries[n].view).toEqual(seen[n].view);
         expect(coach.entries[n].placement).toEqual(seen[n].placement);
-        if (n === seen.length - 1) expect(session.game.state.stats.keys).toBe(keys);
         run.retryFrom(n);
       }
     }

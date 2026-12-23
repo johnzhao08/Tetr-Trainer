@@ -23,9 +23,11 @@ export function useCoach(run: DrillRun): CoachReport {
   // After every render: a lock, a rewind or an answer may leave work to do.
   useEffect(() => {
     const current = judge.current;
-    if (!current || busy.current) return;
+    if (!current) return;
     // Judging takes too long to do it here during play; the results can wait.
-    if (!current.offThread() && run.session.status === "playing") return;
+    if (!current.offThread() && run.session.status === "playing")
+      return current.drop();
+    if (busy.current) return;
     const entry = run.coach.next();
     if (!entry) return;
     busy.current = true;
@@ -33,7 +35,7 @@ export function useCoach(run: DrillRun): CoachReport {
     void current.judge(view, placement, msPerPiece).then((verdict) => {
       if (judge.current !== current) return;
       busy.current = false;
-      run.coach.settle(entry, verdict);
+      if (verdict !== undefined) run.coach.settle(entry, verdict);
       setJudged((n) => n + 1);
     });
   });
