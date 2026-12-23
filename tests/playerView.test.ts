@@ -198,3 +198,26 @@ it("refuses hold in a game that forbids it", () => {
   expect(game.placeAt(next, true, null)).toBe(false);
   expect(start(game)).toEqual(before);
 });
+
+it("counts nothing from a match start, through undo and restart", () => {
+  const rows = "XXXX.XXXXX";
+  const game = new Game(5, defaultSettings(), {
+    start: { rows, queue: "TIOSZ", hold: "L", b2b: 2, combo: -1 },
+  });
+  const views: PlayerView[] = [];
+  game.listenToLocks(({ view }) => views.push(view));
+  const all = () => expect(views.at(-1)!.unseen).toEqual(TYPES);
+  for (let i = 0; i < 9; i++) {
+    press(game, "hardDrop");
+    all();
+    game.state.board = emptyBoard();
+  }
+  game.undo();
+  press(game, "hardDrop");
+  expect(views.at(-1)).toMatchObject(views[8]);
+  all();
+  game.restart(5);
+  press(game, "hardDrop");
+  expect(views.at(-1)).toMatchObject({ ...views[0], lockedAt: 0 });
+  all();
+});

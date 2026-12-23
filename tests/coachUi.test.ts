@@ -1,0 +1,105 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { expect, it } from "vitest";
+import { summarize } from "../src/core/coachSummary";
+import { STAGES } from "../src/core/curriculum";
+import type { Outcome } from "../src/core/drillRun";
+import { DrillSession } from "../src/core/drillSession";
+import { Game } from "../src/core/game";
+import { defaultOptions } from "../src/core/incoming";
+import { playerView, toSearch } from "../src/core/playerView";
+import { emptyProgress } from "../src/core/progress";
+import { searchLines } from "../src/core/search";
+import { defaultSettings } from "../src/core/settings";
+import type { Verdict } from "../src/core/verdict";
+import { CoachSummary, LineViewer } from "../src/ui/CoachSummary";
+import type { CoachReport } from "../src/ui/CoachSummary";
+import { DrillGoal } from "../src/ui/DrillHud";
+import { DrillResults } from "../src/ui/DrillResults";
+
+const noop = () => {};
+const html = (node: ReturnType<typeof createElement>) =>
+  renderToString(node).replace(/<!-- -->/g, "");
+const view = playerView(new Game(5).state, [], 0, defaultOptions(), false);
+const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).lines[0];
+const verdict: Verdict = {
+  index: 0, loss: 3, best: line, mine: line, tucked: false, row: null,
+  facts: [{ kind: "wastedT", at: null, kept: false }],
+};
+const report = (done: number, total: number, list: Verdict[]): CoachReport =>
+  ({ done, total, summary: summarize(list), views: [view] });
+const coach = (r: CoachReport) => html(createElement(CoachSummary, {
+  coach: r, onRetryFrom: noop, onPractise: () => "saved" as const,
+}));
+
+it("says which piece it is reading while it works", () => {
+  const out = coach(report(40, 100, []));
+  expect(out).toContain(">Coach</h3>");
+  expect(out).toContain("Reading piece 41 of 100");
+  expect(out).not.toContain("No clear mistakes");
+  expect(out).not.toContain("What you missed");
+});
+
+it("says so when there is nothing to fix", () => {
+  const out = coach(report(1, 1, []));
+  expect(out).not.toContain("Reading piece");
+  expect(out).not.toContain("What you missed");
+});
+
+it("shows leaks and moments with both boards and the three sentences", () => {
+  const out = coach(report(1, 1, [verdict]));
+  expect(out).toContain("What you missed");
+  expect(out).toContain("T pieces used without a spin");
+  expect(out).toContain("Hold the T");
+  expect(out).toContain("Piece 1");
+  expect(out).toContain('aria-label="You, piece 1"');
+  expect(out).toContain('aria-label="Better, piece 1"');
+  expect(out).toMatch(/You (used|spun) the T/);
+  expect(out).toMatch(/<strong>(Put|Spin|Hold)/);
+  expect(out).toContain("The best plan found plays another piece here first.");
+  for (const label of ["Show the line", "Retry from here", "Practise this later"])
+    expect(out).toContain(label);
+});
+
+it("opens a line at its first move", () => {
+  const out = html(createElement(LineViewer, { view, line }));
+  expect(out).toContain(`Move 1 of ${line.moves.length}`);
+  expect(out).toMatch(/<button[^>]*disabled[^>]*>Previous/);
+  expect(out).toContain("Next");
+});
+
+const results = (stageId: string, drillId: string) => {
+  const stage = STAGES.find((s) => s.id === stageId)!;
+  const session = new DrillSession(
+    stage.drills.find((d) => d.id === drillId)!, 1, defaultSettings());
+  session.status = "complete";
+  const outcome: Outcome = { progress: emptyProgress(), priorBest: null,
+    newBest: false, assisted: false, saved: true };
+  return html(createElement(DrillResults, {
+    session, stage, outcome, before: [], coach: report(1, 1, [verdict]),
+    onRetry: noop, onRetryFrom: noop, onPractise: () => "saved" as const, onHome: noop,
+  }));
+};
+
+it("replaces placement quality and key moments where the coach applies", () => {
+  const out = results("clean-stacking", "clean-100");
+  expect(out).toContain("What you missed");
+  expect(out).not.toContain("Key moments");
+  expect(out).not.toContain("Placement quality");
+});
+
+it("keeps the old section where the rules forbid the advice", () => {
+  const out = results("clean-stacking", "quads-40l");
+  expect(out).not.toContain("What you missed");
+  expect(out).toContain("Key moments");
+  expect(out).toContain("Placement quality");
+});
+
+it("stays silent during play", () => {
+  const stage = STAGES.find((s) => s.id === "clean-stacking")!;
+  const session = new DrillSession(
+    stage.drills.find((d) => d.id === "clean-100")!, 1, defaultSettings());
+  session.keyDown("hardDrop");
+  const out = html(createElement(DrillGoal, { session, state: session.game.state, stage }));
+  expect(out).not.toContain("coach-");
+});
