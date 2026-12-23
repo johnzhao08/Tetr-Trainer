@@ -88,6 +88,7 @@ it("replaces placement quality and key moments where the coach applies", () => {
   const out = results("clean-stacking", "clean-100");
   expect(out).toContain("What you missed");
   expect(out).not.toContain("Key moments");
+  expect(out).toContain("Practise this later");
   expect(out).not.toContain("Placement quality");
 });
 
