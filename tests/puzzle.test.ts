@@ -326,6 +326,33 @@ describe("undo and retry", () => {
     expect(s.game.state.queue).toEqual(queue);
     expect(s.attempts).toBe(2);
   });
+  it("keeps a rush controller live but without undo and retry", () => {
+    for (const rush of [false, true]) {
+      const s = start(STSD);
+      const c = puzzleController(s, rush);
+      drop(s);
+      expect([c.state.pieces, c.canUndo]).toEqual([1, !rush]);
+      c.undo();
+      expect(c.state).toBe(s.game.state); // Never a copy from the start.
+      expect(c.state.pieces).toBe(rush ? 1 : 0);
+      drop(s);
+      c.restart(1);
+      expect(c.state.pieces).toBe(rush ? 2 : 0);
+      c.configure({ ...c.settings, das: 77 });
+      expect(c.settings.das).toBe(77);
+    }
+  });
+  it("notes the moment an attempt ends", () => {
+    let now = 5;
+    const s = new PuzzleSession(STSD, 1, defaultSettings(), () => now);
+    for (let i = 0; i < STSD.pieceLimit; i++) drop(s);
+    now = 9; // The page redraws later, which must not count.
+    s.tick(16);
+    expect([s.status, s.endedAt]).toEqual(["failed", 5]);
+    s.retry();
+    for (let i = 0; i < STSD.pieceLimit; i++) drop(s);
+    expect(s.endedAt).toBe(9);
+  });
   it("records a progress-valid session", () => {
     const s = start(def({ kind: "tspin", lines: 2 }, tsdPos()));
     play(s, TSD_KEYS);
