@@ -130,6 +130,12 @@ export class Game {
   private options: GameOptions = defaultOptions();
   private opponent: Opponent | null = null;
   private bot: Bot | null = null;
+  // Outlives restart and undo, so the bot's plan tickets are never reused.
+  private readonly botTickets = { last: 0 };
+  /** The bot's open plan, for deciding it off the main thread. */
+  get planner(): Pick<Bot, "planAsk" | "offer"> | null {
+    return this.bot;
+  }
   // Per-piece gravity state; spawnNext resets it, so undo needs none of it.
   private fall = 0;
   private lockAt = Infinity;
@@ -254,7 +260,7 @@ export class Game {
     // One rival per game: the bot outranks a scripted opponent.
     const opp = bot ? undefined : this.options.opponent;
     this.opponent = opp ? new Opponent(opp.seed, opp) : null;
-    this.bot = bot ? new Bot(bot, this.options) : null;
+    this.bot = bot ? new Bot(bot, this.options, this.botTickets) : null;
     this.state = {
       board: emptyBoard(),
       active: null,
