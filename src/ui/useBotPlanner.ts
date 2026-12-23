@@ -13,29 +13,34 @@ import type { BotReply } from "./botWorker";
  */
 export function botPlanner(bot: () => Game["planner"], make: () => Worker) {
   let asker: AskWorker<BotAsk, BotReply> | null = null;
-  let asked = 0;
+  // The last answer. Undo can bring its plan back without the move.
+  let last: { ticket: number; move: BotReply["move"] } | null = null;
   let busy = false;
   const dispose = () => {
     asker?.dispose();
     asker = null;
   };
   // Without a worker the page itself has to think, so skip a plan that is over.
-  const inline = (ask: BotAsk): BotReply => ({
-    move: bot()?.planAsk()?.ticket === ask.ticket ? planMove(ask) : null,
-  });
+  const inline = (ask: BotAsk): BotReply =>
+    bot()?.planAsk()?.ticket === ask.ticket
+      ? { move: planMove(ask) }
+      : { move: null, skipped: true };
   return {
     /** Call once per frame. */
     check() {
       const planner = bot();
       if (!planner) return dispose();
       const ask = planner.planAsk();
-      if (!ask || busy || ask.ticket === asked) return;
-      asked = ask.ticket;
+      if (!ask) return;
+      if (ask.ticket === last?.ticket) return planner.offer(ask.ticket, last.move);
+      if (busy) return;
       busy = true;
       asker ??= askWorker<BotAsk, BotReply>({ make, inline });
       void asker.ask(ask).then((reply) => {
         busy = false;
-        if (reply) bot()?.offer(ask.ticket, reply.move);
+        if (!reply || reply.skipped) return;
+        last = { ticket: ask.ticket, move: reply.move };
+        bot()?.offer(ask.ticket, reply.move);
       });
     },
     dispose,
