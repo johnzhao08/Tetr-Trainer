@@ -132,6 +132,37 @@ it("reports a covered garbage hole", () => {
     line(1, move(piece("O", 2, 1))), covered)).toEqual([]);
 });
 
+it("compares the same garbage hole before and after a clear", () => {
+  // Two garbage rows; the lower one's hole, column 1, is under the upper row.
+  const two = ["XXXXXXXXX.", ".XXXXXXXXX"];
+  const dig = move(piece("I", 8, 2, 1), { lines: 1, garbage: 1 });
+  const cover = move(piece("O", 8, 2));
+  const under = ["OO........", "OO........", ...two];
+  // My I dug the top row. The hole that shows up now was covered before.
+  expect(kinds(line(0, dig), line(1, move(piece("O", 3, 2))), under))
+    .not.toContain("buriedHole");
+  // The better move digs it, however deep the next hole is.
+  expect(facts(line(0, cover), line(1, dig), under)).toContainEqual(
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
+});
+
+it("counts the garbage that rises on the lock among the gaps", () => {
+  const rows = ["J.........", ".JJJJJJJJJ"]; // Every column has a block.
+  const overhang = (tanked: number) => line(0, move(piece("S", 5, 1), { tanked }));
+  const flat = (tanked: number) => line(2, move(piece("I", 5, 1, 2), { tanked }));
+  const gaps = (mine: Line, best: Line, on = rows) =>
+    facts(mine, best, on).flatMap((f) => (f.kind === "hole" ? [f.cells] : []));
+  const [before] = gaps(overhang(0), flat(0));
+  expect(before).toBe(1);
+  expect(gaps(overhang(2), flat(0))).toEqual([before + 2]);
+  expect(gaps(overhang(2), flat(2))).toEqual([before]);
+  // With an open column nobody knows whether the new hole ends up under it.
+  const open = rows.slice(1);
+  expect(gaps(overhang(0), flat(0), open)).toEqual([1]);
+  expect(gaps(overhang(1), flat(0), open)).toEqual([]);
+  expect(gaps(overhang(0), flat(1), open)).toEqual([]);
+});
+
 it("does not call a clear small when it sends a lot", () => {
   const single = (attack: number) =>
     line(0, move(piece("O", 8, 0), { lines: 1, attack }));
@@ -258,6 +289,31 @@ function fromMatch(i: number) {
   return { input, placement: put(found.piece, m.held, found.spin) };
 }
 
+it("blames nobody for a garbage hole a clear brought up", () => {
+  // Placement 12: an I clears four garbage rows.
+  const { input, placement } = fromMatch(12);
+  const v = judge(input, placement, 500)!;
+  expect(v.mine.moves[0].garbage).toBe(4);
+  expect(v.facts.map((f) => f.kind)).not.toContain("buriedHole");
+});
+
+it("counts gaps after garbage rose under a real stack", () => {
+  const { input, placement } = fromMatch(220);
+  input.incoming = [{ lines: 1, readyAt: 0 }];
+  const v = judge(input, placement, 500)!;
+  const [my, their] = [v.mine.moves[0], v.best.moves[0]];
+  expect([my.tanked, their.tanked]).toEqual([0, 1]);
+  expect(v.facts).toContainEqual({ kind: "hole", cells: 3 });
+});
+
+it("says which of two landings the player's was", () => {
+  const { input } = fromMatch(10);
+  const at = (y: number, spin: LineMove["spin"]) => judge(input,
+    put({ type: "Z", x: 4, y, rotation: 2 }, true, spin), 500)!.yours;
+  expect([at(10, "mini"), at(12, null)]).toEqual(
+    [{ tucked: true, row: null }, { tucked: false, row: null }]);
+});
+
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
 
@@ -288,8 +344,9 @@ function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
     case "smallClear":
       return small(my) && !small(their);
     case "buriedHole":
-      return f.best < f.rows && feature(mine, "overHole") === f.rows + 1 &&
-        Math.max(0, feature(best, "overHole") - 1) === f.best;
+      if (my.garbage || feature(mine, "overHole") !== f.rows + 1) return false;
+      if (f.cleared) return their.garbage === f.cleared;
+      return f.best < f.rows && Math.max(0, feature(best, "overHole") - 1) === f.best;
     case "hole":
       return f.cells > 0 && feature(mine, "holes") - feature(best, "holes") === f.cells;
     case "noFit": {

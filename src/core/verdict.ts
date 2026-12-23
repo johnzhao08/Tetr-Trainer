@@ -20,8 +20,9 @@ export type Fact =
   /** `kept` means that very T waits in hold for the spin, or for later. */
   | { kind: "wastedT"; at: number | null; kept: boolean }
   /**
-   * `added` is false when the hole was already covered that deep, `cleared` is
-   * the garbage rows the better move clears.
+   * About the garbage row that was on top before the move. `added` is false
+   * when its hole was already covered that deep. `cleared` is the garbage rows
+   * the better move clears when that row is one of them, or else 0.
    */
   | {
       kind: "buriedHole";
@@ -43,9 +44,10 @@ export type Spot = {
   row: number | null;
 };
 
-/** `tucked` and `row` are about the better landing. */
+/** `tucked` and `row` are about the better landing, `yours` about the player's. */
 export type Verdict = Spot & {
   index: number;
+  yours: Spot;
   best: Line;
   mine: Line;
   loss: number;
@@ -74,16 +76,34 @@ const DEEP = { width: 24, moves: 24 };
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
 
+/** The cells of `piece` in row `y`, one bit per column. */
+const bitsIn = (piece: Piece, y: number) =>
+  cells(piece).reduce((bits, [x, cy]) => (cy === y ? bits | (1 << x) : bits), 0);
+
+/** Whether the garbage row on top of `board` is still there after `piece`. */
+function keepsTopGarbage({ rows, garbage }: FastBoard, piece: Piece) {
+  const top = garbage.lastIndexOf(1);
+  return top >= 0 && (rows[top] | bitsIn(piece, top)) !== FULL_ROW;
+}
+
+/**
+ * Buried gaps once `tanked` lines have risen under `board`: one more for each,
+ * as long as every column has a block. With an open column it depends on where
+ * the new hole is, which nobody knows yet, so then null.
+ */
+function gaps(board: FastBoard, tanked: number): number | null {
+  if (tanked && columnHeights(board).includes(0)) return null;
+  return feature(board, "holes") + tanked;
+}
+
 /** Piece types with a landing on `board` that buries no cell open from above. */
 export function cleanFits(board: FastBoard): Tetromino[] {
   const heights = columnHeights(board);
   const clean = (piece: Piece) => {
     const spots = cells(piece);
-    const bits = (row: number) =>
-      spots.reduce((sum, [x, y]) => (y === row ? sum | (1 << x) : sum), 0);
     return spots.every(([x, y]) => {
       // A row that clears covers nothing.
-      if ((board.rows[y] | bits(y)) === FULL_ROW) return true;
+      if ((board.rows[y] | bitsIn(piece, y)) === FULL_ROW) return true;
       const own = spots.filter(([cx, cy]) => cx === x && cy < y).length;
       return y - heights[x] <= own;
     });
@@ -148,16 +168,20 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   const above = (b: FastBoard) => Math.max(0, feature(b, "overHole") - 1);
   const rows = above(mineBoard);
   const less = above(bestBoard);
-  if (rows > 0 && less < rows) {
+  // Compare one and the same hole: a clear can bring up another garbage row.
+  const dug = !keepsTopGarbage(state.board, their.piece);
+  if (rows > 0 && keepsTopGarbage(state.board, my.piece) && (dug || less < rows)) {
     const added = rows > above(state.board);
-    const cleared = their.garbage;
-    facts.push({ kind: "buriedHole", rows, best: less, added, cleared });
+    const [best, cleared] = dug ? [0, their.garbage] : [less, 0];
+    facts.push({ kind: "buriedHole", rows, best, added, cleared });
   }
   if (small(my) && my.attack <= SMALL_ATTACK && !small(their))
     facts.push({ kind: "smallClear", lines: my.lines, attack: my.attack });
 
-  if (loss > MEDIUM_GAP) {
-    const cells = feature(mineBoard, "holes") - feature(bestBoard, "holes");
+  const mineGaps = gaps(mineBoard, my.tanked);
+  const bestGaps = gaps(bestBoard, their.tanked);
+  if (loss > MEDIUM_GAP && mineGaps !== null && bestGaps !== null) {
+    const cells = mineGaps - bestGaps;
     if (cells > 0) facts.push({ kind: "hole", cells });
     const left = cleanFits(mineBoard);
     const open = cleanFits(bestBoard);
@@ -205,7 +229,10 @@ function compare(
   if (best.score < DEAD_BELOW) return null;
   const facts = factsFor(state, mine, best);
   const loss = best.score - mine.score;
-  return { ...spot(state.board, best.moves[0]), index, best, mine, loss, facts };
+  // The text says where the player's piece went, not which clear it made.
+  const yours = spot(state.board, { ...mine.moves[0], spin: null });
+  const theirs = spot(state.board, best.moves[0]);
+  return { ...theirs, yours, index, best, mine, loss, facts };
 }
 
 /** The first move of the best line, and what it takes to describe it. */

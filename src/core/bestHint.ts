@@ -39,7 +39,11 @@ export class BestMoveHint {
   }
 
   visible(state: GameState): Best | null {
-    return this.stands(state) ? this.best : null;
+    const { best } = this;
+    if (!best || !this.stands(state)) return null;
+    // Once the player has held, only the placement is left to say.
+    const holdDone = best.move.held && state.usedHold;
+    return holdDone ? { ...best, move: { ...best.move, held: false } } : best;
   }
 
   /** Drops what is out of date for good, so a pause cannot be resumed past. */
