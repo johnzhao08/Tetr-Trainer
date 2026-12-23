@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { cells } from "../core/board";
 import { puzzleController } from "../core/controller";
 import { PuzzleSession } from "../core/puzzle";
@@ -51,21 +52,41 @@ export function PuzzleScreen({
   );
 }
 
-function PuzzleRun({
+/** One puzzle from start to verdict; the caller keys it by puzzle. */
+export function PuzzleRun({
   def,
   settings: initial,
   onSettingsChange,
   onNext,
   onHome,
+  title = def.title,
+  actions,
+  hud,
+  rush = false,
+  onFinish,
+  onPaused,
 }: {
   def: PuzzleDef;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onNext: (() => void) | null;
   onHome: (settings?: Settings) => void;
+  title?: string;
+  /** Extra header buttons, left of Settings. */
+  actions?: ReactNode;
+  /** A status line above the board. */
+  hud?: ReactNode;
+  /** Timed play: no hint, undo, retry or result panel. */
+  rush?: boolean;
+  /** Called once, on the first finish, in place of saving puzzle history. */
+  onFinish?: (session: PuzzleSession, hinted: boolean) => void;
+  onPaused?: (paused: boolean) => void;
 }) {
-  const [session] = useState(() => new PuzzleSession(def, newSeed(), initial));
-  const [controller] = useState(() => puzzleController(session));
+  const [session] = useState(
+    // The page redraws after a piece locks, so the session notes the time.
+    () => new PuzzleSession(def, newSeed(), initial, () => performance.now()),
+  );
+  const [controller] = useState(() => puzzleController(session, rush));
   const {
     state, settings, settingsOpen, refresh, restart, undo, togglePause, openSettings, closeSettings,
     applySettings,
@@ -75,10 +96,26 @@ function PuzzleRun({
   const runId = useRef<string | null>(null);
   const status = session.status;
   const playing = status === "playing";
+  const hinted = useRef(false);
+  const finished = useRef(false);
+  // A new puzzle starts at the top, where its goal is.
+  useEffect(() => {
+    // Not returned: newer browsers give back a promise, which is no cleanup.
+    window.scrollTo(0, 0);
+  }, []);
+  const paused = settingsOpen || state.status === "paused";
+  useEffect(() => onPaused?.(paused), [paused, onPaused]);
 
   // Save once per finish; the id is kept until play resumes, so a repeated
   // effect (strict mode) replaces the same record instead of adding one.
   useEffect(() => {
+    if (onFinish) {
+      if (!playing && !finished.current) {
+        finished.current = true;
+        onFinish(session, hinted.current);
+      }
+      return;
+    }
     // Puzzles from your own games are practice, not rated history.
     if (playing || def.source === "session") {
       runId.current = null;
@@ -86,13 +123,13 @@ function PuzzleRun({
     }
     runId.current ??= newSessionId();
     writeProgress(recordSession(readProgress(), session.record(runId.current, Date.now())));
-  }, [playing, session, def.source]);
+  }, [playing, session, def.source, onFinish]);
   useEffect(() => {
-    if (playing && !settingsOpen) board.current?.focus();
+    if (playing && !settingsOpen) board.current?.focus({ preventScroll: true });
   }, [playing, settingsOpen, state.pieces]);
   const act = (fn: () => void) => {
     fn();
-    board.current?.focus();
+    board.current?.focus({ preventScroll: true });
   };
   const guide = useMemo(
     () =>
@@ -103,19 +140,32 @@ function PuzzleRun({
   );
   return (
     <>
-      <ModuleHeader title={def.title} onHome={() => onHome(settings)} onSettings={openSettings} />
+      <ModuleHeader title={title} onHome={() => onHome(settings)} onSettings={openSettings}>
+        {actions}
+      </ModuleHeader>
+      {hud}
       <main className="drill-layout">
         <PuzzlePanel
-          def={def}
+          def={rush ? { ...def, hint: undefined } : def}
+          rush={rush}
           progress={session.progress}
           pieces={state.pieces}
           seconds={Math.floor(state.elapsedMs / 1000)}
-          review={session.reviews.at(-1)}
+          // The coach grades stacking, which would mislead on a spin setup.
+          review={def.credit ? undefined : session.reviews.at(-1)}
           hintShown={hintShown}
-          onHint={() => act(() => setHintShown(!hintShown))}
+          onHint={() =>
+            act(() => {
+              hinted.current = true;
+              setHintShown(!hintShown);
+            })
+          }
           settings={settings}
         />
-        <section className="drill-play drill-with-queue" aria-label={def.title}>
+        <section
+          className={`drill-play drill-with-queue${rush && paused ? " hide-paused" : ""}`}
+          aria-label={def.title}
+        >
           <div className="arena">
             <div className="hold-slot">
               <div className="section-label">HOLD</div>
@@ -154,12 +204,16 @@ function PuzzleRun({
           </div>
           {playing ? (
             <div className="board-actions">
-              <button className="button" disabled={!state.canUndo} onClick={() => act(undo)}>
-                Undo
-              </button>
-              <button className="button" onClick={() => act(restart)}>
-                Retry
-              </button>
+              {!rush && (
+                <>
+                  <button className="button" disabled={!state.canUndo} onClick={() => act(undo)}>
+                    Undo
+                  </button>
+                  <button className="button" onClick={() => act(restart)}>
+                    Retry
+                  </button>
+                </>
+              )}
               <button className="button" onClick={() => act(togglePause)}>
                 {state.status === "paused" ? "Resume" : "Pause"}
               </button>
@@ -177,7 +231,7 @@ function PuzzleRun({
                 </button>
               )}
             </div>
-          ) : (
+          ) : rush ? null : (
             <PuzzleResult
               session={session}
               def={def}
