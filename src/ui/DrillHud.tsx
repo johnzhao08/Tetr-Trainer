@@ -1,4 +1,4 @@
-import { boardRows } from "../core/bot";
+import { boardRows, botLabel } from "../core/bot";
 import type { Band } from "../core/coach";
 import type { DrillFlag } from "../core/dig";
 import type { DrillSession } from "../core/drillSession";
@@ -147,6 +147,7 @@ export function VersusInfo({
           label="Bot board"
         />
       )}
+      {state.bot && <p className="versus-line">{botLabel(state.bot)}</p>}
       <p className="versus-line">
         {opp.alive ? `Opponent height ${opp.height}` : "Opponent topped out"} ·
         B2B {Math.max(0, opp.b2b)} (gap {gap >= 0 ? "+" : ""}

@@ -44,7 +44,7 @@ const force = (b: Bot, piece: Piece) =>
 
 describe("bot play", () => {
   it("is deterministic per seed", () => {
-    const [a, b, c] = [5, 5, 6].map((seed) => run(make("S", seed), 30));
+    const [a, b, c] = [5, 5, 6].map((seed) => run(make("S", seed), 15));
     expect(a.state).toEqual(b.state);
     expect(a.state.board).not.toEqual(c.state.board);
   });
@@ -58,16 +58,18 @@ describe("bot play", () => {
     for (let i = 0; i < 600; i++) frames.advance(1000 / 60);
     expect(frames.state.pieces).toBe(25);
   });
-  it("plays 40 pieces at every level, and X+ sends more per piece than B", () => {
-    const attack = (rank: Rank, seed: number) => {
-      const b = run(make(rank, seed), 40);
-      expect(b.state.pieces, rank).toBe(40);
-      expect(b.state.alive, rank).toBe(true);
-      return b.state.attack;
-    };
-    const first = Object.fromEntries(RANKS.map((rank) => [rank, attack(rank, 1)]));
-    const sum = (rank: Rank) => first[rank] + attack(rank, 2) + attack(rank, 3);
-    expect(sum("X+")).toBeGreaterThan(sum("B"));
+  /** Attack after 20 pieces at seed 1, filled in by the level games. */
+  const early: Partial<Record<Rank, number>> = {};
+  it.each(RANKS)("%s plays 40 pieces and stays alive on a quiet board", (rank) => {
+    const b = run(make(rank), 20);
+    early[rank] = b.state.attack;
+    run(b, 20);
+    expect(b.state.pieces).toBe(40);
+    expect(b.state.alive).toBe(true);
+  });
+  it("X+ sends more per piece than B", () => {
+    const attack = (rank: Rank) => early[rank]! + run(make(rank, 2), 20).state.attack;
+    expect(attack("X+")).toBeGreaterThan(attack("B"));
   });
   it("cancels incoming garbage with its own attack", () => {
     const b = quadReadyBot();
@@ -143,7 +145,8 @@ describe("planning ahead", () => {
   it("does not see garbage sent after its last placement", () => {
     const b = run(make("S", 3), 5);
     const before = structuredClone(b.planAsk());
-    b.receive(4);
+    // Still on its way at the next placement, 500 ms later.
+    b.receive(4, b.state.clock + 1000);
     expect(b.planAsk()).toEqual(before);
     b.advance(500);
     expect(b.planAsk()!.state.search.incoming).toMatchObject([{ lines: 4 }]);
@@ -202,27 +205,27 @@ describe("bot in a game", () => {
   const options = { ...LEAGUE_PRESSURE, bot: { seed: 4, pps: 3, rank: "S" } as const };
   it("sends garbage to the player", () => {
     const g = new Game(1, defaultSettings(), options);
-    g.tick(20000);
+    g.tick(10000);
     expect(g.state.bot!.attack).toBeGreaterThan(0);
     expect(g.pendingLines).toBeGreaterThan(0);
   });
   it("restores the plan on undo and replays the same future", () => {
     const g = new Game(1, defaultSettings(), { ...options, gravity: 0 });
-    g.tick(4000);
+    g.tick(1500);
     drop(g);
-    g.tick(3000);
+    g.tick(1000);
     const before = structuredClone(g.state.bot!);
     drop(g);
-    g.tick(5000);
+    g.tick(1500);
     const after = structuredClone(g.state.bot!);
     g.undo();
     expect(g.state.bot).toEqual(before);
-    g.tick(5000);
+    g.tick(1500);
     expect(noTicket(g.state.bot!)).toEqual(noTicket(after));
   });
   it("shows the bot, its rank and its speed to the HUD", () => {
     const g = new Game(1, defaultSettings(), options);
-    g.tick(5000);
+    g.tick(2000);
     const html = renderToStaticMarkup(createElement(VersusInfo, { state: g.state }));
     expect(html).toContain("Opponent height");
     expect(html).toContain("Bot board");

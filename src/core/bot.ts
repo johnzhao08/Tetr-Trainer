@@ -1,8 +1,8 @@
 import { attackFor } from "./attack";
-import type { Spin } from "./attack";
 import { collides, emptyBoard, lock, spawn, TYPES, VISIBLE } from "./board";
-import type { Board, Piece, Tetromino } from "./board";
-import { analyzeBoard, reviewPlacement } from "./coach";
+import type { Board, Tetromino } from "./board";
+import type { Rank } from "./curriculum";
+import { stackHeight, toFast } from "./fastBoard";
 import {
   dealGarbage,
   LEAGUE_GARBAGE_DELAY_MS,
@@ -11,20 +11,63 @@ import {
 } from "./incoming";
 import type { GameOptions, GarbageRng, Incoming } from "./incoming";
 import { nextRandom } from "./rng";
-import { findPlacements, findSpins } from "./spins";
+import { searchLines } from "./search";
+import type { FirstMove, SearchState } from "./search";
 
 export type BotConfig = {
   seed: number;
   /** Pieces it places per second of game time. */
   pps: number;
-  /** 0 to 1: scales lookahead (hold, then a second ply) and shrinks noise. */
-  skill: number;
+  /** The rank it plays like. */
+  rank: Rank;
 };
+
+/** Search size, and the scale of the Gumbel noise added to each line's score. */
+export type BotLevel = { depth: number; width: number; moves: number; noise: number };
+
+const level = (noise: number, depth = 4, width = 6, moves = 10): BotLevel => ({
+  depth,
+  width,
+  moves,
+  noise,
+});
+
+/**
+ * Set from 24 measured games per setting: attack per piece and the share of T
+ * pieces wasted come close to the averages of real players of that rank in 300
+ * TETRA LEAGUE matches, B to X+. D and C are set by judgement.
+ */
+export const BOT_LEVELS: Record<Rank, BotLevel> = {
+  D: level(2),
+  C: level(1.7),
+  B: level(1.3),
+  A: level(1.1),
+  S: level(0.8),
+  SS: level(0.5),
+  U: level(0.2),
+  X: level(0),
+  "X+": level(0, 6, 12, 16),
+};
+
+export const botLabel = ({ rank, pps }: Pick<BotConfig, "rank" | "pps">) =>
+  `Bot: plays like ${/^[ASX]/.test(rank) ? "an" : "a"} ${rank} rank player at ${pps.toFixed(1)} pieces per second.`;
+
+/** An open decision. Plain data, so it can be sent to a worker. */
+export type BotAsk = {
+  /** Never reused, so a late answer cannot reach another plan. */
+  ticket: number;
+  state: { search: SearchState; level: Rank; noiseSeed: number };
+};
+
+/** The next placement, decided as soon as the previous one was made. */
+export type BotPlan = BotAsk & { move: FirstMove | null };
 
 export type BotState = {
   rng: number;
   /** Hole columns for the garbage it receives. */
   garbage: GarbageRng;
+  rank: Rank;
+  pps: number;
   board: Board;
   /** Upcoming 7-bag pieces; the first is the current piece. */
   bag: Tetromino[];
@@ -44,6 +87,8 @@ export type BotState = {
   /** A B2B break at 4 or more releases a Surge, as for the player. */
   surge: boolean;
   alive: boolean;
+  /** Null once it has topped out. */
+  plan: BotPlan | null;
 };
 
 /** The match rules the bot shares with the player. */
@@ -57,46 +102,8 @@ const DEFAULT_RULES: BotRules = {
   openerPhase: 0,
 };
 const EPS = 1e-9;
-// Heuristic weights, in "attack line" units.
-const W = {
-  attack: 3,
-  dig: 1.2,
-  clear: 0.3,
-  keepB2b: 1.5,
-  breakB2b: 2,
-  hole: 5,
-  covered: 0.5,
-  bump: 0.15,
-  well: 0.8,
-  waste: 2,
-  high: 0.6,
-  danger: 2,
-  coach: 1.2,
-  quadReady: 1.5,
-  tsdSlot: 1.5,
-  second: 0.5,
-  noise: 2.5,
-};
-/** Skill at which the bot starts to consider the hold piece. */
-const HOLD_SKILL = 0.3;
-/** Skill at which it looks one piece further ahead. */
-const DEEP_SKILL = 0.7;
-const FINALISTS = 3;
-// The second ply is costly, so only the best two get it.
-const DEEP_FINALISTS = 2;
-
-type Candidate = {
-  type: Tetromino;
-  hold: boolean;
-  piece: Piece;
-  after: Board;
-  lines: number;
-  garbage: number;
-  spin: Spin;
-  allClear: boolean;
-  /** Cheap score; the coach and slot terms are added for finalists. */
-  score: number;
-};
+/** The current piece and the previews a player sees. */
+const SEEN = 6;
 
 function refill(bag: Tetromino[], holder: { rng: number }) {
   while (bag.length < 8) {
@@ -109,89 +116,33 @@ function refill(bag: Tetromino[], holder: { rng: number }) {
   }
 }
 
-/**
- * Roughness of the stack, ignoring one deep column kept open for a quad, and
- * a bonus for that well (depth 2 to 5, capped).
- */
-function surface(heights: number[]): { rough: number; well: number } {
-  let low = 0;
-  for (let x = 1; x < heights.length; x++) if (heights[x] < heights[low]) low = x;
-  const rest = heights.filter((_, x) => x !== low);
-  const depth = Math.min(...rest) - heights[low];
-  let rough = 0;
-  for (let i = 1; i < rest.length; i++) rough += Math.abs(rest[i] - rest[i - 1]);
-  if (depth < 2) {
-    const all = heights.reduce((n, h, i) => (i ? n + Math.abs(h - heights[i - 1]) : n), 0);
-    return { rough: all, well: 0 };
+/** The move for an open plan; the same in a worker and on the main thread. */
+export function planMove({ state }: BotAsk): FirstMove | null {
+  const { noise, ...size } = BOT_LEVELS[state.level];
+  const rng = { rng: state.noiseSeed };
+  let best: FirstMove | null = null;
+  let bestScore = -Infinity;
+  for (const { score, moves } of searchLines(state.search, size).lines) {
+    // Gumbel noise; the draw must stay above 0.
+    const noisy = noise
+      ? score - noise * Math.log(-Math.log(nextRandom(rng) || Number.MIN_VALUE))
+      : score;
+    if (noisy > bestScore) {
+      bestScore = noisy;
+      const { piece, held, spin } = moves[0];
+      best = { piece, held, spin };
+    }
   }
-  return { rough, well: Math.min(depth, 5) };
-}
-
-type Context = {
-  b2b: number;
-  combo: number;
-  holes: number;
-  /** A low stack, where a small clear gives up quad potential. */
-  calm: boolean;
-};
-
-/** Every placement and spin of `type`, scored by the cheap heuristic. */
-function candidatesFor(
-  board: Board,
-  type: Tetromino,
-  hold: boolean,
-  ctx: Context,
-  holder: { rng: number },
-  noise: number,
-): Candidate[] {
-  const out: Candidate[] = [];
-  const add = (piece: Piece, after: Board, lines: number, spin: Spin) => {
-    const garbage = lines > 0 ? lock(board, piece).garbage : 0;
-    const allClear =
-      lines > 0 && after.every((row) => row.every((cell) => cell === null));
-    const attack = attackFor({
-      lines,
-      spin,
-      b2b: ctx.b2b,
-      combo: ctx.combo,
-      garbageCleared: garbage > 0,
-      allClear,
-    });
-    const shape = analyzeBoard(after);
-    let score = W.attack * attack.total + W.dig * garbage + W.clear * lines;
-    // A small clear on a calm board wastes a stack that could hold a quad.
-    if (ctx.calm && lines > 0 && lines < 4 && spin === null && garbage === 0)
-      score -= W.waste;
-    if (lines > 0 && attack.b2b < 0 && ctx.b2b >= 1)
-      score -= W.breakB2b + Math.min(ctx.b2b, 8) * 0.4;
-    else if (attack.b2b > ctx.b2b && ctx.b2b >= 0) score += W.keepB2b;
-    score -= W.hole * Math.max(0, shape.holes - ctx.holes);
-    score -= W.covered * shape.coveredCells;
-    const { rough, well } = surface(shape.heights);
-    score -= W.bump * rough;
-    score += W.well * well;
-    score -= W.high * Math.max(0, shape.maxHeight - 6);
-    score -= W.danger * Math.max(0, shape.maxHeight - 12);
-    score += (nextRandom(holder) - 0.5) * 2 * noise;
-    out.push({ type, hold, piece, after, lines, garbage, spin, allClear, score });
-  };
-  for (const p of findPlacements(board, type))
-    add(p.piece, p.after, p.lines, null);
-  if (type !== "O")
-    for (const s of findSpins(board, type)) add(s.piece, s.after, s.lines, s.spin);
-  return out;
+  return best;
 }
 
 /**
- * A greedy bot with its own board. Each placement it scores every reachable
- * landing (and spin) of the current piece and, from `HOLD_SKILL`, of the hold
- * option, by attack (B2B, combo and Surge included), digging, B2B kept or
- * broken, new holes, bumpiness and height. The best few then also pay the
- * coach penalty and earn bonuses for a ready quad well or TSD slot, and from
- * `DEEP_SKILL` for the best follow-up on the next piece. Noise that shrinks
- * with skill perturbs the first pass, so a weak bot sometimes plays badly.
- * All of it, randomness included, lives in `state` so a Game can snapshot and
- * restore it.
+ * A bot with its own board that decides with the trained search engine, seeing
+ * only what a player in its seat would. It plans each piece right after the
+ * last one, so garbage sent later is not seen until the piece after. The plan
+ * can be answered off the main thread; if it is not by the time the piece is
+ * due, it is worked out on the spot with the same result. All game state,
+ * randomness included, lives in `state` so a Game can snapshot and restore it.
  */
 export class Bot {
   state: BotState;
@@ -199,11 +150,14 @@ export class Bot {
     readonly config: BotConfig,
     /** Garbage cap, messiness and opener phase; the Game keeps these current. */
     public rules: BotRules = DEFAULT_RULES,
+    /** Last ticket given out. The Game keeps it across undo and restart. */
+    private tickets = { last: 0 },
   ) {
-    const rng = config.seed >>> 0;
-    const state: BotState = {
-      rng,
+    this.state = {
+      rng: config.seed >>> 0,
       garbage: newGarbageRng(config.seed),
+      rank: config.rank,
+      pps: config.pps,
       board: emptyBoard(),
       bag: [],
       hold: null,
@@ -217,13 +171,61 @@ export class Bot {
       height: 0,
       surge: true,
       alive: true,
+      plan: null,
     };
-    refill(state.bag, state);
-    state.nextAt = this.interval;
-    this.state = state;
+    this.state.nextAt = this.interval;
+    this.replan();
   }
   private get interval() {
     return 1000 / Math.max(0.1, this.config.pps);
+  }
+  /** Open a plan for the next piece from the state as it is now. */
+  replan(scale = 1) {
+    const s = this.state;
+    refill(s.bag, s);
+    // The bag ends on a bag boundary, so this is what is left of the bag that
+    // continues after the previews.
+    const rest = (s.bag.length - SEEN) % TYPES.length;
+    const left = s.bag.slice(SEEN, SEEN + rest);
+    s.plan = {
+      ticket: ++this.tickets.last,
+      state: {
+        search: {
+          board: toFast(s.board),
+          current: s.bag[0],
+          hold: s.hold,
+          canHold: true,
+          queue: s.bag.slice(1, SEEN),
+          unseen: rest ? TYPES.filter((t) => left.includes(t)) : [...TYPES],
+          b2b: s.b2b,
+          combo: s.combo,
+          incoming: s.queue.map((entry) => ({ ...entry })),
+          now: s.clock,
+          msPerPiece: this.interval,
+          pieces: s.pieces,
+          openerPhase: this.rules.openerPhase,
+          garbageCap: this.rules.garbageCap,
+          multiplier: scale,
+        },
+        level: this.config.rank,
+        noiseSeed: BOT_LEVELS[this.config.rank].noise
+          ? (nextRandom(s) * 2 ** 32) >>> 0
+          : 0,
+      },
+      move: null,
+    };
+  }
+  /** The open plan, or null when it has its move or the bot is out. */
+  planAsk(): BotAsk | null {
+    const { plan, alive } = this.state;
+    return alive && plan && !plan.move
+      ? { ticket: plan.ticket, state: plan.state }
+      : null;
+  }
+  /** Fill in the move for the plan with this ticket; otherwise ignored. */
+  offer(ticket: number, move: FirstMove | null) {
+    const { plan } = this.state;
+    if (plan?.ticket === ticket) plan.move = move;
   }
   /**
    * Queue lines the player sent at game time `at` (default: its own clock);
@@ -240,92 +242,36 @@ export class Bot {
     refill(s.bag, s);
     return collides(s.board, spawn(s.bag[0]));
   }
-  /** Choose where the next piece goes; null when nothing fits (top out). */
-  decide(): Candidate | null {
-    const s = this.state;
-    const skill = Math.min(1, Math.max(0, this.config.skill));
-    const noise = W.noise * (1 - skill);
-    const shape = analyzeBoard(s.board);
-    const ctx: Context = {
-      b2b: s.b2b,
-      combo: s.combo,
-      holes: shape.holes,
-      calm: shape.maxHeight < 10,
-    };
-    const current = s.bag[0];
-    const swap = s.hold ?? s.bag[1];
-    const pool = candidatesFor(s.board, current, false, ctx, s, noise);
-    if (skill >= HOLD_SKILL && swap !== current)
-      pool.push(...candidatesFor(s.board, swap, true, ctx, s, noise));
-    if (pool.length === 0) return null;
-    pool.sort((a, b) => b.score - a.score);
-    let best = pool[0];
-    let bestScore = -Infinity;
-    const next = (c: Candidate) => {
-      // The piece that follows this choice.
-      const rest = s.bag.slice(1);
-      return c.hold && s.hold === null ? rest[1] : rest[0];
-    };
-    for (const [rank, c] of pool.slice(0, FINALISTS).entries()) {
-      const review = reviewPlacement(s.board, c.after, {
-        cleared: c.lines,
-        spin: c.spin !== null,
-      });
-      let total = c.score - W.coach * review.penalty;
-      if (review.quadReady) total += W.quadReady;
-      if (review.tsdSlots > 0) total += W.tsdSlot;
-      if (skill >= DEEP_SKILL && rank < DEEP_FINALISTS && next(c)) {
-        const attack = attackFor({
-          lines: c.lines,
-          spin: c.spin,
-          b2b: s.b2b,
-          combo: s.combo,
-          garbageCleared: c.garbage > 0,
-          allClear: c.allClear,
-        });
-        const follow = candidatesFor(
-          c.after,
-          next(c),
-          false,
-          { ...ctx, b2b: attack.b2b, combo: attack.combo, holes: review.after.holes },
-          s,
-          0,
-        );
-        if (follow.length) total += W.second * Math.max(...follow.map((f) => f.score));
-      }
-      if (total > bestScore) {
-        bestScore = total;
-        best = c;
-      }
-    }
-    return best;
-  }
   private place(out: number[], scale: number) {
     const s = this.state;
     if (this.spawnBlocked()) {
       s.alive = false;
+      s.plan = null;
       return;
     }
-    const choice = this.decide();
-    if (!choice) {
+    const move = s.plan && (s.plan.move ?? planMove(s.plan));
+    if (!move) {
       s.alive = false;
       return;
     }
     const current = s.bag.shift()!;
-    if (choice.hold) {
+    if (move.held) {
       // Swapping with an empty hold takes the next piece out of the bag.
       if (s.hold === null) s.bag.shift();
       s.hold = current;
     }
+    const placed = lock(s.board, move.piece);
     s.pieces++;
-    s.board = choice.after;
+    s.board = placed.board;
+    const lines = placed.cleared;
     const attack = attackFor({
-      lines: choice.lines,
-      spin: choice.spin,
+      lines,
+      spin: move.spin,
       b2b: s.b2b,
       combo: s.combo,
-      garbageCleared: choice.garbage > 0,
-      allClear: choice.allClear,
+      garbageCleared: placed.garbage > 0,
+      allClear:
+        lines > 0 && s.board.every((row) => row.every((cell) => cell === null)),
     });
     s.b2b = attack.b2b;
     s.combo = attack.combo;
@@ -336,12 +282,12 @@ export class Bot {
     const { sent } = settleAttack(
       s.queue,
       gross,
-      choice.lines,
+      lines,
       s.pieces,
       this.rules.openerPhase,
     );
     if (sent > 0) out.push(sent);
-    if (choice.lines === 0) {
+    if (lines === 0) {
       const dealt = dealGarbage(
         s.board,
         s.queue,
@@ -353,9 +299,11 @@ export class Bot {
       s.board = dealt.board;
       if (dealt.toppedOut) s.alive = false;
     }
-    s.height = analyzeBoard(s.board).maxHeight;
+    s.height = stackHeight(toFast(s.board));
     // The next piece spawns now, so a blocked spawn is a KO at this time.
     if (s.alive && this.spawnBlocked()) s.alive = false;
+    if (s.alive) this.replan(scale);
+    else s.plan = null;
   }
   /**
    * Attacks it sends during the next `ms` milliseconds, in order. `scale`
