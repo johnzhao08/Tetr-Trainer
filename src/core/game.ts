@@ -74,6 +74,8 @@ export type GameState = {
   usedHold: boolean;
   // What hold had before this turn's hold; null when it was empty or unused.
   holdBefore: Tetromino | null;
+  /** Keys pressed this turn up to the hold, that one included. */
+  holdKeys: number;
   /** Pieces dealt from whole bags, or fewer once one was set by hand. */
   dealt: number;
   status: "playing" | "paused" | "over";
@@ -225,7 +227,7 @@ export class Game {
     s.holdBefore = null;
     s.usedHold = false;
     s.canHold = !this.noHold;
-    s.stats.keys--;
+    s.stats.keys -= s.holdKeys;
     this.spawnNext(first);
   }
   private pieceStart: Piece | null = null;
@@ -306,6 +308,7 @@ export class Game {
       canHold: !this.noHold,
       usedHold: false,
       holdBefore: null,
+      holdKeys: 0,
       dealt: 0,
       status: "playing",
       seed: seed >>> 0,
@@ -614,6 +617,7 @@ export class Game {
       this.state.canHold = false;
       this.state.usedHold = true;
       this.state.holdBefore = old;
+      this.state.holdKeys = stats.pieceKeys + 1;
       stats.keys++;
       stats.pieceKeys = 0;
       this.spawnNext(old ?? undefined);

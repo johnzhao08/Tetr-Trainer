@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { emptyBoard, spawn } from "../src/core/board";
 import { drillController, type Controller } from "../src/core/controller";
@@ -16,6 +18,7 @@ import {
 } from "../src/core/drillView";
 import { Game } from "../src/core/game";
 import { defaultSettings } from "../src/core/settings";
+import { PaceChart } from "../src/ui/PaceChart";
 
 const def: DrillDef = {
   id: "t",
@@ -122,6 +125,17 @@ describe("view helpers", () => {
     });
     expect(lines).toHaveLength(4);
     expect(constraintLines(def)).toEqual([]);
+  });
+  it("names the pacer's exact speed and when speed matters", () => {
+    const line = (targetPps: number) => constraintLines({ ...def, targetPps })[0];
+    expect(line(1.98)).toBe(
+      "Pacer at 1.98 PPS. When a goal names a speed, only runs at that speed or faster count.",
+    );
+    expect(line(2)).toContain("Pacer at 2.0 PPS.");
+    const html = renderToString(
+      createElement(PaceChart, { lockTimes: [500, 1000, 1500], targetPps: 1.98 }),
+    );
+    expect(html.match(/1\.98/g)).toHaveLength(2);
   });
   it("counts what is left", () => {
     const now = { pieces: 30, lines: 10, garbageCleared: 4, elapsedMs: 61_500 };

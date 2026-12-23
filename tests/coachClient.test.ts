@@ -48,13 +48,29 @@ it("judges on the main thread after a crash", async () => {
   expect((await answer)!.index).toBe(0);
 });
 
-it("answers null once disposed", async () => {
+it("answers nothing once disposed", async () => {
   const { w, judge } = setup();
   const { view, placement } = turn();
   const open = judge.judge(view, placement, 500);
   judge.dispose();
-  expect(await open).toBeNull();
+  expect(await open).toBeUndefined();
   expect(w.terminated).toBe(true);
+});
+
+it("drops what is still open, without a word on it, and goes on judging", async () => {
+  const { view, placement } = turn();
+  const judge = createJudge();
+  const open = judge.judge(view, placement, 500);
+  judge.drop();
+  expect(await open).toBeUndefined();
+  expect(await judge.judge(view, placement, 500)).toMatchObject({ index: 0 });
+  const { w, judge: other } = setup();
+  const asked = other.judge(view, placement, 500);
+  other.drop();
+  expect(await asked).toBeUndefined();
+  // A late answer to it is for nobody.
+  w.onmessage!({ data: { id: w.asks[0].id, verdict: null } });
+  expect(w.terminated).toBe(false);
 });
 
 it("tells whether judging stays off the main thread", () => {

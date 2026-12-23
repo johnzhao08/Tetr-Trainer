@@ -1,3 +1,4 @@
+import { ppsText } from "../core/drillView";
 import { pacePath, paceSeries, paceSummary } from "../core/paceChart";
 
 const W = 320;
@@ -19,14 +20,14 @@ export function PaceChart({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Pace against ${targetPps.toFixed(1)} PPS. ${summary}`}
+        aria-label={`Pace against ${ppsText(targetPps)} PPS. ${summary}`}
         preserveAspectRatio="none"
       >
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} className="pace-zero" />
         <polyline points={pacePath(points, W, H)} className="pace-line" />
       </svg>
       <figcaption>
-        Above the dashed line is ahead of {targetPps.toFixed(1)} PPS. {summary}
+        Above the dashed line is ahead of {ppsText(targetPps)} PPS. {summary}
       </figcaption>
     </figure>
   );

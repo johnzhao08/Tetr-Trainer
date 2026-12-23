@@ -71,6 +71,24 @@ describe("a saved coach moment", () => {
     expect(ties).toBeGreaterThan(0);
   });
 
+  it("tells when the end of the run decided it", () => {
+    const entry = entries[0];
+    const prompt = (ends?: CoachEntry["view"]["ends"], ...kinds: "finish"[]) => {
+      const facts = [...kinds.map((kind) => ({ kind, at: 0 })), ...entry.verdict!.facts];
+      const seen = { ...entry, view: { ...entry.view, ends }, verdict: { ...entry.verdict!, facts } };
+      return puzzleFromMoment(seen, "c", "Drill")!.prompt.split("You may hold it.")[1];
+    };
+    expect(prompt()).toBe("");
+    expect(prompt({ pieces: 40 })).toBe("");
+    expect(prompt({ pieces: 1 })).toBe(" The run ends with it.");
+    expect(prompt({ pieces: 6 })).toBe(" The run ends after 6 pieces.");
+    expect(prompt({ garbage: true })).toBe("");
+    expect(prompt({ garbage: true }, "finish")).toBe(" The run ends once the garbage is gone.");
+    expect(prompt({ clean: true, pieces: 3 }, "finish")).toBe(" The run ends once no gap is left.");
+    expect(prompt({ lines: 1 }, "finish")).toBe(" The run ends after 1 more line.");
+    expect(prompt({ lines: 2 }, "finish")).toBe(" The run ends after 2 more lines.");
+  });
+
   it("starts from what the player saw, with the garbage about to rise", () => {
     const entry = entries[0];
     const view = { ...entry.view, lockedAt: 1000, incoming: [

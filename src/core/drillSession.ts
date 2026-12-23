@@ -9,6 +9,8 @@ import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import type { RunEnd } from "./playerView";
+import { playStats } from "./playStats";
 import type { MetricId, SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
 import { encodeReplay } from "./replayFormat";
@@ -66,6 +68,14 @@ export const EARLY_PIECES = 20;
 /** Efficiency 1.0 means (attack + dug) of 0.4 per piece placed. */
 const DIG_PER_PIECE = 0.4;
 
+/** Metrics that count something else than attack or reaching the goal. */
+const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
+  holesPer100: "holes",
+  lastingHoles: "holes",
+  maxB2b: "chain",
+  b2bBreaks: "chain",
+};
+
 export class DrillSession {
   game: Game;
   /** The real match position this run started from, for drills that have one. */
@@ -80,8 +90,9 @@ export class DrillSession {
   // and `lockedAt[i]` is placement i's drill time when it locked.
   private discarded = 0;
   private lockedAt: number[] = [];
-  // The board before each lock, for structure cues (see structureCount.ts).
+  // The boards around each lock, for structure cues and play stats.
   private befores: Board[] = [];
+  private afters: Board[] = [];
 
   constructor(
     readonly def: DrillDef,
@@ -110,6 +121,7 @@ export class DrillSession {
       this.reviews[placement.index] = review;
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
       this.befores[placement.index] = before;
+      this.afters[placement.index] = after;
       const { cleared } = placement;
       if (def.quadsOnly && cleared >= 1 && cleared <= 3)
         this.violations.push({
@@ -127,11 +139,19 @@ export class DrillSession {
     };
   }
 
-  // The game's clock is ahead of the drill's by the time spent on undone pieces.
+  /** From this many pieces on, a goal that is not reached fails the run. */
+  private get tooMany() {
+    const [over, pro] = [this.def.failOn?.overPro, this.start?.pieces];
+    return over === undefined || pro === undefined ? undefined : Math.ceil(over * pro);
+  }
+
   private tellEnd() {
-    const { timeMs, ...end } = this.def.end;
+    const { end, primary } = this.def;
+    const { garbage, clean, lines, timeMs } = end;
+    const pieces = end.pieces ?? this.tooMany;
     this.game.runEnd = {
-      ...end,
+      ...{ garbage, clean, lines, pieces, scores: SCORES[primary] },
+      // The game's clock is ahead of the drill's by the time of undone pieces.
       ...(timeMs !== undefined && { timeMs: timeMs + this.discarded }),
     };
   }
@@ -207,6 +227,7 @@ export class DrillSession {
     this.tellEnd();
     this.lockedAt = [];
     this.befores = [];
+    this.afters = [];
     this.reviews = [];
     this.violations = [];
     this.status = "playing";
@@ -234,6 +255,7 @@ export class DrillSession {
     // The restored position is worth the drill time of the last kept lock.
     this.lockedAt.length = pieces;
     this.befores.length = pieces;
+    this.afters.length = pieces;
     this.discarded = this.game.elapsedMs - (this.lockedAt[pieces - 1] ?? 0);
     this.tellEnd();
     this.status = "playing";
@@ -272,9 +294,7 @@ export class DrillSession {
       return end.opponentKO
         ? finish("failed", "timeout")
         : finish("complete", "time");
-    const over = def.failOn?.overPro;
-    const pro = this.start?.pieces;
-    if (over !== undefined && pro !== undefined && state.pieces >= over * pro)
+    if (this.tooMany !== undefined && state.pieces >= this.tooMany)
       return finish("failed", "tooSlow");
   }
 
@@ -331,6 +351,16 @@ export class DrillSession {
       maxB2b: state.stats.maxB2b,
       violations: this.violations.length,
       cancelled: state.stats.cancelled,
+      ...playStats(
+        log
+          .filter((p) => this.afters[p.index])
+          .map((p) => ({
+            ...p,
+            before: this.befores[p.index],
+            after: this.afters[p.index],
+            atMs: this.lockedAt[p.index],
+          })),
+      ),
     };
     if (this.def.end.opponentKO)
       out.win = this.endReason === "opponentKO" ? 1 : 0;
