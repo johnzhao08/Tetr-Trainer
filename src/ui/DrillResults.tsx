@@ -37,7 +37,6 @@ export function DrillResults({
 }: {
   session: DrillSession;
   stage: Stage;
-  /** The player's rank; results compare with the one above. */
   rank?: Rank;
   outcome: Outcome;
   /** Board before each placement, by placement index. */

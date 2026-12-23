@@ -52,7 +52,8 @@ describe("lasting holes", () => {
     }
     expect(playStats(pieces).lastingHoles).toBeCloseTo(100 / 3);
   });
-  it("needs 15 placements", () => {
+  it("needs 15 placements, and reports nothing without any", () => {
+    expect(playStats([])).toEqual({});
     expect(playStats(run(14, () => 0)).lastingHoles).toBeUndefined();
     expect(playStats(run(15, (j) => (j ? 1 : 0))).lastingHoles).toBe(100);
   });
@@ -106,9 +107,6 @@ describe("windows and totals", () => {
     ]);
     expect(stats.wastedKeys).toBe(2);
     expect(stats.digPerPiece).toBe(0.75);
-  });
-  it("reports nothing without placements", () => {
-    expect(playStats([])).toEqual({});
   });
 });
 

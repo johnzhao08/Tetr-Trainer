@@ -45,7 +45,6 @@ export function DrillScreen({
   const [current, setCurrent] = useState(settings);
   const [dialog, setDialog] = useState(false);
   const raw = found?.drill;
-  // A rank picker can replace this later.
   const rank = useMemo(() => playerRank(readProgress()), []);
   // Calibrate once so the intro and every run share one bot.
   const drill = useMemo(

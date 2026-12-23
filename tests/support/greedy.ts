@@ -13,7 +13,6 @@ export function playGreedy(s: DrillSession, pieces = Infinity) {
     for (const { piece, plain } of findPlacements(board, active!.type)) {
       if (!plain) continue;
       const after = lock(board, piece).board;
-      // Holes, height and bumpiness, in that order of weight.
       const f = boardFeatures(toFast(after), 0, null, -1);
       const cost = f[0] * 50 + f[2] * 3 + f[4] + piece.y;
       if (cost < best) [best, pose] = [cost, piece];

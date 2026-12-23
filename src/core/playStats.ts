@@ -4,6 +4,7 @@ import type { Spin } from "./attack";
 import type { Board, Tetromino } from "./board";
 import { toFast } from "./fastBoard";
 import { BOARD_FEATURES, boardFeatures } from "./features";
+import type { MetricId } from "./progress";
 
 export type PlayPiece = {
   before: Board;
@@ -19,19 +20,6 @@ export type PlayPiece = {
   keys: number;
   optimalKeys: number;
 };
-
-export type PlayStats = Partial<
-  Record<
-    | "wastedT"
-    | "plainClears"
-    | "lastingHoles"
-    | "best7"
-    | "digPerPiece"
-    | "slow10Ms"
-    | "wastedKeys",
-    number
-  >
->;
 
 /** A hole counts as lasting when it is still there this many pieces later. */
 const HOLE_WINDOW = 14;
@@ -65,8 +53,8 @@ function lastingHoles(pieces: readonly PlayPiece[]): number | undefined {
 }
 
 /** A stat is left out when the run has nothing to measure it on. */
-export function playStats(pieces: readonly PlayPiece[]): PlayStats {
-  const out: PlayStats = {};
+export function playStats(pieces: readonly PlayPiece[]) {
+  const out: Partial<Record<MetricId, number>> = {};
   const n = pieces.length;
   if (!n) return out;
   const ts = pieces.filter((p) => p.type === "T");
@@ -89,8 +77,6 @@ export function playStats(pieces: readonly PlayPiece[]): PlayStats {
     out.slow10Ms = Math.max(
       ...pieces.slice(9).map((p, i) => p.atMs - (i ? pieces[i - 1].atMs : 0)),
     );
-  out.wastedKeys = sum(
-    pieces.map((p) => Math.max(0, p.keys - p.optimalKeys)),
-  );
+  out.wastedKeys = sum(pieces.map((p) => Math.max(0, p.keys - p.optimalKeys)));
   return out;
 }

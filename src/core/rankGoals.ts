@@ -5,24 +5,16 @@ import type { DrillDef } from "./drill";
 import { recentSkill } from "./level";
 import type { MetricId, Progress } from "./progress";
 
-export type RankNumbers = {
-  rank: Rank;
-  /** Share of T pieces placed without a clearing spin, 0-1. */
-  wastedT: number;
-  /** Share of clears that are 1-3 lines without a spin, 0-1. */
-  plainClears: number;
-  /** Holes still there 14 pieces later, per 100 pieces. */
-  lastingHoles: number;
-  app: number;
-  /** Garbage rows cleared per piece. */
-  digPerPiece: number;
-  /** Most attack in any 7 pieces of a round. */
-  best7: number;
-  /** Attack in the next 7 pieces with 8 or more lines on the way. */
-  answer7: number;
-  /** Attack over 14 pieces with 4 or more garbage rows. */
-  digAttack14: number;
-};
+/**
+ * wastedT and plainClears are shares (0-1), lastingHoles is per 100 pieces,
+ * best7 is the most attack in any 7 pieces, answer7 the next 7 with 8+ lines
+ * on the way, digAttack14 the attack over 14 pieces with 4+ garbage rows.
+ */
+export type RankNumbers = { rank: Rank } & Record<
+  | "wastedT" | "plainClears" | "lastingHoles" | "app"
+  | "digPerPiece" | "best7" | "answer7" | "digAttack14",
+  number
+>;
 
 // From 300 real TETRA LEAGUE Season 2 matches (December 2026): 20 for each
 // rank from B to X and 180 for X+. Speed and 40 lines are in RANK_BENCHMARKS.

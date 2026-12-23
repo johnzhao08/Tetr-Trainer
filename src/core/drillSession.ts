@@ -322,7 +322,6 @@ export class DrillSession {
       maxB2b: state.stats.maxB2b,
       violations: this.violations.length,
       cancelled: state.stats.cancelled,
-      // Only placements whose boards were seen at lock time can be measured.
       ...playStats(
         log
           .filter((p) => this.afters[p.index])

@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RANK_BENCHMARKS, STAGES, STRETCH } from "../src/core/curriculum";
-import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
 import type { Outcome } from "../src/core/drillRun";
 import { DrillSession } from "../src/core/drillSession";
@@ -14,22 +13,19 @@ import {
   recordSession,
   saveProgress,
 } from "../src/core/progress";
-import type { MetricId, SessionRecord } from "../src/core/progress";
+import type { MetricId } from "../src/core/progress";
 import { forPlayer, nextRank, playerRank, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
 import { DrillResults } from "../src/ui/DrillResults";
 import { playGreedy } from "./support/greedy";
 
 const drill = (id: string) => findDrill(id)!.drill;
-const record = (metrics: Partial<Record<MetricId, number>>): SessionRecord => ({
-  id: "a", drillId: "flat-stack", endedAt: 1, durationMs: 1000, completed: true, metrics,
-});
+const record = (metrics: Partial<Record<MetricId, number>>) =>
+  ({ id: "a", drillId: "flat-stack", endedAt: 1, durationMs: 1000, completed: true, metrics });
 
 describe("rank numbers", () => {
-  it("has one row per rank from B to X+", () => {
+  it("has one row per rank from B to X+, improving in every column", () => {
     expect(RANK_NUMBERS.map((r) => r.rank)).toEqual(["B", "A", "S", "SS", "U", "X", "X+"]);
-  });
-  it("improves with rank in every column", () => {
     const lower = ["wastedT", "plainClears", "lastingHoles"] as const;
     const higher = ["app", "digPerPiece", "best7", "answer7", "digAttack14"] as const;
     for (let i = 1; i < RANK_NUMBERS.length; i++) {
@@ -40,7 +36,7 @@ describe("rank numbers", () => {
     }
   });
   it("aims every rank at the next one", () => {
-    const ranks: Rank[] = RANK_BENCHMARKS.map((r) => r.rank);
+    const ranks = RANK_BENCHMARKS.map((r) => r.rank);
     expect(ranks.map(nextRank)).toEqual(["B", "B", "A", "S", "SS", "U", "X", "X+", "X+"]);
   });
 });
@@ -87,12 +83,9 @@ describe("rank lines", () => {
     ]);
   });
   it("gives the median 40-line time, and skips missing numbers", () => {
-    expect(rankLine(drill("sprint-40"), { timeMs: 70000 }, "A")).toEqual([
-      "Median 40 lines at S rank: 0:53.",
-    ]);
-    expect(rankLine(drill("sprint-40"), { timeMs: 70000 }, "B")).toEqual([
-      "Median 40 lines at A rank: 1:20.",
-    ]);
+    const time = (rank: "A" | "B") => rankLine(drill("sprint-40"), { timeMs: 70000 }, rank);
+    expect(time("A")).toEqual(["Median 40 lines at S rank: 0:53."]);
+    expect(time("B")).toEqual(["Median 40 lines at A rank: 1:20."]);
     expect(rankLine(drill("flat-stack"), {}, "S")).toEqual([]);
     expect(rankLine(drill("clean-100"), { pps: 1 }, "S")).toEqual([]);
   });
@@ -100,14 +93,11 @@ describe("rank lines", () => {
     const def = drill("flat-stack");
     const session = new DrillSession(def, 1, defaultSettings());
     playGreedy(session);
-    const outcome: Outcome = {
-      progress: emptyProgress(), priorBest: null, newBest: false, assisted: false, saved: true,
-    };
+    const outcome = { progress: emptyProgress(), priorBest: null } as Outcome;
     const html = renderToString(
       createElement(DrillResults, {
         session, stage: findDrill(def.id)!.stage, outcome, before: [], rank: "A",
-        onRetry: () => {}, onRetryFrom: () => {}, onPractise: () => "none" as never,
-        onHome: () => {},
+        onRetry: () => {}, onRetryFrom: () => {}, onPractise: () => "none" as const, onHome: () => {},
       }),
     );
     expect(html).toContain("S rank players leave 0.9 lasting holes");
@@ -118,8 +108,7 @@ describe("new drills", () => {
   const stage = STAGES.find((s) => s.id === "clean-stacking")!;
   it("come first in clean stacking", () => {
     expect(stage.drills.slice(0, 3).map((d) => d.id)).toEqual(["flat-stack", "flat-pace", "sprint-40"]);
-    expect(drill("sprint-40").noHold).toBeFalsy();
-    expect(drill("sprint-40").quadsOnly).toBeFalsy();
+    expect([drill("sprint-40").noHold, drill("sprint-40").quadsOnly]).toEqual([undefined, undefined]);
     const gate = stage.gates.find((g) => g.drillId === "flat-stack")!;
     expect(gate).toMatchObject({ metric: "lastingHoles", target: 2, over: { recent: 3 }, label: STRETCH });
   });
