@@ -440,7 +440,7 @@ it("yields no lines on a blocked spawn", () => {
   }
 });
 
-it("is fast enough on a mid-game board", () => {
+it("is fast enough on a mid-game board", { tags: "speed" }, () => {
   const s = fromMatch(match[150]);
   searchLines(s);
   const ms = bestBatchMs(() => searchLines(s), 5);

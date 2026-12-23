@@ -105,7 +105,7 @@ describe("findSpins", () => {
     expect(findPlacements(board, "T")).toEqual([]);
   });
 
-  it("is fast enough for a T on a messy 10-row board", () => {
+  it("is fast enough for a T on a messy 10-row board", { tags: "speed" }, () => {
     const boards = Array.from({ length: 20 }, (_, i) => messy(500 + i));
     for (const b of boards) findSpins(b, "T"); // warm up
     const runs = 10;

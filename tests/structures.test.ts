@@ -335,7 +335,7 @@ describe("deadBoard", () => {
     }
   });
 
-  it("is fast enough to label questions", () => {
+  it("is fast enough to label questions", { tags: "speed" }, () => {
     const boards = Array.from({ length: 12 }, (_, i) => realistic(4000 + i));
     deadBoard(boards[0]); // warm up
     const times = boards.map((b) => bestBatchMs(() => deadBoard(b)));
