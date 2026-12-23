@@ -13,6 +13,7 @@ import { DrillScreen } from "./ui/DrillScreen";
 import { VisionScreen } from "./ui/VisionScreen";
 import { LessonScreen } from "./ui/LessonScreen";
 import { PuzzleScreen } from "./ui/PuzzleScreen";
+import { SpinVisionScreen } from "./ui/SpinVisionScreen";
 import type { Game } from "./core/game";
 import type { PuzzleDef } from "./core/puzzle";
 import { parseItem } from "./core/openerReview";
@@ -28,6 +29,7 @@ type View =
   | { kind: "module"; id: string; item?: string }
   | { kind: "drill"; id: string }
   | { kind: "vision" }
+  | { kind: "spin" }
   | { kind: "puzzle"; id: string; set?: PuzzleDef[] }
   | { kind: "lesson"; id: string };
 
@@ -103,6 +105,8 @@ export default function App() {
     );
   if (view.kind === "vision")
     return <VisionScreen settings={settings} onHome={goHome} />;
+  if (view.kind === "spin")
+    return <SpinVisionScreen settings={settings} onHome={goHome} />;
   if (view.kind === "puzzle")
     return (
       <PuzzleScreen
@@ -156,6 +160,7 @@ export default function App() {
         onDecision={() => setView({ kind: "decision" })}
         onDrill={(id) => setView({ kind: "drill", id })}
         onVision={() => setView({ kind: "vision" })}
+        onSpinVision={() => setView({ kind: "spin" })}
         onPuzzle={(id) => setView({ kind: "puzzle", id })}
         onPuzzleSet={(set) => setView({ kind: "puzzle", id: set[0].id, set })}
         onLesson={(id) => setView({ kind: "lesson", id })}
