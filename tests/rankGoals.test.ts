@@ -2,10 +2,12 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RANK_BENCHMARKS, STAGES, STRETCH } from "../src/core/curriculum";
+import type { Rank } from "../src/core/curriculum";
 import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";
 import type { Outcome } from "../src/core/drillRun";
 import { DrillSession } from "../src/core/drillSession";
+import { constraintLines } from "../src/core/drillView";
 import {
   emptyProgress,
   exportProgress,
@@ -80,6 +82,12 @@ describe("pace at the next rank", () => {
     expect(forPlayer(drill("flat-pace"), "S").targetPps).toBe(1.98);
     expect(forPlayer(drill("flat-pace"), "B").targetPps).toBe(1.27);
     expect(forPlayer(drill("flat-stack"), "S")).toBe(drill("flat-stack"));
+    // The pace is B's for a D player and X+'s own at the top, so name the rank.
+    const pacer = (rank: Rank) => constraintLines(forPlayer(drill("flat-pace"), rank))
+      .find((text) => text.startsWith("Pacer"));
+    expect(pacer("D")).toContain("Pacer at 1.07 PPS, the average of B rank players.");
+    expect(pacer("X+")).toContain("the average of X+ rank players.");
+    expect(drill("flat-pace").summary).not.toContain("next rank");
   });
   it("takes the player's rank from recent runs, B without any", () => {
     expect(playerRank(emptyProgress())).toBe("B");
