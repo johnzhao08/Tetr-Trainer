@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { RANK_BENCHMARKS } from "../src/core/curriculum";
 import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
-import { emptyProgress, recordSession } from "../src/core/progress";
+import { createRun, finishRun } from "../src/core/drillRun";
+import { emptyProgress, evaluateGate, recordSession } from "../src/core/progress";
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { nextRank, RANK_NUMBERS } from "../src/core/rankGoals";
 import { activeSkills, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
 import type { Skill, SkillLevel } from "../src/core/skills";
+import { defaultSettings } from "../src/core/settings";
 import { TIERS } from "../src/core/spinVision";
 
 const ranks = RANK_BENCHMARKS.map((r) => r.rank);
@@ -40,7 +42,7 @@ describe("skills", () => {
       const n = RANK_NUMBERS[0];
       expect(gates(skill("flat", rank).levels[2])[0].target).toBe(n.lastingHoles);
       expect(gates(skill("survive", rank).levels[1])[0]).toMatchObject({ target: n.answer7, minPps: 0.96 });
-      expect(skill("sprint", rank).levels.map((l) => l.title)).toEqual(["B rank time", "S rank time"]);
+      expect(skill("sprint", rank).levels.map((l) => l.title)).toEqual(["Toward B rank", "Toward S rank"]);
     }
   });
   it("never repeats a goal within a skill", () => {
@@ -88,11 +90,11 @@ describe("skills", () => {
   });
   const shared = (pps: string) => [
     "Use at most 1.5x the pieces the real player used on the same board, averaged over your last 5 runs",
-    `Use at most 1.25x the pieces the real player used on the same board at ${pps} pieces per second or faster, averaged over your last 5 runs`,
+    `Use at most 1.25x the pieces the real player used on the same board, averaged over your last 5 runs at ${pps} or more pieces per second`,
   ];
   const wording = (n: Record<string, string>) => [
     `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs`,
-    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces at ${n.pps} pieces per second or faster, averaged over your last 3 runs`,
+    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs at ${n.pps} or more pieces per second`,
     "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 matches",
     'Pass "In your hand" and "One setup piece": solve 8 of your last 10 on the first try',
     'Pass "Two setup pieces", "T-spin triples" and "All-spin in hand": solve 8 of your last 10 on the first try',
@@ -101,12 +103,12 @@ describe("skills", () => {
     `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 matches`,
     ...shared(n.pps),
     `Keep singles, doubles and triples without a spin to at most ${n.plain} of your clears, averaged over your last 3 matches`,
-    "Send at least 60% of the attack the real player sent from the same board, averaged over your last 5 runs",
-    `Send at least 80% of the attack the real player sent from the same board at ${n.pps} pieces per second or faster, averaged over your last 5 runs`,
-    `Send at least ${n.best} lines with 7 pieces in a row, averaged over your last 3 matches`,
-    `Send at least ${n.own} lines in your first 7 pieces, averaged over your last 5 runs`,
-    `Send at least ${n.answer} lines in your first 7 pieces at ${n.pps} pieces per second or faster, averaged over your last 5 runs`,
-    `Send at least ${n.app} attack per piece, averaged over your last 3 matches`,
+    "Make at least 60% of the attack the real player made from the same board, averaged over your last 5 runs",
+    `Make at least 80% of the attack the real player made from the same board, averaged over your last 5 runs at ${n.pps} or more pieces per second`,
+    `Make at least ${n.best} lines of attack with 7 pieces in a row, averaged over your last 3 matches`,
+    `Make at least ${n.own} lines of attack in your first 7 pieces, averaged over your last 5 runs`,
+    `Make at least ${n.answer} lines of attack in your first 7 pieces, averaged over your last 5 runs at ${n.pps} or more pieces per second`,
+    `Make at least ${n.app} lines of attack per piece, averaged over your last 3 matches`,
     `Clear 40 lines in ${n.one} or faster, in one run`,
     `Clear 40 lines in ${n.two} or faster, in one run`,
     "Win a match against the bot",
@@ -151,6 +153,25 @@ describe("skill status", () => {
     expect(passed(lost(won(emptyProgress(), 5), 3))).toEqual([true, false]);
     const rewound = times(5, emptyProgress(), "spar", { win: 1 }, false);
     expect(passed(rewound)).toEqual([false, false]);
+  });
+  it("leaves out a lost match in which a move was undone", () => {
+    const spar = findDrill("spar")!.drill;
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const lose = (undo: boolean) => {
+      const run = createRun(spar, 1, defaultSettings());
+      const { game } = run.session;
+      const drop = () => { game.keyDown("hardDrop"); game.keyUp("hardDrop"); run.session.tick(500); };
+      drop();
+      if (undo) run.retryFrom(0);
+      for (let i = 0; i < 60 && run.session.status === "playing"; i++) drop();
+      expect(run.session.status).not.toBe("playing");
+      return finishRun(storage, run, `${undo}`, ++at).progress;
+    };
+    const win = gates(skill("match").levels[1])[0];
+    const value = (p: Progress) => evaluateGate(times(4, p, "spar", { win: 1 }), win).value;
+    expect(value(lose(true))).toBeNull();
+    expect(value(lose(false))).toBe(0.8);
   });
 });
 

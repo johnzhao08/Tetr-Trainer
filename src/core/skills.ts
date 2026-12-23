@@ -35,12 +35,12 @@ const PHRASES: Partial<Record<MetricId, (target: number) => string>> = {
   lastingHoles: (n) => `leave at most ${n} lasting holes per 100 pieces`,
   wastedT: (n) => `waste at most ${percent(n)} of your T pieces`,
   vsPro: (n) => `use at most ${n}x the pieces the real player used on the same board`,
-  proAttack: (n) => `send at least ${percent(n)} of the attack the real player sent from the same board`,
-  attack7: (n) => `send at least ${n} lines in your first 7 pieces`,
+  proAttack: (n) => `make at least ${percent(n)} of the attack the real player made from the same board`,
+  attack7: (n) => `make at least ${n} lines of attack in your first 7 pieces`,
   digPerPiece: (n) => `clear at least ${n} garbage lines per piece`,
   plainClears: (n) => `keep singles, doubles and triples without a spin to at most ${percent(n)} of your clears`,
-  best7: (n) => `send at least ${n} lines with 7 pieces in a row`,
-  app: (n) => `send at least ${n} attack per piece`,
+  best7: (n) => `make at least ${n} lines of attack with 7 pieces in a row`,
+  app: (n) => `make at least ${n} lines of attack per piece`,
   timeMs: (n) => `clear 40 lines in ${clock(n)} or faster`,
 };
 
@@ -52,9 +52,10 @@ function goalText(gates: Gate[]): string {
     return over === "best" ? "Win a match against the bot"
       : `Win ${Math.round(target * over.recent)} of your last ${over.recent} matches against the bot`;
   const text = gates.map((g) => PHRASES[g.metric]!(g.target)).join(" and ");
-  const speed = minPps === undefined ? "" : ` at ${minPps} pieces per second or faster`;
+  // Slower runs are left out of the average.
+  const speed = minPps === undefined ? "" : ` at ${minPps} or more pieces per second`;
   const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${match ? "matches" : "runs"}`;
-  return `${text[0].toUpperCase()}${text.slice(1)}${speed}, ${span}`;
+  return `${text[0].toUpperCase()}${text.slice(1)}, ${span}${speed}`;
 }
 
 function level(title: string, ...gates: Gate[]): SkillLevel {
@@ -90,7 +91,7 @@ export function skillsFor(rank: Rank): Skill[] {
     gate(id, "wastedT", n.wastedT, 3, minPps),
   ];
   const forty = (aim: Rank) =>
-    level(`${aim} rank time`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
+    level(`Toward ${aim} rank`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
   const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({ id, title, blurb, levels });
 
   return [
