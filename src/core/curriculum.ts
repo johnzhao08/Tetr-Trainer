@@ -103,7 +103,7 @@ const sprint40: DrillDef = {
   title: "40 lines",
   summary: "Clear 40 lines as fast as you can.",
   why: "A 40-line sprint measures raw speed: how fast you find a place and get the piece there. Hold and every kind of clear are allowed.",
-  how: ["Decide on the next piece while this one falls.", "Press as few keys as you can.", "Quads clear the lines with the fewest pieces."],
+  how: ["Decide on the next piece while this one falls.", "Press as few keys as you can.", "Stack low and clean: blocks left on the board at the end are pieces you did not need."],
   end: { lines: 40 },
   primary: "timeMs",
   metrics: ["timeMs", "pps", "slow10Ms", "wastedKeys", "lastingHoles"],
