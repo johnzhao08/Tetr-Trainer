@@ -6,7 +6,7 @@ import type { Stage } from "../core/curriculum";
 import { drillGates, gateText } from "../core/drillLookup";
 import { BAND_TEXT, endText, flagText, paceText, remaining } from "../core/drillView";
 import type { GameState } from "../core/game";
-import { pendingLines } from "../core/incoming";
+import { incomingText, pendingLines, readiness } from "../core/incoming";
 import { METRIC_INFO } from "../core/progress";
 import type { MetricId } from "../core/progress";
 import { competitiveMetrics } from "../core/stats";
@@ -190,9 +190,13 @@ export function CoachChip({
   );
 }
 
-/** Vertical bar of garbage waiting to land, beside the board. */
-export function IncomingMeter({ state }: { state: GameState }) {
+/**
+ * Vertical bar of garbage waiting to land, beside the board, the next packet at
+ * the bottom. A packet fills up as it gets ready. `now` is the game's own clock.
+ */
+export function IncomingMeter({ state, now }: { state: GameState; now: number }) {
   const lines = pendingLines(state.incoming);
+  const text = incomingText(state.incoming, now);
   return (
     <div
       className="incoming-meter"
@@ -201,9 +205,14 @@ export function IncomingMeter({ state }: { state: GameState }) {
       aria-valuemin={0}
       aria-valuemax={20}
       aria-valuenow={Math.min(20, lines)}
-      title={`${lines} garbage lines incoming`}
+      aria-valuetext={text}
+      title={text}
     >
-      <span style={{ height: `${Math.min(20, lines) * 5}%` }} />
+      {state.incoming.map((entry, i) => (
+        <span key={i} style={{ height: `${entry.lines * 5}%` }}>
+          <i style={{ height: `${Math.floor(readiness(entry, now) * 100)}%` }} />
+        </span>
+      ))}
     </div>
   );
 }

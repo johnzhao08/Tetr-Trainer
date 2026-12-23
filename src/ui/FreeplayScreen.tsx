@@ -166,7 +166,7 @@ export function FreeplayScreen({
                 {!state.hold && <span className="empty-hold">Empty</span>}
               </div>
               <div className={meter ? "board-wrap with-meter" : "board-wrap"}>
-                {meter && <IncomingMeter state={state} />}
+                {meter && <IncomingMeter state={state} now={session.elapsedMs} />}
               <div className="board-frame">
                 <BoardCanvas
                   board={state.board}

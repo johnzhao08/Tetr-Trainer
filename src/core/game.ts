@@ -38,6 +38,8 @@ import { Bot } from "./bot";
 import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
+import { playerView } from "./playerView";
+import type { PlayerView } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
 const FRAME_MS = 1000 / 60;
@@ -70,6 +72,10 @@ export type GameState = {
   canHold: boolean;
   // Whether the current piece came from a successful hold.
   usedHold: boolean;
+  // What hold had before this turn's hold; null when it was empty or unused.
+  holdBefore: Tetromino | null;
+  /** Pieces dealt from whole bags, or fewer once one was set by hand. */
+  dealt: number;
   status: "playing" | "paused" | "over";
   seed: number;
   pieces: number;
@@ -110,11 +116,24 @@ export class Game {
     before: Board;
     after: Board;
     placement: Placement;
+    /** What the player saw as this turn began. */
+    view: PlayerView;
   }) => void;
   /** Set or clear the lock listener (a method, so UI code need not assign a prop). */
   listenToLocks(listener?: Game["onLock"]) {
     this.onLock = listener;
   }
+  private holdForbidden = false;
+  /** True when the rules forbid hold for the whole game. */
+  get noHold() {
+    return this.holdForbidden;
+  }
+  set noHold(on: boolean) {
+    this.holdForbidden = on;
+    this.state.canHold = !on && !this.state.usedHold;
+  }
+  /** How many next pieces this mode shows; the view tells no more than that. */
+  previews = 5;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();
@@ -190,9 +209,14 @@ export class Game {
   }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */
-  protected setActive(piece: Piece) {
+  private begin(piece: Piece) {
     this.state.active = piece;
     this.pieceStart = piece;
+  }
+  /** The same by hand, not from a bag, so the bags cannot be counted any more. */
+  protected setActive(piece: Piece) {
+    this.begin(piece);
+    this.state.dealt = 0;
   }
   private allClearSequence = 0;
   private lastKickIndex = 0;
@@ -258,8 +282,10 @@ export class Game {
       active: null,
       queue: [],
       hold: null,
-      canHold: true,
+      canHold: !this.noHold,
       usedHold: false,
+      holdBefore: null,
+      dealt: 0,
       status: "playing",
       seed: seed >>> 0,
       pieces: 0,
@@ -314,6 +340,7 @@ export class Game {
         [bag[i], bag[j]] = [bag[j], bag[i]];
       }
       this.state.queue.push(...bag);
+      this.state.dealt += bag.length;
     }
   }
   private spawnNext(type?: Tetromino) {
@@ -324,7 +351,7 @@ export class Game {
     this.dropAt = Infinity;
     const piece = spawn(type ?? this.state.queue.shift()!);
     this.fillQueue();
-    this.setActive(piece);
+    this.begin(piece);
     if (collides(this.state.board, piece)) {
       this.state.active = null;
       this.state.status = "over";
@@ -560,11 +587,12 @@ export class Game {
       const allowed = this.lockAllowedAt();
       if (this.time < allowed - FRAME_EPS) this.dropAt = allowed;
       else this.lockPiece(p, { hard: true });
-    } else if (action === "hold" && this.state.canHold) {
+    } else if (action === "hold" && this.state.canHold && !this.noHold) {
       const old = this.state.hold;
       this.state.hold = p.type;
       this.state.canHold = false;
       this.state.usedHold = true;
+      this.state.holdBefore = old;
       stats.keys++;
       stats.pieceKeys = 0;
       this.spawnNext(old ?? undefined);
@@ -582,7 +610,7 @@ export class Game {
   placeAt(pose: Piece, held: boolean, spin: Spin): boolean {
     const s = this.state;
     if (s.status !== "playing" || !s.active) return false;
-    if (held && !s.canHold) return false;
+    if (held && (!s.canHold || this.noHold)) return false;
     const type = held ? (s.hold ?? s.queue[0]) : s.active.type;
     if (type !== pose.type || collides(s.board, pose)) return false;
     // Key by (x,y) pairs: a flat x + y * WIDTH key aliases off-board cells.
@@ -634,6 +662,9 @@ export class Game {
       landing,
       this.pieceStart?.type === p.type ? this.pieceStart : undefined,
     );
+    const view = this.onLock
+      ? playerView(this.state, this.log, this.time, this.options, this)
+      : null;
     this.history.push({
       state: structuredClone(this.state),
       rng: this.rng,
@@ -714,7 +745,7 @@ export class Game {
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);
-    this.onLock?.({ before, after: result.board, placement });
+    if (view) this.onLock?.({ before, after: result.board, placement, view });
     if (spin || result.cleared) {
       const clearName = ["", "Single", "Double", "Triple", "Quad"][
         result.cleared
@@ -731,8 +762,9 @@ export class Game {
         spin,
       };
     }
-    this.state.canHold = true;
+    this.state.canHold = !this.noHold;
     this.state.usedHold = false;
+    this.state.holdBefore = null;
     if (result.cleared === 0) {
       const dealt = dealGarbage(
         this.state.board,

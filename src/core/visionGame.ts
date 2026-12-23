@@ -23,8 +23,6 @@ export class VisionGame extends Game {
     // Game runs restart before these fields exist; run it again now.
     this.restart(seed);
   }
-  /** The hold key does nothing; the trainer's single-piece questions set it. */
-  noHold = false;
   get finished() {
     return (
       this.state.pieces >= (this.limit ?? 0) || this.state.status === "over"
@@ -40,7 +38,7 @@ export class VisionGame extends Game {
     this.setActive(spawn(first));
   }
   override keyDown(action: Action) {
-    if (this.finished || (this.noHold && action === "hold")) return;
+    if (this.finished) return;
     super.keyDown(action);
     if (this.finished) {
       this.pause();
