@@ -114,8 +114,18 @@ export const newGarbageRng = (seed: number): GarbageRng => ({
 export const pendingLines = (queue: readonly Incoming[]) =>
   queue.reduce((sum, entry) => sum + entry.lines, 0);
 
+/** How the garbage multiplier grows during a match. */
+export type GarbageRamp = Pick<
+  GameOptions,
+  "garbageMultiplier" | "garbageIncrease" | "garbageMarginMs"
+>;
+export const FLAT_RAMP: GarbageRamp = {
+  garbageMultiplier: 1,
+  garbageIncrease: 0,
+  garbageMarginMs: 0,
+};
 /** Garbage multiplier at game time `ms`: flat until the margin, then ramping. */
-export const garbageMultiplierAt = (o: GameOptions, ms: number) =>
+export const garbageMultiplierAt = (o: GarbageRamp, ms: number) =>
   o.garbageMultiplier +
   (o.garbageIncrease * Math.max(0, ms - o.garbageMarginMs)) / 1000;
 

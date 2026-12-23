@@ -14,15 +14,18 @@ import type { Weights } from "./evaluate";
 import { hashBoard, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
-import { settleAttack } from "./incoming";
-import type { Incoming } from "./incoming";
+import { garbageMultiplierAt, settleAttack } from "./incoming";
+import type { GarbageRamp, Incoming } from "./incoming";
 
 /** `queue` holds the visible previews only. */
 export type SearchState = {
   board: FastBoard;
   current: Tetromino;
   hold: Tetromino | null;
+  /** False when the first move may not hold. */
   canHold: boolean;
+  /** The rules forbid hold, so no later move may hold either. */
+  noHold?: boolean;
   queue: readonly Tetromino[];
   /**
    * What the bag can still deal after the previews, or all seven types when the
@@ -32,16 +35,16 @@ export type SearchState = {
   /** As Game stores them; -1 means no chain. */
   b2b: number;
   combo: number;
-  /** Pending garbage as Game stores it, and the game time it is judged from. */
+  /** Pending garbage as Game stores it. */
   incoming: readonly Incoming[];
-  now: number;
-  /** Pace used to tell which lock each batch lands with. */
+  /** Game time of the first lock; each later one comes `msPerPiece` after. */
+  lockAt: number;
   msPerPiece: number;
   /** Pieces locked so far, for the opener phase. */
   pieces: number;
   openerPhase: number;
   garbageCap: number;
-  multiplier: number;
+  ramp: GarbageRamp;
 };
 
 /** `garbage` is rows cleared; `tanked` is pending lines that rose. */
@@ -86,7 +89,7 @@ const DEAD = -1e6;
 
 type Node = Pick<
   SearchState,
-  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming"
+  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming" | "lockAt"
 > & {
   /** Undefined once the previews run out. */
   current: Tetromino | undefined;
@@ -167,6 +170,7 @@ function beam(
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const root: Node = {
     ...state,
+    canHold: state.canHold && !state.noHold,
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
     ...{ draws: [], parent: null, move: null },
   };
@@ -177,7 +181,8 @@ function beam(
   // One group of lines per first move. Groups never compete for room.
   let groups = distinct(first).map((node) => [node]);
   // With nothing stored and the same piece next, each placement is there twice.
-  const twice = state.hold === null && state.queue[0] === state.current;
+  const twice =
+    root.canHold && state.hold === null && state.queue[0] === state.current;
   const room = twice ? 2 * opts.moves : opts.moves;
   for (let depth = 1; depth < opts.depth; depth++) {
     groups = groups.map((group) => {
@@ -307,7 +312,9 @@ function place(
     garbageCleared: locked.garbage > 0,
     allClear,
   });
-  const attack = Math.floor(result.total * state.multiplier);
+  const attack = Math.floor(
+    result.total * garbageMultiplierAt(state.ramp, node.lockAt),
+  );
   const queue = node.incoming.map((entry) => ({ ...entry }));
   const { cancelled, sent } = settleAttack(
     queue,
@@ -316,8 +323,7 @@ function place(
     state.pieces + depth + 1,
     state.openerPhase,
   );
-  const lockedAt = state.now + (depth + 1) * state.msPerPiece;
-  const tanked = lines ? 0 : land(queue, lockedAt, state.garbageCap);
+  const tanked = lines ? 0 : land(queue, node.lockAt, state.garbageCap);
   const incoming = queue.filter((entry) => entry.lines > 0);
   const rise = node.rise + tanked;
   const move: LineMove = {
@@ -366,11 +372,13 @@ function place(
     board: locked.board,
     current,
     hold: choice.hold,
-    canHold: true,
+    canHold: !state.noHold,
     next: choice.next,
     b2b: result.b2b,
     combo: result.combo,
     incoming,
+    // Added up piece by piece, as the game's clock is, so rounding agrees.
+    lockAt: node.lockAt + state.msPerPiece,
     rise,
     draws,
     reward,
