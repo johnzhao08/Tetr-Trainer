@@ -1,6 +1,6 @@
 // Plain sentences for a verdict: what happened, what to do instead and why.
 import { cells } from "./board";
-import type { LineMove } from "./search";
+import type { Line, LineMove } from "./search";
 import type { Fact, Spot, Verdict } from "./verdict";
 
 export const FACT_LABELS: Record<Fact["kind"], string> = {
@@ -50,13 +50,14 @@ function facing({ piece: { type, rotation } }: LineMove): string {
 const landing = (move: LineMove, ...notes: string[]) =>
   [columns(move), facing(move), ...notes].filter(Boolean).join(", ");
 
-export function placeText(
-  move: LineMove,
-  { tucked, row }: Spot = { tucked: false, row: null },
-): string {
+const OPEN: Spot = { tucked: false, row: null };
+const levelOf = ({ row }: Spot) =>
+  row ? `with its lowest block in row ${row} from the bottom` : "";
+const underOf = ({ tucked }: Spot) => (tucked ? "tucked under the overhang" : "");
+
+export function placeText(move: LineMove, spot = OPEN): string {
   const { type } = move.piece;
-  const level = row ? `with its lowest block in row ${row} from the bottom` : "";
-  const under = tucked ? "tucked under the overhang" : "";
+  const [level, under] = [levelOf(spot), underOf(spot)];
   const text =
     move.spin && move.lines
       ? `spin the ${type} into ${landing(move, level, `for ${aClear(move)}`)}`
@@ -84,11 +85,12 @@ function wastedT(at: number | null, kept: boolean, best: LineMove[]) {
 }
 
 /** What happened and why the better line is better. */
-function explain(fact: Fact, mine: LineMove[], best: LineMove[]) {
+function explain(fact: Fact, { moves: mine }: Line, { moves: best }: Line, yours: Spot) {
   const my = mine[0];
   const { type } = my.piece;
   const after = `After your ${type}, the best plan found`;
-  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${landing(my)}.`;
+  const where = landing(my, underOf(yours), levelOf(yours));
+  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${where}.`;
   switch (fact.kind) {
     case "topOut":
       return [
@@ -171,6 +173,6 @@ export function advice(
 ): { did: string; instead: string; why: string } | null {
   const fact = v.facts[0];
   if (!fact) return null;
-  const [did, why] = explain(fact, v.mine.moves, v.best.moves);
+  const [did, why] = explain(fact, v.mine, v.best, v.yours);
   return { did, instead: placeText(v.best.moves[0], v), why };
 }

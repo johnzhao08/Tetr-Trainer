@@ -54,6 +54,7 @@ export class ScenarioDrill extends Game {
     readonly scenario: Scenario = { goals: [] },
   ) {
     super(seed, settings);
+    this.noHold = scenario.allowHold === false;
     // Game.restart runs before fields exist; run it again now they do.
     this.restart(seed);
   }
@@ -88,12 +89,10 @@ export class ScenarioDrill extends Game {
       this.state.queue = [...rest, this.state.active!.type, ...this.state.queue];
       this.setActive(spawn(first));
     }
-    this.state.canHold = scenario.allowHold !== false;
   }
 
   override keyDown(action: Action) {
     if (this.result) return;
-    if (action === "hold" && this.scenario.allowHold === false) return;
     const pieces = this.state.pieces;
     const allClear = this.state.allClearId;
     const before = { goalIndex: this.goalIndex, garbageCleared: this.garbageCleared };
@@ -110,7 +109,7 @@ export class ScenarioDrill extends Game {
     if (this.result) {
       this.pause();
       this.state.active = null;
-    } else if (this.scenario.allowHold === false) this.state.canHold = false;
+    }
   }
 
   private judge(allClear: boolean) {

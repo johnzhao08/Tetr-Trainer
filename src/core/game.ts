@@ -125,6 +125,8 @@ export class Game {
   }
   /** True when the rules forbid hold for the whole game. */
   noHold = false;
+  /** How many next pieces this mode shows; the view tells no more than that. */
+  previews = 5;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();
@@ -266,7 +268,7 @@ export class Game {
       active: null,
       queue: [],
       hold: null,
-      canHold: true,
+      canHold: !this.noHold,
       usedHold: false,
       holdBefore: null,
       dealt: 0,
@@ -637,14 +639,9 @@ export class Game {
       landing,
       this.pieceStart?.type === p.type ? this.pieceStart : undefined,
     );
-    const placed = this.log.map((entry) => entry.type);
-    const view = playerView(
-      this.state,
-      placed,
-      this.time,
-      this.options,
-      this.noHold,
-    );
+    const view = this.onLock
+      ? playerView(this.state, this.log, this.time, this.options, this)
+      : null;
     this.history.push({
       state: structuredClone(this.state),
       rng: this.rng,
@@ -725,7 +722,7 @@ export class Game {
     };
     this.log.push(placement);
     this.keptAt.push(this.time - this.refunded);
-    this.onLock?.({ before, after: result.board, placement, view });
+    if (view) this.onLock?.({ before, after: result.board, placement, view });
     if (spin || result.cleared) {
       const clearName = ["", "Single", "Double", "Triple", "Quad"][
         result.cleared
@@ -742,7 +739,7 @@ export class Game {
         spin,
       };
     }
-    this.state.canHold = true;
+    this.state.canHold = !this.noHold;
     this.state.usedHold = false;
     this.state.holdBefore = null;
     if (result.cleared === 0) {
