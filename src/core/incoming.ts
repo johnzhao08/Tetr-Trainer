@@ -1,5 +1,5 @@
 import { HEIGHT, WIDTH } from "./board";
-import type { Board, Cell } from "./board";
+import type { Board, Cell, Tetromino } from "./board";
 import type { BotConfig } from "./bot";
 import type { CheeseSpec } from "./cheese";
 import type { OpponentConfig } from "./opponent";
@@ -13,7 +13,22 @@ export type Incoming = {
 };
 export type GarbageRng = { rng: number; hole: number };
 
+/** A position a game can start from, such as one taken from a real match. */
+export type StartPosition = {
+  /** Top row first, joined by "/": piece letters, X garbage, "." empty. */
+  rows: string;
+  /** The first letter is the piece in play, the rest come next. */
+  queue: string;
+  hold: Tetromino | null;
+  b2b: number;
+  combo: number;
+  /** Queued garbage as [lines, ms until it can land]. */
+  incoming?: [number, number][];
+};
+
 export type GameOptions = {
+  /** Every restart begins here; the seeded bags follow its queue. */
+  start?: StartPosition;
   /** Cells per frame at 60 fps. 0 turns gravity and auto-lock off. */
   gravity: number;
   /** Added to gravity per second once past gravityMarginMs. */

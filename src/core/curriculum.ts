@@ -3,6 +3,7 @@
 import type { DrillDef } from "./drill";
 import { LEAGUE_PRESSURE, SLOW_ROOM_PPS } from "./incoming";
 import { LESSON_DRILLS } from "./lessonDrills";
+import { MATCH_DIG, MATCH_REPAIR, MATCH_SPIKE, MATCH_SURVIVE } from "./matchDrills";
 import { evaluateGate } from "./progress";
 import type { Gate, GateStatus, Progress } from "./progress";
 
@@ -386,12 +387,14 @@ export const STAGES: readonly Stage[] = [
     title: "Downstacking",
     rankBand: "B",
     focus: "Dig garbage with few pieces.",
-    drills: [cheese10, cheeseClean, cheese2Hole, cheeseMessy, cheese100],
+    drills: [MATCH_DIG, MATCH_REPAIR, cheese10, cheeseClean, cheese2Hole, cheeseMessy, cheese100],
     gates: [
       // Report gate: under about 3.0 pieces per garbage line.
       { drillId: "cheese-10", metric: "piecesPerGarbage", target: 3, over: "best" },
       // Report: heading toward about 2.5.
       { drillId: "cheese-10", metric: "piecesPerGarbage", target: 2.5, over: "best", label: STRETCH },
+      { drillId: "match-dig", metric: "vsPro", target: 1.5, over: { recent: 5 }, label: STRETCH },
+      { drillId: "match-repair", metric: "vsPro", target: 1.5, over: { recent: 5 }, label: STRETCH },
     ],
   },
   {
@@ -432,13 +435,15 @@ export const STAGES: readonly Stage[] = [
     title: "Pressure",
     rankBand: "SS-U",
     focus: "Keep efficiency while under attack and at speed.",
-    drills: [underFire, underFireHard, versusBot, spar, cancelOrSend, appPace20, lessonDrill("fractal-run"), lessonDrill("imperial-run")],
+    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, cancelOrSend, appPace20, lessonDrill("fractal-run"), lessonDrill("imperial-run")],
     gates: [
       // Report: surviving two minutes at APP 0.5 against a 30 APM attacker.
       { drillId: "under-fire", metric: "app", target: 0.5, over: "best" },
       // Report: APP 0.6 or more sustained at 2+ PPS.
       { drillId: "under-fire-hard", metric: "app", target: 0.6, over: "best", minPps: 2 },
       { drillId: "app-pace-20", metric: "app", target: 0.6, over: { recent: 3 }, minPps: 2 },
+      { drillId: "match-spike", metric: "proAttack", target: 0.6, over: { recent: 5 }, label: STRETCH },
+      { drillId: "match-survive", metric: "attack7", target: 4, over: { recent: 5 }, label: STRETCH },
     ],
   },
 ];

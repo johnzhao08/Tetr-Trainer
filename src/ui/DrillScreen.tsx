@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
 import { findDrill } from "../core/drillLookup";
+import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
 import { createRun, finishRun } from "../core/drillRun";
 import { saveMoment } from "../core/harvest";
@@ -210,6 +211,7 @@ function DrillRun({
                 ))}
               </div>
             </div>
+            {session.start && <p className="step-note">{sourceText(session.start)}</p>}
             <div className="board-actions">
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
                 <Icon name="undo" />

@@ -25,7 +25,10 @@ export type MetricId =
   | "b2bBreaks"
   | "score"
   | "accuracy"
-  | "recognitionMs";
+  | "recognitionMs"
+  | "vsPro"
+  | "proAttack"
+  | "attack7";
 export type SessionRecord = {
   id: string;
   drillId: string;
@@ -221,6 +224,27 @@ export const METRIC_INFO: Record<
     format: (n) => `${(n / 1000).toFixed(2)} s`,
     explain: "Average time from seeing a board to answering.",
   },
+  vsPro: {
+    label: "Pieces vs pro",
+    better: "lower",
+    format: (n) => `${n.toFixed(2)}x`,
+    explain:
+      "Your pieces divided by the pieces the pro used from the same board. 1.00x matches the pro, and lower is better.",
+  },
+  proAttack: {
+    label: "Attack vs pro",
+    better: "higher",
+    format: percent,
+    explain:
+      "Your attack as a share of what the pro sent from the same board. 100% matches the pro.",
+  },
+  attack7: {
+    label: "Attack in 7 pieces",
+    better: "higher",
+    format: whole,
+    explain:
+      "Lines of attack your first 7 pieces made, including lines that cancelled incoming garbage.",
+  },
 };
 
 export const PROGRESS_KEY = "tetr-trainer.progress.v1";
@@ -261,6 +285,9 @@ function parseSession(value: unknown): SessionRecord | null {
   for (const [key, n] of Object.entries(s.metrics)) {
     if (!Object.hasOwn(METRIC_INFO, key) || !isNonNeg(n)) return null;
     if (FRACTION_METRICS.has(key as MetricId) && n > 1) return null;
+    // A run uses at least one piece and never sends part of a line.
+    if (key === "vsPro" && n === 0) return null;
+    if (key === "attack7" && !Number.isInteger(n)) return null;
     metrics[key as MetricId] = n;
   }
   // A bad replay costs only the replay; the metrics are still good history.

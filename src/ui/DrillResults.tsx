@@ -20,6 +20,7 @@ import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
 import { MiniBoard } from "./MiniBoard";
 import { PaceChart } from "./PaceChart";
+import { ProCompare } from "./ProCompare";
 
 export function DrillResults({
   session,
@@ -59,6 +60,8 @@ export function DrillResults({
   const passed = drillPassed(outcome.progress, stage, def);
   const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
   const advance = passed && onNext && next.id !== def.id ? next : null;
+  // A match drill draws a new random board each time.
+  const again = def.start ? "Next board" : null;
   return (
     <main className="drill-results">
       <section className="results-head" aria-labelledby="results-title">
@@ -107,13 +110,13 @@ export function DrillResults({
               </button>
               <button className="button large" onClick={onRetry}>
                 <Icon name="restart" />
-                Retry
+                {again ?? "Retry"}
               </button>
             </>
           ) : (
             <button className="button primary large" onClick={onRetry}>
               <Icon name="restart" />
-              Retry drill
+              {again ?? "Retry drill"}
             </button>
           )}
           <button className="button quiet large" onClick={onHome}>
@@ -121,6 +124,7 @@ export function DrillResults({
           </button>
         </div>
       </section>
+      {session.start && <ProCompare start={session.start} metrics={metrics} />}
       <section aria-labelledby="metrics-title">
         <h3 id="metrics-title">Metrics</h3>
         <MetricGrid
