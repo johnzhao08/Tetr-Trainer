@@ -8,9 +8,9 @@ import type { FastBoard } from "./fastBoard";
 import { fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
 import { toSearch } from "./playerView";
-import type { PlayerView } from "./playerView";
+import type { PlayerView, Seen } from "./playerView";
 import { scoreMove, searchLines } from "./search";
-import type { Line, LineMove, SearchOptions, SearchState } from "./search";
+import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
   | { kind: "topOut"; pieces: number }
@@ -48,7 +48,10 @@ export type Spot = {
 export type Verdict = Spot & {
   index: number;
   yours: Spot;
+  /** Only the moves that go as planned whatever garbage rises meanwhile. */
   best: Line;
+  /** The last of those is a quad that may clear new garbage too, for more. */
+  more: boolean;
   mine: Line;
   loss: number;
   facts: Fact[];
@@ -125,6 +128,49 @@ export function cleanFits(board: FastBoard, rise = 0): Tetromino[] {
   );
 }
 
+/** Rows a dig drill pushes in once `garbage` rows are left on the board. */
+const refill = (cheese: Seen["cheese"], garbage: number) =>
+  cheese ? Math.min(cheese.left, Math.max(0, cheese.rows - garbage)) : 0;
+const garbageRows = ({ garbage }: FastBoard) => garbage.reduce((a, b) => a + b, 0);
+
+/**
+ * Whether a hole in new garbage right under `board` could change this move: a
+ * piece standing on one cell of the floor could sink into it, and next to a
+ * T lying on the floor it could open a corner.
+ */
+function dependsOnHole({ rows }: FastBoard, piece: Piece, spin: LineMove["spin"]) {
+  const spots = cells(piece);
+  const floor = spots.filter(([, y]) => y === 0).length;
+  if (floor !== 1) return floor === 3 && spin !== null;
+  return !spots.some(([x, y]) => y > 0 && (rows[y - 1] >> x) & 1);
+}
+
+/**
+ * How many of `moves` go as planned wherever the holes of the garbage that
+ * rises meanwhile are. `more` when the last of them is a quad whose I may sink
+ * into the new rows: it still clears four, but with garbage among them.
+ */
+function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
+  let risen = 0;
+  let tanked = 0; // The part of it the search knows and counts in `y`.
+  let left = cheese?.left ?? 0;
+  for (const [i, move] of moves.entries()) {
+    const piece = { ...move.piece, y: move.piece.y - tanked };
+    const locked = lockFast(board, piece);
+    if (risen && dependsOnHole(board, piece, move.spin))
+      return move.lines === 4 ? { count: i + 1, more: true } : { count: i, more: false };
+    // The search does not know the new rows of a dig drill.
+    if (risen && locked.allClear) return { count: i, more: false };
+    board = locked.board;
+    tanked += move.tanked;
+    risen += move.tanked;
+    const fresh = refill(cheese && { ...cheese, left }, garbageRows(board) + risen);
+    left -= fresh;
+    risen += fresh;
+  }
+  return { count: moves.length, more: false };
+}
+
 const total = (moves: readonly LineMove[]) =>
   moves.reduce((sum, move) => sum + move.attack, 0);
 const broke = (move: LineMove) => move.lines > 0 && move.b2b < 0;
@@ -145,7 +191,7 @@ function keepsT(
 }
 
 /** What the best line does better, most important first. */
-export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
+export function factsFor(state: Seen, mine: Line, best: Line): Fact[] {
   const loss = best.score - mine.score;
   const my = mine.moves[0];
   const their = best.moves[0];
@@ -153,10 +199,12 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW)
     facts.push({ kind: "topOut", pieces: mine.moves.length });
 
-  const at = best.moves.findIndex((move) => move.attack >= PAYOFF_ATTACK);
-  if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON) {
-    const soon = mine.moves.slice(0, at + 2);
-    const attack = total(best.moves.slice(0, at + 2));
+  const sure = best.moves.slice(0, certain(state, best.moves).count);
+  const mineSure = certain(state, mine.moves).count;
+  const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
+  const soon = mine.moves.slice(0, at + 2);
+  if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
+    const attack = total(sure.slice(0, at + 2));
     const none = soon.every((move) => move.attack < PAYOFF_ATTACK);
     if (none && attack - total(soon) >= ATTACK_GAP)
       facts.push({ kind: "payoff", at, attack, mine: total(soon) });
@@ -169,7 +217,7 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
   if (state.b2b >= 1 && broke(my) && !broke(their))
     facts.push({ kind: "brokeB2b", chain: state.b2b });
   if (wasted(my) && !wasted(their)) {
-    const t = best.moves.findIndex((m) => m.piece.type === "T" && spun(m));
+    const t = sure.findIndex((m) => m.piece.type === "T" && spun(m));
     const at = t < 0 ? null : t;
     const kept = keepsT(state.hold, my, best.moves, at);
     facts.push({ kind: "wastedT", at, kept });
@@ -192,7 +240,8 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
 
   const mineGaps = gaps(mineBoard, my.tanked);
   const bestGaps = gaps(bestBoard, their.tanked);
-  if (loss > MEDIUM_GAP && mineGaps !== null && bestGaps !== null) {
+  const pushed = [mineBoard, bestBoard].some((b) => refill(state.cheese, garbageRows(b)));
+  if (loss > MEDIUM_GAP && !pushed && mineGaps !== null && bestGaps !== null) {
     const cells = mineGaps - bestGaps;
     if (cells > 0) facts.push({ kind: "hole", cells });
     const left = cleanFits(mineBoard, my.tanked);
@@ -201,7 +250,8 @@ export function factsFor(state: SearchState, mine: Line, best: Line): Fact[] {
     if (open.length - left.length >= NO_FIT)
       facts.push({ kind: "noFit", types });
   }
-  if (loss > LARGE_GAP && !facts.length) {
+  const known = sure.length === best.moves.length && mineSure === mine.moves.length;
+  if (loss > LARGE_GAP && !facts.length && known) {
     const attack = total(best.moves);
     if (attack - total(mine.moves) >= ATTACK_GAP)
       facts.push({ kind: "moreAttack", attack, mine: total(mine.moves) });
@@ -230,7 +280,7 @@ export function spot(board: FastBoard, { piece, spin, lines }: LineMove): Spot {
 
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
-  state: SearchState,
+  state: Seen,
   { landing: piece, held, spin, index }: Placement,
   opts: Partial<SearchOptions>,
 ): Verdict | null {
@@ -244,7 +294,9 @@ function compare(
   // The text says where the player's piece went, not which clear it made.
   const yours = spot(state.board, { ...mine.moves[0], spin: null });
   const theirs = spot(state.board, best.moves[0]);
-  return { ...theirs, yours, index, best, mine, loss, facts };
+  const { count, more } = certain(state, best.moves);
+  const shown = { ...best, moves: best.moves.slice(0, count) };
+  return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
 }
 
 /** How `placement` compares with the best line found from the same view. */

@@ -109,6 +109,32 @@ it("names the Surge when that is where the attack comes from", () => {
     .toContain("a triple right away, worth 24 lines of attack with the Surge it releases.");
 });
 
+it("says when new garbage could make a clear worth more", () => {
+  const fact = { kind: "payoff", at: 1, attack: 4, mine: 0 } as const;
+  const v = { facts: [fact], yours: { tucked: false, row: null }, mine: { moves: [O, O] },
+    best: { moves: [O, quad] }, tucked: false, row: null };
+  const why = (more: boolean) => advice({ ...v, more } as unknown as Verdict)!.why;
+  expect(why(true)).toContain("a quad on your 2nd piece from here, worth 4 lines of attack or more.");
+  expect(why(false)).toContain("worth 4 lines of attack. After");
+});
+
+it("tells a spin from the same landing without one", () => {
+  const spun = move("T", 0, { spin: "mini", lines: 1, attack: 1 }, 1);
+  const plain = move("T", 0, { lines: 1, attack: 8, surge: 8 }, 1);
+  const fact = { kind: "payoff", at: 0, attack: 8, mine: 1 } as const;
+  expect(say(fact, [spun], [plain])).toMatchObject({
+    did: "You spun the T into columns 1 to 2, pointing right, for a T-spin mini single.",
+    instead: "Put the T in the same place, but rotate it before its last move, so that it is no spin",
+  });
+  expect(say(fact, [plain], [spun])).toMatchObject({
+    did: "You put the T in columns 1 to 2, pointing right.",
+    instead: "Spin the T into columns 1 to 2, pointing right, for a T-spin mini single",
+  });
+  // Both without lines are the same move to the player.
+  expect(say(fact, [{ ...spun, lines: 0 }], [S]).did)
+    .toBe("You put the T in columns 1 to 2, pointing right.");
+});
+
 it("explains garbage that rose", () => {
   const rose = (cancelled: number) =>
     say({ kind: "tanked", lines: 4, cancelled }, [S], [O]);
