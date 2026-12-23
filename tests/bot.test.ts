@@ -79,7 +79,7 @@ describe("bot play", () => {
     expect(chain).toBeGreaterThanOrEqual(3);
     const top = run(make("X+"), 10).state;
     expect([top.pieces, top.alive]).toEqual([10, true]);
-  }, 30000);
+  }, 90000); // About 10 s alone; the rest is room for a busy machine.
   it("finds the quad by itself", () => {
     const b = quadReadyBot();
     b.replan(); // Drops the move the helper forced.
@@ -229,6 +229,17 @@ describe("planning ahead", () => {
       { lines: 4, readyAt: 1000 / 1.07 + LEAGUE_GARBAGE_DELAY_MS },
     ]);
   });
+  it("meets its deadlines exactly, however many came before", () => {
+    // The sixth piece at 3 per second is due at 2000 ms, when these can land.
+    const b = make("X", 1, 3);
+    b.advance(1700);
+    b.receive(5, 1667);
+    b.state.combo = -1;
+    b.state.board = emptyBoard(); // So the sixth piece clears nothing.
+    b.replan();
+    b.advance(300);
+    expect([b.state.pieces, b.state.clock, botPending(b.state)]).toEqual([6, 2000, 0]);
+  });
   it("plans again when the garbage rules change, and after undoing that", () => {
     const g = new Game(1, defaultSettings(), { bot: { seed: 4, pps: 3, rank: "B" } });
     const plan = () => g.planner!.planAsk()!;
@@ -372,6 +383,28 @@ const sparSession = () =>
   new DrillSession(calibrateDrill(sparDrill(), emptyProgress()), 7, defaultSettings());
 
 describe("spar drill", () => {
+  it("ends the moment the bot is out, before anything the player does later", () => {
+    const s = sparSession();
+    const { game } = s;
+    game.state.bot!.board[21][3] = "X"; // Where the next I spawns.
+    game.state.bot!.bag = ["I", "O", "O", "O", "O", "O", "O", "O"];
+    const due = 1000 / game.state.bot!.pps;
+    // The player's piece would lock in the same frame, a little later.
+    s.tick(due + 5 - LEAGUE_PRESSURE.lockDelayMs!);
+    s.keyDown("softDrop");
+    expect(Math.ceil(due / (1000 / 60))).toBe(Math.ceil((due + 5) / (1000 / 60)));
+    s.tick(1000);
+    expect([s.status, s.endReason]).toEqual(["complete", "opponentKO"]);
+    expect(game.state.pieces).toBe(0);
+    expect(s.elapsedMs).toBeCloseTo(due, 6);
+  });
+  it("lets freeplay go on after the bot is out", () => {
+    const g = new Game(1, defaultSettings(), { bot: { seed: 1, pps: 1.07, rank: "B" } });
+    g.state.bot!.board[21][3] = "X";
+    g.state.bot!.bag = ["I", "O", "O", "O", "O", "O", "O", "O"];
+    g.tick(3000);
+    expect([g.state.bot!.alive, g.elapsedMs]).toEqual([false, 3000]);
+  });
   it("is in the pressure stage and asks for calibration", () => {
     expect(STAGES.find((s) => s.id === "pressure")!.drills).toContain(sparDrill());
     expect(sparDrill().calibrated).toBe(true);

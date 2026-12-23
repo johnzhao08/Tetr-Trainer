@@ -29,6 +29,11 @@ export type PlayerView = {
   openerPhase: number;
   garbageCap: number;
   ramp: GarbageRamp;
+  /**
+   * In a dig drill: the garbage rows it keeps on the board by pushing new ones
+   * in from below, and how many of those are still to come.
+   */
+  cheese?: { rows: number; left: number };
 };
 
 type Placed = readonly Pick<Placement, "type" | "held">[];
@@ -125,6 +130,7 @@ function viewOf(
   const { board, b2b, combo, pieces } = state;
   const { openerPhase, garbageCap } = options;
   const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
+  const { cheese: spec } = options;
   return {
     ...turn,
     ...{ board, b2b, combo, pieces, openerPhase, garbageCap },
@@ -133,14 +139,20 @@ function viewOf(
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
     ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },
+    ...(spec && state.cheese && {
+      cheese: { rows: spec.rows, left: spec.total - state.cheese.dealt },
+    }),
   };
 }
+
+/** What the search needs, plus what only the verdict on a move looks at. */
+export type Seen = SearchState & Pick<PlayerView, "cheese">;
 
 /** A search from this view whose first lock lands at the real lock time. */
 export const toSearch = (
   { board, lockedAt: lockAt, ...view }: PlayerView,
   msPerPiece: number,
-): SearchState => ({
+): Seen => ({
   ...view,
   board: toFast(board),
   noHold: view.noHold ?? !view.canHold,
