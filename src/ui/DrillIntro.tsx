@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
-import type { Stage } from "../core/curriculum";
+import type { Rank, Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
 import { coachable } from "../core/coachSummary";
 import { constraintLines, endText } from "../core/drillView";
 import { drillBest } from "../core/drillLookup";
 import { METRIC_INFO } from "../core/progress";
+import { levelFor } from "../core/skills";
 import type { Progress } from "../core/progress";
 import { GateBars } from "./GateBars";
 
@@ -15,6 +16,7 @@ export function DrillIntro({
   active,
   bestKey,
   onStart,
+  rank = "B",
 }: {
   def: DrillDef;
   stage: Stage;
@@ -24,6 +26,7 @@ export function DrillIntro({
   /** Label of the best move key. */
   bestKey?: string;
   onStart: () => void;
+  rank?: Rank;
 }) {
   const start = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -43,12 +46,18 @@ export function DrillIntro({
   const info = METRIC_INFO[def.primary];
   const personalBest = drillBest(progress, def);
   const constraints = constraintLines(def);
+  const found = levelFor(rank, progress, def.id);
+  const level = found?.skill.levels[found.index];
   return (
     <main className="drill-intro">
       <section aria-labelledby="drill-title">
         <h2 id="drill-title">{def.title}</h2>
         <p className="next-stage">
-          {stage.title} <span className="rank-band">{stage.rankBand}</span>
+          {found && level ? (
+            `${found.skill.title}, level ${found.index + 1} of ${found.skill.levels.length}: ${level.title}`
+          ) : (
+            <>{stage.title} <span className="rank-band">{stage.rankBand}</span></>
+          )}
         </p>
         <p className="drill-why">{def.why}</p>
         <h3>How</h3>
@@ -87,8 +96,8 @@ export function DrillIntro({
         <span className="step-note"> or press Enter</span>
       </section>
       <section aria-labelledby="gates-title">
-        <h3 id="gates-title">Gates for {stage.title}</h3>
-        <GateBars stage={stage} progress={progress} />
+        <h3 id="gates-title">{level ? "Goal to pass this level" : `Gates for ${stage.title}`}</h3>
+        {level ? <p>{level.goal}.</p> : <GateBars stage={stage} progress={progress} />}
       </section>
     </main>
   );

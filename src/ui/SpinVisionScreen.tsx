@@ -35,16 +35,31 @@ function save(record: SessionRecord): boolean {
   return writeProgress(recordSession(readProgress(), record));
 }
 
+function calmPuzzle(tier: Tier) {
+  const s = storage();
+  return nextPuzzle(tier, s ? loadSeen(s) : [], newSeed());
+}
+
 export function SpinVisionScreen({
+  tier: openTier,
   settings: initial,
   onHome,
 }: {
+  /** Opens straight on a puzzle of this tier. */
+  tier?: string;
   settings: Settings;
   onHome: (settings?: Settings) => void;
 }) {
   const [settings, setSettings] = useState(initial);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [view, setView] = useState<View>({ kind: "menu" });
+  const [first] = useState(() => {
+    const found = TIERS.find((t) => t.id === openTier);
+    return found ? calmPuzzle(found) : null;
+  });
+  const [view, setView] = useState<View>(
+    first ? { kind: "calm", puzzle: first, replay: false, turn: 0 } : { kind: "menu" },
+  );
+  useEffect(() => remember(first), [first]);
   const [now, setNow] = useState(0);
   const [unsaved, setUnsaved] = useState(false);
   const turn = useRef(0);
@@ -56,10 +71,7 @@ export function SpinVisionScreen({
     setUnsaved(false);
     setView({ kind: "calm", puzzle, replay, turn: ++turn.current });
   };
-  const play = (tier: Tier) => {
-    const s = storage();
-    show(nextPuzzle(tier, s ? loadSeen(s) : [], newSeed()));
-  };
+  const play = (tier: Tier) => show(calmPuzzle(tier));
   const rush = () => {
     const fresh = new RushRun(newSeed(), performance.now());
     remember(fresh.current);

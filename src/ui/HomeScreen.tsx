@@ -1,23 +1,26 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { REFERENCE, SIDE_TRACK } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
-import { recommendedStage } from "../core/curriculum";
 import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
+import { chosenRank } from "../core/player";
+import type { Player } from "../core/player";
 import type { Progress } from "../core/progress";
+import type { Start } from "../core/skills";
 import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { DataSection } from "./DataSection";
 import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
-import { HomeHero } from "./HomeHero";
-import { HomeTabs, tabId } from "./HomeTabs";
+import { HomeTabs } from "./HomeTabs";
 import type { HomeTab } from "./HomeTabs";
 import { LevelCard } from "./LevelCard";
 import { ModuleCard } from "./ModuleCard";
-import { readProgress, readPuzzles, readTraining } from "./progressStorage";
+import { readPlayer, readProgress, readPuzzles, readTraining } from "./progressStorage";
+import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
+import { SkillsPanel } from "./SkillsPanel";
 import { StageList } from "./StageList";
 import { TrendsSection } from "./TrendsSection";
 import { useNow } from "./useNow";
@@ -25,6 +28,9 @@ import { useNow } from "./useNow";
 export function HomeScreen({
   tab,
   onTab,
+  player,
+  onPlayer,
+  onStart,
   freeplayActive,
   onFreeplay,
   onOpen,
@@ -42,6 +48,9 @@ export function HomeScreen({
 }: {
   tab: HomeTab;
   onTab: (tab: HomeTab) => void;
+  player: Player;
+  onPlayer: (player: Player) => void;
+  onStart: (start: Start) => void;
   freeplayActive: boolean;
   onFreeplay: () => void;
   onOpen: (id: string) => void;
@@ -61,13 +70,6 @@ export function HomeScreen({
   const [training, setTraining] = useState(readTraining);
   const now = useNow(training.review);
   const due = dueItems({ items: training.review }, now).length;
-  const tabs = useRef<HTMLDivElement>(null);
-  // Switch section and bring the tab strip into view for the hero links.
-  const jump = (next: HomeTab) => {
-    onTab(next);
-    tabs.current?.scrollIntoView({ block: "start" });
-    tabs.current?.querySelector<HTMLElement>(`#${tabId(next)}`)?.focus();
-  };
   return (
     <>
       <header className="site-header">
@@ -77,27 +79,16 @@ export function HomeScreen({
         </nav>
       </header>
       <main className="home-layout">
-        <HomeHero
+        <RankBar
+          player={player}
           progress={progress}
+          onPlayer={onPlayer}
           freeplayActive={freeplayActive}
-          due={due}
-          onDrill={onDrill}
           onFreeplay={onFreeplay}
-          onAllStages={() => jump("curriculum")}
-          onReview={() => jump("progress")}
         />
-        <div ref={tabs} className="tabs-anchor">
           <HomeTabs tab={tab} onTab={onTab} badges={{ progress: due }}>
-            {tab === "curriculum" && (
-              <StageList
-                progress={progress}
-                recommendedId={recommendedStage(progress).id}
-                onDrill={onDrill}
-                onVision={onVision}
-                onLesson={onLesson}
-                onHandling={onHandling}
-                onDecision={onDecision}
-              />
+            {tab === "skills" && (
+              <SkillsPanel rank={chosenRank(player, progress)} progress={progress} onStart={onStart} />
             )}
             {tab === "puzzles" && (
               <>
@@ -131,7 +122,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="side-track"
                   title="Side track: openers"
-                  blurb="Openers are optional and matter less than midgame play. Learn them after the stages feel comfortable."
+                  blurb="Openers are optional and matter less than midgame play. Learn them after your skills feel comfortable."
                   modules={SIDE_TRACK}
                   onOpen={onOpen}
                 />
@@ -142,6 +133,17 @@ export function HomeScreen({
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />
+                <details className="more-drills">
+                  <summary><h2>More drills</h2></summary>
+                  <StageList
+                    progress={progress}
+                    onDrill={onDrill}
+                    onVision={onVision}
+                    onLesson={onLesson}
+                    onHandling={onHandling}
+                    onDecision={onDecision}
+                  />
+                </details>
                 <GlossarySection />
               </>
             )}
@@ -162,12 +164,13 @@ export function HomeScreen({
                   onChange={(p, t) => {
                     setProgress(p);
                     setTraining(t);
+                    // An import may have brought a saved rank with it.
+                    onPlayer(readPlayer());
                   }}
                 />
               </>
             )}
           </HomeTabs>
-        </div>
       </main>
     </>
   );

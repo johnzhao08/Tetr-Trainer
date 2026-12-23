@@ -26,10 +26,13 @@ export function DrillGoal({
   session,
   state,
   stage,
+  goal,
 }: {
   session: DrillSession;
   state: GameState;
   stage: Stage;
+  /** The skill goal, which replaces the old stage gates. */
+  goal?: string;
 }) {
   const { def } = session;
   const left = remaining(def, {
@@ -50,7 +53,7 @@ export function DrillGoal({
         ))}
       </div>
       <p className="goal-pass">
-        {pass.length > 0 ? `To pass: ${pass.join("; ")}` : `${endText(def.end)}.`}
+        {goal ? `Goal: ${goal}.` : pass.length > 0 ? `To pass: ${pass.join("; ")}` : `${endText(def.end)}.`}
       </p>
       {session.violations.length > 0 && (
         <p className="violations" role="status">

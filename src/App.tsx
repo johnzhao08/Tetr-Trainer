@@ -20,6 +20,9 @@ import { parseItem } from "./core/openerReview";
 import { saveSettings } from "./core/settings";
 import type { Settings } from "./core/settings";
 import { initialSettings } from "./ui/useTrainer";
+import type { Player } from "./core/player";
+import type { Start } from "./core/skills";
+import { readPlayer, writePlayer } from "./ui/progressStorage";
 
 type View =
   | { kind: "home" }
@@ -27,9 +30,9 @@ type View =
   | { kind: "handling" }
   | { kind: "decision" }
   | { kind: "module"; id: string; item?: string }
-  | { kind: "drill"; id: string }
+  | { kind: "drill"; id: string; atPace?: boolean }
   | { kind: "vision" }
-  | { kind: "spin" }
+  | { kind: "spin"; tier?: string }
   | { kind: "puzzle"; id: string; set?: PuzzleDef[] }
   | { kind: "lesson"; id: string };
 
@@ -42,7 +45,8 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Kept here so returning home lands on the section you left.
-  const [homeTab, setHomeTab] = useState<HomeTab>("curriculum");
+  const [homeTab, setHomeTab] = useState<HomeTab>("skills");
+  const [player, setPlayer] = useState(readPlayer);
   // Screens hand back the settings they ended with; adopt them before leaving.
   const adopt = (next?: Settings) => {
     if (!next) return;
@@ -52,6 +56,15 @@ export default function App() {
   const goHome = (next?: Settings) => {
     adopt(next);
     setView({ kind: "home" });
+  };
+  const pickPlayer = (next: Player) => {
+    setPlayer(next);
+    // If storage is unavailable the pick still holds for this session.
+    writePlayer(next);
+  };
+  const start = (to: Start, next?: Settings) => {
+    adopt(next);
+    setView(to.kind === "spin" ? to : { kind: "drill", id: to.id, atPace: to.atPace });
   };
   const open = (id: string) => setView({ kind: "module", id });
   const applySettings = (next: Settings) => {
@@ -92,20 +105,23 @@ export default function App() {
   if (view.kind === "drill")
     return (
       <DrillScreen
-        key={view.id}
+        key={`${view.id}-${view.atPace ?? false}`}
         id={view.id}
+        atPace={view.atPace}
+        player={player}
         settings={settings}
         onDrill={(id, next) => {
           adopt(next);
           setView({ kind: "drill", id });
         }}
+        onStart={start}
         onHome={goHome}
       />
     );
   if (view.kind === "vision")
     return <VisionScreen settings={settings} onHome={goHome} />;
   if (view.kind === "spin")
-    return <SpinVisionScreen settings={settings} onHome={goHome} />;
+    return <SpinVisionScreen tier={view.tier} settings={settings} onHome={goHome} />;
   if (view.kind === "puzzle")
     return (
       <PuzzleScreen
@@ -144,6 +160,9 @@ export default function App() {
       <HomeScreen
         tab={homeTab}
         onTab={setHomeTab}
+        player={player}
+        onPlayer={pickPlayer}
+        onStart={start}
         freeplayActive={freeplay !== null}
         onFreeplay={() => {
           if (!freeplay) setFreeplay(createFreeplay());

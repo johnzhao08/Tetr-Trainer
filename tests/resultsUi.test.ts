@@ -79,8 +79,8 @@ describe("drill results actions", () => {
   });
 
   it("mentions no gate after a drill that has none", () => {
-    const sprint = clean.drills.find((d) => d.id === "sprint-40")!;
-    const html = results(emptyProgress(), noop, sprint);
+    const room = clean.drills.find((d) => d.id === "slow-room")!;
+    const html = results(emptyProgress(), noop, room);
     expect(html).not.toContain("counts toward the gate");
     expect(html).toContain("Not passed yet. Finish one run to pass it.");
   });

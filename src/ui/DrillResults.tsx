@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Rank, Stage } from "../core/curriculum";
 import type { Board } from "../core/board";
+import type { Start } from "../core/skills";
 import { coachable } from "../core/coachSummary";
 import type { Outcome } from "../core/drillRun";
 import type { MomentResult } from "../core/harvest";
@@ -26,6 +27,7 @@ import { MetricGrid } from "./MetricGrid";
 import { MiniBoard } from "./MiniBoard";
 import { PaceChart } from "./PaceChart";
 import { ProCompare } from "./ProCompare";
+import { skillRun, WeakestArea } from "./SkillResults";
 
 export function DrillResults({
   session,
@@ -37,6 +39,7 @@ export function DrillResults({
   onRetryFrom,
   onPractise,
   onNext,
+  onStart,
   onHome,
   rank = "B",
 }: {
@@ -54,6 +57,8 @@ export function DrillResults({
   onPractise: (index: number) => MomentResult;
   /** Opens another drill; absent where only retry makes sense. */
   onNext?: (id: string) => void;
+  /** Opens what a skill level starts. */
+  onStart?: (start: Start) => void;
   onHome: () => void;
 }) {
   const { def } = session;
@@ -67,9 +72,17 @@ export function DrillResults({
   const counts = bandCounts(session.reviews);
   const moments = session.keyMoments(5);
   const report = coachable(def) ? coach : undefined;
+  // A skill drill shows its skill goal in place of the old stage gates.
+  const skill = skillRun(rank, outcome.progress, def.id);
+  // Starting what is already open changes nothing, so that is a retry.
+  const start = (to: Start) =>
+    to.kind === "drill" && to.id === def.id && !!to.atPace === (def.targetPps !== undefined)
+      ? onRetry()
+      : onStart?.(to);
+  const nextLevel = onStart && skill?.next;
   const passed = drillPassed(outcome.progress, stage, def);
   const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
-  const advance = passed && onNext && next.id !== def.id ? next : null;
+  const advance = !skill && passed && onNext && next.id !== def.id ? next : null;
   // A match drill draws a new random board each time.
   const again = def.start ? "Next board" : null;
   return (
@@ -91,15 +104,22 @@ export function DrillResults({
         {rankLine(def, metrics, rank).map((line) => (
           <p key={line} className="step-note">{line}</p>
         ))}
-        <DrillGates
-          stage={stage}
-          drillId={def.id}
-          progress={outcome.progress}
-          label={`What passes ${def.title}`}
-        />
+        {skill ? (
+          <p>{skill.line}</p>
+        ) : (
+          <DrillGates
+            stage={stage}
+            drillId={def.id}
+            progress={outcome.progress}
+            label={`What passes ${def.title}`}
+          />
+        )}
+        {def.id === "spar" && (
+          <WeakestArea rank={rank} progress={outcome.progress} metrics={metrics} onStart={onStart && start} />
+        )}
         {outcome.assisted && (
           <p className="step-note" role="note">
-            You used undo or retry from here, so this run is not counted toward gates.
+            You used undo or retry from here, so this run is not counted toward {skill ? "your goals" : "gates"}.
           </p>
         )}
         {outcome.peeked && (
@@ -112,15 +132,19 @@ export function DrillResults({
             Browser storage is unavailable, so progress was not saved.
           </p>
         )}
-        <p className="next-step">
-          {advance
-            ? `Passed. Up next: ${advance.title}.`
-            : passed
-              ? "Passed. Run it again to push your best, or go home to pick another drill."
-              : drillGates(stage, def.id).length > 0
-                ? "Not passed yet. Another run counts toward the gate."
-                : "Not passed yet. Finish one run to pass it."}
-        </p>
+        {skill ? (
+          skill.passed && <p className="next-step">{skill.passed}</p>
+        ) : (
+          <p className="next-step">
+            {advance
+              ? `Passed. Up next: ${advance.title}.`
+              : passed
+                ? "Passed. Run it again to push your best, or go home to pick another drill."
+                : drillGates(stage, def.id).length > 0
+                  ? "Not passed yet. Another run counts toward the gate."
+                  : "Not passed yet. Finish one run to pass it."}
+          </p>
+        )}
         <div className="board-actions results-actions">
           {advance && onNext ? (
             <>
@@ -134,10 +158,18 @@ export function DrillResults({
               </button>
             </>
           ) : (
-            <button className="button primary large" onClick={onRetry}>
-              <Icon name="restart" />
-              {again ?? "Retry drill"}
-            </button>
+            <>
+              {nextLevel && (
+                <button className="button primary large" onClick={() => start(nextLevel)}>
+                  Start next level
+                  <Icon name="arrow" />
+                </button>
+              )}
+              <button className={nextLevel ? "button large" : "button primary large"} onClick={onRetry}>
+                <Icon name="restart" />
+                {again ?? "Retry drill"}
+              </button>
+            </>
           )}
           <button className="button quiet large" onClick={onHome}>
             Home
@@ -178,10 +210,12 @@ export function DrillResults({
           </>
         )}
       </section>
-      <section aria-labelledby="gates-result-title">
-        <h3 id="gates-result-title">Gates for {stage.title}</h3>
-        <GateBars stage={stage} progress={outcome.progress} />
-      </section>
+      {!skill && (
+        <section aria-labelledby="gates-result-title">
+          <h3 id="gates-result-title">Gates for {stage.title}</h3>
+          <GateBars stage={stage} progress={outcome.progress} />
+        </section>
+      )}
       {report ? (
         <CoachSummary coach={report} onRetryFrom={onRetryFrom} onPractise={onPractise} />
       ) : (
