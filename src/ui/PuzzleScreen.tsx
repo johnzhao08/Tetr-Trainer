@@ -129,7 +129,7 @@ export function PuzzleRun({
   }, [playing, settingsOpen, state.pieces]);
   const act = (fn: () => void) => {
     fn();
-    board.current?.focus();
+    board.current?.focus({ preventScroll: true });
   };
   const guide = useMemo(
     () =>

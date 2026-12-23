@@ -53,6 +53,7 @@ export function SpinVisionScreen({
 
   const show = (puzzle: MatchPuzzle, replay = false) => {
     remember(puzzle);
+    setUnsaved(false);
     setView({ kind: "calm", puzzle, replay, turn: ++turn.current });
   };
   const play = (tier: Tier) => {
