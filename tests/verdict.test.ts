@@ -244,8 +244,13 @@ it("blames a broken chain only on a plan that has a use for it", () => {
   const mine = line(0, move(O, { lines: 1, attack: 5, surge: 4 }), move(FLAT_I));
   const later = (over: Partial<LineMove>) => line(1, move(FLAT_I), move(O, over));
   // It goes on with a clear that keeps the chain.
-  expect(facts(mine, later({ lines: 1, spin: "mini", b2b: 5 }), [], chain))
+  expect(facts(mine, later({ lines: 1, spin: "mini", b2b: 5, attack: 5 }), [], chain))
     .toEqual([{ kind: "brokeB2b", chain: 4, at: 1 }]);
+  // But a Surge I cashed in is no mistake when the plan sends less in all.
+  const kept = { lines: 1, spin: "mini", b2b: 5 } as const;
+  expect(kinds(mine, later({ ...kept, attack: 5 }), [], chain)).toContain("brokeB2b");
+  expect(kinds(mine, later({ ...kept, attack: 4 }), [], chain)).not.toContain("brokeB2b");
+  expect(kinds(line(0, move(O, { lines: 1, attack: 5 })), later(kept), [], chain)).toContain("brokeB2b");
   // Or it ends it as well, for nothing, or for the Surge I had already.
   expect(kinds(mine, later({ lines: 1 }), [], chain)).toEqual([]);
   expect(kinds(mine, later({ lines: 1, attack: 5, surge: 4 }), [], chain)).toEqual([]);
@@ -387,8 +392,12 @@ it("reports a small clear that is not a spin", () => {
   for (const plan of never) expect(kinds(line(0, single), plan, rows)).toEqual([]);
   expect(kinds(line(0, single, quad), best, rows)).toEqual([]);
   expect(kinds(line(0, single, wait, quad), best, rows)).toEqual(["smallClear"]);
-  // A bigger clear right now is one too, however little it sends.
-  const now = line(1, move(FLAT_I, { lines: 3, attack: 1 }));
+  // One line more is no reason to wait for it.
+  const [five, six] = [5, 6].map((attack) => ({ ...quad, attack }));
+  expect(kinds(line(0, single, five), line(1, wait, wait, six), rows)).toEqual([]);
+  expect(kinds(line(0, single, quad), line(1, wait, wait, six), rows)).toEqual(["smallClear"]);
+  // A bigger clear right now is one too.
+  const now = line(1, move(FLAT_I, { lines: 3, attack: 2 }));
   expect(facts(line(0, single), now, rows)).toEqual([{ ...cleared, at: 0 }]);
 });
 
@@ -577,9 +586,9 @@ const total = (moves: LineMove[]) => moves.reduce((a, m) => a + m.attack, 0);
 const small = (m: LineMove) => !m.spin && (m.lines === 1 || m.lines === 2);
 const broke = (m: LineMove) => m.lines > 0 && m.b2b < 0;
 const waste = (m: LineMove) => m.piece.type === "T" && !(m.spin && m.lines);
-/** The plan's clear at `at` alone sends more than everything of mine by then. */
+/** The plan's clear at `at` alone sends clearly more than all of mine by then. */
 const alone = ({ mine, best }: Verdict, at: number) =>
-  best.moves[at].attack > total(mine.moves.slice(0, at + 1));
+  best.moves[at].attack >= total(mine.moves.slice(0, at + 1)) + 2;
 
 /** Each fact read back from the two lines, without the code under test. */
 function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
