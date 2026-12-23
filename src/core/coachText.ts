@@ -1,0 +1,155 @@
+// Plain sentences for a verdict: what happened, what to do instead and why.
+import { cells } from "./board";
+import type { LineMove } from "./search";
+import type { Fact, Verdict } from "./verdict";
+
+export const FACT_LABELS: Record<Fact["kind"], string> = {
+  topOut: "Moves that led to a top out", payoff: "Big attacks missed",
+  tanked: "Garbage you could have held back",
+  brokeB2b: "Back-to-back chains broken",
+  wastedT: "T pieces used without a spin", buriedHole: "Garbage holes covered",
+  smallClear: "Small clears that sent little", hole: "Gaps buried under blocks",
+  noFit: "Shapes that left pieces no good spot",
+  moreAttack: "Attack left on the table",
+};
+
+export function clearName({ piece, spin, lines }: LineMove): string {
+  const mini = piece.type === "T" && spin === "mini" ? "mini" : "";
+  const by = spin ? `${piece.type}-spin` : "";
+  const word = ["", "single", "double", "triple", "quad"][lines];
+  return [by, mini, word].filter(Boolean).join(" ");
+}
+
+/** "an S-spin", "a quad". */
+const aClear = (move: LineMove) => {
+  const name = clearName(move);
+  return `${/^[ILOS]-/.test(name) ? "an" : "a"} ${name}`;
+};
+const plural = (n: number) => (n === 1 ? "" : "s");
+const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
+const attackLines = (n: number) => `${count(n, "line")} of attack`;
+const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
+
+/** Columns are numbered 1 to 10 from the left. */
+function columns({ piece }: LineMove): string {
+  const xs = cells(piece).map(([x]) => x + 1);
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  return left === right ? `column ${left}` : `columns ${left} to ${right}`;
+}
+
+export function placeText(move: LineMove): string {
+  const { type } = move.piece;
+  const text =
+    move.spin && move.lines
+      ? `spin the ${type} into ${columns(move)} for ${aClear(move)}`
+      : `put the ${type} in ${columns(move)}`;
+  if (move.held) return `Hold, then ${text}`;
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** The clear at move `at` of the better line, and when it comes. */
+function reach(moves: LineMove[], at: number, lead: string): string {
+  const when = at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
+  const worth = attackLines(moves[at].attack);
+  return `${lead} ${aClear(moves[at])} ${when}, worth ${worth}.`;
+}
+
+function wastedT(at: number | null, mine: LineMove, best: LineMove[]) {
+  if (at === null)
+    return best[0].held && !mine.held
+      ? "Keeping the T in hold leaves it ready for the next slot."
+      : "The best line found keeps the T for later.";
+  if (at === 0) return `This uses the T for ${aClear(best[0])} right away.`;
+  // A T placed earlier in the line means a later T does the spin.
+  const kept = best.slice(0, at).every((move) => move.piece.type !== "T");
+  const lead = kept ? "Keeping the T gives you" : "The best line found gets";
+  return `${lead} ${aClear(best[at])} ${count(at, "piece")} later.`;
+}
+
+/** What happened and why the better line is better. */
+function explain(fact: Fact, mine: LineMove[], best: LineMove[]) {
+  const my = mine[0];
+  const { type } = my.piece;
+  const after = `After your ${type}, the best line found`;
+  const put = `You ${my.held ? "held and put" : "put"} the ${type} in ${columns(my)}.`;
+  switch (fact.kind) {
+    case "topOut":
+      return [
+        `${after} tops out within ${count(fact.pieces, "piece")}.`,
+        `The better line is still alive after ${count(best.length, "piece")}.`,
+      ];
+    case "payoff": {
+      const lead = fact.at ? "That sets up" : "That gets you";
+      const made = attackLines(fact.mine);
+      const then = `After your move, the best line found makes ${made}`;
+      const over = `over the first ${fact.at + 2} pieces`;
+      return [put, `${reach(best, fact.at, lead)} ${then} ${over}.`];
+    }
+    case "tanked":
+      return [
+        `${count(fact.lines, "line")} of garbage rose on this piece.`,
+        fact.cancelled
+          ? `Clearing a line here holds garbage back, and this one cancels ${count(fact.cancelled, "line")} of it.`
+          : "Clearing a line here holds the garbage back.",
+      ];
+    case "brokeB2b":
+      return [
+        `Your ${clearName(my)} ended a back-to-back chain of ${fact.chain}.`,
+        best[0].lines
+          ? `This clears ${aClear(best[0])} and keeps the chain alive.`
+          : "This keeps the chain alive for your next big clear.",
+      ];
+    case "wastedT": {
+      const did = my.spin ? "spun the T without clearing a line" : "used the T without a spin";
+      return [`You ${did}.`, wastedT(fact.at, my, best)];
+    }
+    case "buriedHole": {
+      const did = fact.added ? "covered the hole" : "left the hole";
+      const end = fact.added ? "" : " covered";
+      return [
+        `Your ${type} ${did} in the top garbage row${end}, ${count(fact.rows, "row")} deep.`,
+        fact.best
+          ? `This leaves only ${count(fact.best, "row")} on top of the hole.`
+          : "This keeps the garbage hole open, so you can keep digging.",
+      ];
+    }
+    case "smallClear": {
+      const at = best.findIndex((m) => m.attack >= 2);
+      const otherwise = best[0].lines
+        ? "This clears with a spin instead."
+        : "This keeps the lines on the board to build a bigger clear.";
+      return [
+        `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
+        at < 0 ? otherwise : reach(best, at, "This reaches"),
+      ];
+    }
+    case "hole":
+      return [
+        `Your ${type} leaves ${fact.cells} more buried gap${plural(fact.cells)} than the better move.`,
+        "This keeps your stack cleaner, so it stays easier to clear.",
+      ];
+    case "noFit": {
+      const { types } = fact; // Always two or more.
+      const names = `${types.slice(0, -1).join(", ")} and ${types.at(-1)}`;
+      return [
+        `After your move the ${names} have no clean spot.`,
+        "After the better move, they each have a spot that leaves no gap.",
+      ];
+    }
+    case "moreAttack":
+      return [
+        `${after} makes ${attackLines(fact.mine)} over ${count(mine.length, "piece")}.`,
+        `This reaches ${attackLines(fact.attack)} over ${count(best.length, "piece")}.`,
+      ];
+  }
+}
+
+/** About the most important fact; null when there is none. */
+export function advice(
+  v: Verdict,
+): { did: string; instead: string; why: string } | null {
+  const fact = v.facts[0];
+  if (!fact) return null;
+  const [did, why] = explain(fact, v.mine.moves, v.best.moves);
+  return { did, instead: placeText(v.best.moves[0]), why };
+}
