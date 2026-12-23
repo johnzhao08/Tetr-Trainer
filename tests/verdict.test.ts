@@ -1,0 +1,512 @@
+import { expect, it } from "vitest";
+import { cells, TYPES } from "../src/core/board";
+import type { Piece, Tetromino } from "../src/core/board";
+import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
+import { lockFast, toFast } from "../src/core/fastBoard";
+import type { FastBoard } from "../src/core/fastBoard";
+import { fastMoves } from "../src/core/fastMoves";
+import { Game } from "../src/core/game";
+import type { Placement } from "../src/core/game";
+import type { PlayerView } from "../src/core/playerView";
+import { toSearch } from "../src/core/playerView";
+import { boardFromRows } from "../src/core/position";
+import { scoreMove } from "../src/core/search";
+import type { Line, LineMove } from "../src/core/search";
+import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
+import { defaultSettings } from "../src/core/settings";
+import { cleanFits, factsFor, judge, spot } from "../src/core/verdict";
+import type { Verdict } from "../src/core/verdict";
+// 277 placements from one real TETRA LEAGUE match (X+ rank, December 2026).
+import match from "./fixtures/real-match.json";
+
+const view = (rows: string[], over: Partial<PlayerView> = {}): PlayerView => ({
+  board: boardFromRows(rows), current: "T", hold: null, unseen: TYPES,
+  queue: ["L", "J", "S", "Z", "I"], b2b: -1, combo: -1, incoming: [],
+  lockedAt: 500, pieces: 100, openerPhase: 14, garbageCap: 8, ramp: FLAT_RAMP,
+  canHold: true, ...over,
+});
+
+const put = (piece: Piece, held = false, spin: LineMove["spin"] = null) =>
+  ({ index: 3, landing: piece, held, spin }) as Placement;
+const piece = (type: Tetromino, x: number, y: number,
+  rotation: Piece["rotation"] = 0): Piece => ({ type, x, y, rotation });
+const move = (p: Piece, over: Partial<LineMove> = {}): LineMove => ({
+  piece: p, held: false, spin: null, lines: 0, garbage: 0, attack: 0,
+  sent: 0, cancelled: 0, surge: 0, b2b: -1, combo: -1, tanked: 0, ...over,
+});
+// Pieces for the made-up lines, on an empty board unless a test says so.
+const FLAT_I = piece("I", 1, 0, 2);
+const LEFT_I = piece("I", -1, 1, 1);
+const O = piece("O", 0, 0);
+const T = piece("T", 4, 0);
+const line = (score: number, ...moves: LineMove[]): Line => ({ score, moves });
+const facts = (mine: Line, best: Line, rows: string[] = [], over = {}) =>
+  factsFor(toSearch(view(rows, over), 500), mine, best);
+const kinds = (...args: Parameters<typeof facts>) => facts(...args).map((f) => f.kind);
+
+it("reports a top out only when the better line survives", () => {
+  const mine = line(-1e6, move(FLAT_I), move(O));
+  const up = (y: number) => move(piece("I", 1, y, 2));
+  const survives = line(0, up(0), up(1), up(2));
+  expect(facts(mine, survives)).toEqual([{ kind: "topOut", pieces: 2, alive: 3 }]);
+  expect(kinds(mine, line(-999000, move(FLAT_I)))).toEqual([]);
+  // It has to last at least as long as my own line, whatever comes next.
+  expect(kinds(mine, line(0, up(0)))).toEqual([]);
+  const tall = Array<string>(22).fill("......J...");
+  const low = [move(piece("O", 0, 0)), move(piece("O", 0, 2))];
+  const alive = (queue: Tetromino[], unseen: readonly Tetromino[] = TYPES) =>
+    facts(line(-1e6, move(O)), line(0, ...low), tall, { queue, unseen }).map(
+      (f) => f.kind === "topOut" && f.alive);
+  // An I could not enter here, so a plan is only safe while no I can come.
+  expect(alive(["L", "J"])).toEqual([2]);
+  expect(alive(["L"])).toEqual([1]);
+  expect(alive(["L"], ["S", "Z"])).toEqual([2]);
+  expect(alive(["I", "J"])).toEqual([]);
+});
+
+/** Plays the better plan in place of my move, exactly as it is shown. */
+function playPlan(game: Game, { best }: Verdict) {
+  game.undo();
+  return best.moves.map((m) => {
+    const before = game.state.stats.attack;
+    const ok = game.placeAt(m.piece, m.held, m.spin);
+    return ok && game.state.stats.attack - before === m.attack && game.state.status;
+  });
+}
+
+it("plans a dig drill only up to the move that lets new rows in", () => {
+  const dig = (rows: string[], queue: string, total: number) => {
+    const game = new Game(123, defaultSettings(), { ...defaultOptions(),
+      start: { rows: rows.join("/"), queue, hold: null, b2b: -1, combo: -1 },
+      cheese: { rows: rows.length, total, messiness: 1 } });
+    let seen!: { view: PlayerView; placement: Placement };
+    game.listenToLocks((info) => (seen = info));
+    game.keyDown("hardDrop");
+    game.keyUp("hardDrop");
+    const v = judge(seen.view, seen.placement, 500)!;
+    return { v, played: playPlan(game, v), dealt: game.state.cheese!.dealt };
+  };
+  // The quad on the second piece would be an all clear, but for the new row.
+  const well = ".XXXXXXXX.";
+  const quad = dig([".XXXXXXXXX", well, well, well, "XXXXXXXXX."], "IITLJSO", 18);
+  expect(quad.played).toEqual(quad.v.best.moves.map(() => "playing"));
+  expect([quad.v.more, quad.v.facts.map((f) => f.kind)]).toEqual([false, []]);
+  // Without new rows the plan goes on, all clear and all.
+  const rows = Array<string>(4).fill("XXXXXXXXX.");
+  expect(dig(rows, "IOTLJSZ", 4).v.best.moves).toHaveLength(1);
+  expect(dig(rows, "IOTLJSZ", 0).v.best.moves).toHaveLength(6);
+});
+
+it("survives as long as it says, with whatever piece comes next", () => {
+  const rows = [...Array<string>(2).fill("....J....."), ...Array<string>(18).fill("....J.J...")];
+  const game = new Game(143, defaultSettings(), { ...defaultOptions(),
+    start: { rows: rows.join("/"), queue: "", hold: null, b2b: -1, combo: -1 } });
+  let seen!: { view: PlayerView; placement: Placement };
+  game.listenToLocks((info) => (seen = info));
+  expect(game.placeAt(piece("I", 5, 19, 1), false, null)).toBe(true);
+  game.keyDown("hardDrop");
+  const v = judge(seen.view, seen.placement, 500)!;
+  const [fact] = v.facts;
+  // The sixth piece is not in the previews, and an I cannot enter any more.
+  expect(fact).toEqual({ kind: "topOut", pieces: 1, alive: 4 });
+  expect(playPlan(game, v)).toEqual([...Array(4).fill("playing"), "over", false]);
+});
+
+const quadAt = (at: number) =>
+  line(3, ...[0, 1, 2, 3, 4].map((i) => move(FLAT_I, i === at ? { attack: 4 } : {})));
+
+it("reports a payoff missed within the next pieces", () => {
+  const mine = line(0, move(FLAT_I), move(FLAT_I, { attack: 1, lines: 2 }));
+  const missed = { kind: "payoff", at: 2, attack: 4, mine: 1 };
+  expect(facts(mine, quadAt(2))).toEqual([missed]);
+  // Too late, too small a gap, too small a loss, or I get my own soon after.
+  expect(kinds(mine, quadAt(4))).toEqual(["moreAttack"]);
+  const close = line(0, move(FLAT_I, { attack: 2, lines: 3 }));
+  expect(kinds(close, quadAt(2))).toEqual([]);
+  expect(kinds({ ...mine, score: 2 }, quadAt(2))).toEqual([]);
+  const later = line(0, ...quadAt(3).moves);
+  expect(kinds(later, quadAt(2))).toEqual([]);
+});
+
+it("promises only what the hole of new garbage cannot change", () => {
+  // Four rows ready for an I in column 10, and one garbage line on its way.
+  const ready = Array<string>(4).fill("JJJJJJJJJ.");
+  const input = (rows: string[], lines: number) => view(rows, { current: "O", hold: "Z",
+    queue: ["I", "J", "L", "S", "T"], incoming: lines ? [{ lines, readyAt: 0 }] : [] });
+  const cover = put(piece("O", 8, 4));
+  const quad = judge(input(ready, 1), cover, 500)!;
+  // With the hole under the well the I sinks and clears the new row as well.
+  expect(quad.facts[0]).toMatchObject({ kind: "payoff", at: 1, attack: 4 });
+  expect([quad.best.moves.length, quad.more]).toEqual([2, true]);
+  const dry = judge(input(ready, 0), cover, 500)!;
+  expect([dry.best.moves.length, dry.more]).toEqual([6, false]);
+  // Any other piece on one cell of the floor could end up somewhere else.
+  const wait = move(O, { tanked: 1 });
+  const early = line(0, move(FLAT_I), move(FLAT_I));
+  const after = (p: Piece, spin: LineMove["spin"] = null) =>
+    kinds(early, line(3, wait, move(p, { attack: 5, lines: 3, spin })));
+  // After the rise the floor is at y = 1.
+  expect(after(piece("L", 7, 2, 3))).toEqual([]);
+  expect(kinds(early, line(3, move(O), move(piece("L", 7, 1, 3), { attack: 5 }))))
+    .toEqual(["payoff"]);
+  // On two cells it stays where it was, whatever the hole.
+  expect(after(piece("O", 4, 1))).toEqual(["payoff"]);
+  // Flat on the floor a hole can still open a corner beside a T.
+  expect(after(piece("T", 4, 1))).toEqual(["payoff"]);
+  expect(after(piece("T", 4, 1), "mini")).toEqual([]);
+  // The spin of a wasted T may not come either, so it is not promised.
+  const spun = move(piece("T", 8, 2, 1), { spin: "full", lines: 2 });
+  expect(facts(line(0, move(T)), line(1, wait, spun)))
+    .toEqual([{ kind: "wastedT", at: null, kept: false }]);
+});
+
+it("knows that a dig drill pushes new rows in", () => {
+  const rows = ["XXXXX.XXXX", "XXXXXXXXX."];
+  const flat = line(0, move(piece("Z", 0, 2)));
+  const digs = line(2, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }),
+    move(piece("I", 4, 1, 1), { attack: 5, lines: 3 }));
+  expect(kinds(flat, digs, rows)).toEqual(["payoff", "hole"]);
+  // The row it clears is replaced by one with a hole nobody knows.
+  expect(kinds(flat, digs, rows, { cheese: { rows: 2, left: 3 } })).toEqual([]);
+  expect(kinds(flat, digs, rows, { cheese: { rows: 2, left: 0 } })).toEqual(["payoff", "hole"]);
+});
+
+it("reports garbage that rose when it could have been held back", () => {
+  const mine = (tanked: number) => line(0, move(O, { tanked }));
+  const best = line(1, move(FLAT_I, { cancelled: 2, lines: 2 }));
+  const rose = { kind: "tanked", lines: 3, cancelled: 2 };
+  expect(facts(mine(3), best)).toEqual([rose]);
+  expect(kinds(mine(1), best)).toEqual([]);
+  expect(kinds(mine(3), line(1, move(FLAT_I, { tanked: 1 })))).toEqual([]);
+  expect(kinds(mine(3), { ...best, score: 0.5 })).toEqual([]);
+});
+
+it("reports a back-to-back chain my clear ended", () => {
+  const mine = line(0, move(O, { lines: 3 }));
+  const best = line(1, move(FLAT_I));
+  const ended = { kind: "brokeB2b", chain: 1 };
+  expect(facts(mine, best, [], { b2b: 1 })).toEqual([ended]);
+  expect(kinds(mine, best, [], { b2b: 0 })).toEqual([]);
+  const both = line(1, move(FLAT_I, { lines: 3 }));
+  expect(kinds(mine, both, [], { b2b: 1 })).toEqual([]);
+});
+
+it("reports a T used without a clearing spin", () => {
+  const mine = line(0, move(T));
+  const tsd = move(T, { spin: "full", lines: 2 });
+  const best = line(1, move(FLAT_I), move(O), tsd);
+  expect(facts(mine, best)).toEqual([{ kind: "wastedT", at: 2, kept: false }]);
+  const never = line(1, move(FLAT_I));
+  expect(facts(mine, never)).toEqual([{ kind: "wastedT", at: null, kept: false }]);
+  expect(kinds(line(0, tsd), best)).toEqual([]);
+  expect(kinds(mine, line(1, move(T)))).toEqual([]);
+});
+
+it("knows whether the wasted T itself would have waited in hold", () => {
+  const [i, o] = [move(FLAT_I), move(O)];
+  const tsd = move(T, { spin: "full", lines: 2 });
+  const held = (m: LineMove) => ({ ...m, held: true });
+  const kept = (hold: Tetromino | null, mine: LineMove, ...best: LineMove[]) =>
+    facts(line(0, mine), line(1, ...best), [], { hold })
+      .flatMap((f) => (f.kind === "wastedT" ? [f.kept] : []));
+  // The current T goes into hold and comes back out for the spin, or stays.
+  expect(kept("I", move(T), held(i), o, held(tsd))).toEqual([true]);
+  expect(kept(null, move(T), held(i), o)).toEqual([true]);
+  // Another hold takes that T out first, or the spin uses a T from the queue.
+  expect(kept("I", move(T), held(i), held(o), held(tsd))).toEqual([false]);
+  expect(kept("I", move(T), held(i), o, tsd)).toEqual([false]);
+  // The T was waiting in hold already, and the better line leaves it there.
+  expect(kept("T", held(move(T)), i, held(tsd))).toEqual([true]);
+  // Hold was empty: the T came from the queue, so it never waited in hold.
+  expect(kept(null, held(move(T)), i, held(tsd))).toEqual([false]);
+});
+
+// Column 10 is the hole of the garbage row.
+const DIG = ["XXXXXXXXX."];
+
+it("reports a covered garbage hole", () => {
+  const mine = line(0, move(piece("O", 8, 1)));
+  const best = line(1, move(piece("O", 0, 1)));
+  expect(facts(mine, best, DIG)).toEqual([
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 0 },
+  ]);
+  const dig = line(1, move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 }));
+  expect(facts(mine, dig, DIG)).toContainEqual(
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
+  // Both leave the hole covered just as deep.
+  const covered = ["........OO", "........OO", ...DIG];
+  expect(kinds(line(0, move(piece("O", 0, 1))),
+    line(1, move(piece("O", 2, 1))), covered)).toEqual([]);
+});
+
+it("compares the same garbage hole before and after a clear", () => {
+  // Two garbage rows; the lower one's hole, column 1, is under the upper row.
+  const two = ["XXXXXXXXX.", ".XXXXXXXXX"];
+  const dig = move(piece("I", 8, 2, 1), { lines: 1, garbage: 1 });
+  const cover = move(piece("O", 8, 2));
+  const under = ["OO........", "OO........", ...two];
+  // My I dug the top row. The hole that shows up now was covered before.
+  expect(kinds(line(0, dig), line(1, move(piece("O", 3, 2))), under))
+    .not.toContain("buriedHole");
+  // The better move digs it, however deep the next hole is.
+  expect(facts(line(0, cover), line(1, dig), under)).toContainEqual(
+    { kind: "buriedHole", rows: 2, best: 0, added: true, cleared: 1 });
+});
+
+it("says nothing about a garbage row with two holes", () => {
+  // The I fills one of them. The other one is not the hole the O covered.
+  const mine = line(0, move(piece("O", 8, 1)));
+  const fills = line(1, move(piece("I", 7, 1, 1)));
+  expect(cells(fills.moves[0].piece).map(([x]) => x)).toEqual([8, 8, 8, 8]);
+  expect(kinds(mine, fills, ["XX.XXXXX.X"])).not.toContain("buriedHole");
+});
+
+it("counts the garbage that rises on the lock among the gaps", () => {
+  const rows = ["J.........", ".JJJJJJJJJ"]; // Every column has a block.
+  const overhang = (tanked: number) => line(0, move(piece("S", 5, 1), { tanked }));
+  const flat = (tanked: number) => line(2, move(piece("I", 5, 1, 2), { tanked }));
+  const gaps = (mine: Line, best: Line, on = rows) =>
+    facts(mine, best, on).flatMap((f) => (f.kind === "hole" ? [f.cells] : []));
+  const [before] = gaps(overhang(0), flat(0));
+  expect(before).toBe(1);
+  expect(gaps(overhang(2), flat(0))).toEqual([before + 2]);
+  expect(gaps(overhang(2), flat(2))).toEqual([before]);
+  // With an open column nobody knows whether the new hole ends up under it.
+  const open = rows.slice(1);
+  expect(gaps(overhang(0), flat(0), open)).toEqual([1]);
+  expect(gaps(overhang(1), flat(0), open)).toEqual([]);
+  expect(gaps(overhang(0), flat(1), open)).toEqual([]);
+});
+
+it("does not call a clear small when it sends a lot", () => {
+  const single = (attack: number) =>
+    line(0, move(piece("O", 8, 0), { lines: 1, attack }));
+  const best = line(1, move(piece("O", 0, 1)));
+  expect(kinds(single(2), best, ["JJJJJJJJ.."])).toContain("smallClear");
+  expect(kinds(single(9), best, ["JJJJJJJJ.."])).not.toContain("smallClear");
+});
+
+it("reports a small clear that is not a spin", () => {
+  const rows = ["JJJJJJJJ.."];
+  const single = move(piece("O", 8, 0), { lines: 1 });
+  const best = line(1, move(piece("O", 0, 1)));
+  const cleared = { kind: "smallClear", lines: 1, attack: 0 };
+  expect(facts(line(0, single), best, rows)).toContainEqual(cleared);
+  const spun = line(0, { ...single, spin: "mini" });
+  expect(kinds(spun, best, rows)).not.toContain("smallClear");
+  expect(kinds(line(0, single), line(1, single), rows)).toEqual([]);
+});
+
+it("reports extra holes", () => {
+  const mine = line(0, move(piece("S", 1, 0)));
+  const extra = { kind: "hole", cells: 1 };
+  expect(facts(mine, line(2, move(FLAT_I)))).toEqual([extra]);
+  expect(kinds(mine, line(1, move(FLAT_I)))).toEqual([]);
+});
+
+it("reports two or more piece types left without a home", () => {
+  const fits = (rows: string[]) => cleanFits(toFast(boardFromRows(rows)));
+  expect(fits([])).toEqual(["I", "J", "L", "O", "T"]);
+  expect(fits(["JJJ......."])).toEqual(TYPES);
+  // Rows that clear take old gaps away, but the piece still covers a new one.
+  expect(fits(["JJJJJJ.JJJ", "J.J..J.JJJ"])).toEqual(["I", "J", "L", "O", "T"]);
+  const best = line(2, move(FLAT_I));
+  const homeless = { kind: "noFit", types: ["S", "Z"] };
+  expect(facts(line(0, move(LEFT_I)), best)).toEqual([homeless]);
+  // Only the Z is left out: one empty column at the wall still takes the S.
+  const rows = ["JJJJJ....."];
+  const one = line(0, move(piece("I", 6, 0, 2)));
+  expect(fits(["JJJJJJJJJ."])).toEqual(["I", "J", "L", "O", "S", "T"]);
+  expect(kinds(one, line(2, move(piece("I", 8, 1, 1))), rows)).not.toContain("noFit");
+});
+
+it("looks for clean spots after the garbage has risen", () => {
+  const rows = ["......J...", "J.....JJ.J", "JJ.J.JJJ.J", ...Array<string>(18).fill("XXXXXXXXX.")];
+  const board = toFast(boardFromRows(rows));
+  expect(cleanFits(board)).toContain("I");
+  // Two more lines under the stack leave an I no room to enter.
+  expect(cleanFits(board, 2)).toEqual(["J", "L", "S", "T", "Z"]);
+  const input = view(rows, { current: "I", queue: ["J", "L", "O", "S", "T"],
+    incoming: [{ lines: 2, readyAt: 0 }] });
+  const stands = fastMoves(board, "I").find(({ piece: p }) =>
+    p.rotation % 2 && cells(p).every(([x]) => x === 6))!;
+  // Without the rise the I would be named too, as if it still had a spot.
+  expect(judge(input, put(stands.piece), 500)!.facts)
+    .toEqual([{ kind: "noFit", types: ["J", "L"] }]);
+});
+
+it("reports more attack only when nothing else explains the loss", () => {
+  const mine = line(0, move(FLAT_I, { attack: 1, lines: 2, spin: "mini" }));
+  const best = (attack: number, score = 3) =>
+    line(score, move(FLAT_I, { attack: 2 }), move(FLAT_I, { attack }));
+  const more = { kind: "moreAttack", attack: 4, mine: 1 };
+  expect(facts(mine, best(2))).toEqual([more]);
+  expect(kinds(mine, best(1))).toEqual([]);
+  expect(kinds(mine, best(2, 2))).toEqual([]);
+  expect(kinds(line(0, move(T)), best(3))).toEqual(["wastedT"]);
+});
+
+const SLOT = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];
+
+it("judges a placement and keeps the input unchanged", () => {
+  const input = view(SLOT, { current: "T" });
+  const before = structuredClone(input);
+  const flat = put(piece("T", 7, 2));
+  const verdict = judge(input, flat, 500)!;
+  expect(verdict.index).toBe(3);
+  expect(verdict.facts.map((f) => f.kind)).toContain("wastedT");
+  expect(verdict.loss).toBeCloseTo(verdict.best.score - verdict.mine.score);
+  expect(judge(input, flat, 500)).toEqual(verdict);
+  expect(input).toEqual(before);
+});
+
+it("says whether the better landing lies under other blocks", () => {
+  const dropped = judge(view(SLOT), put(piece("T", 7, 2)), 500)!;
+  // The T-spin slot is under the overhang in column 4.
+  expect([dropped.best.moves[0].spin, dropped.tucked]).toEqual(["full", true]);
+  const open = judge(view(["JJJJJJJJJ."].concat(DIG, DIG, DIG), { current: "I" }),
+    put(piece("I", 1, 4, 2)), 500)!;
+  expect([open.best.moves[0].lines, open.tucked]).toEqual([4, false]);
+});
+
+it("gives the row when two landings would read the same", () => {
+  const spots = (rows: string[], p: Piece, over = {}) =>
+    spot(toFast(boardFromRows(rows)), move(p, over));
+  // Two ledges, one above the other, both under blocks in columns 1 and 2.
+  const ledges = ["JJ", "..", "..", "JJ", "..", ".."].map((r) => r.padEnd(10, "."));
+  expect(spots(ledges, piece("O", 0, 3))).toEqual({ tucked: true, row: 4 });
+  expect(spots(ledges, piece("O", 0, 0))).toEqual({ tucked: true, row: 1 });
+  // On top there is only one landing, and one ledge alone needs no row.
+  expect(spots(ledges, piece("O", 0, 6))).toEqual({ tucked: false, row: null });
+  expect(spots(ledges.slice(3), piece("O", 0, 0))).toEqual({ tucked: true, row: null });
+  // A spin that clears is only mistaken for another spin with the same clear.
+  const slot = [spots(SLOT, piece("T", 4, 1, 2), { spin: "full", lines: 2 })];
+  expect(slot).toEqual([{ tucked: true, row: null }]);
+});
+
+it("never tells a player to hold when the rules forbid it", () => {
+  const rows = Array<string>(4).fill("JJJJJJJJJ.");
+  const drop = put(piece("O", 0, 4));
+  const see = (canHold: boolean) => judge(view(rows, { current: "O", canHold,
+    queue: ["I", "L", "J", "T", "S"] }), drop, 500)!.best.moves;
+  expect(see(true).some((m) => m.held)).toBe(true);
+  expect(see(false).some((m) => m.held)).toBe(false);
+});
+
+it("gives null when the move cannot be scored or every line tops out", () => {
+  const floating = put(piece("T", 4, 10));
+  expect(judge(view([]), floating, 500)).toBeNull();
+  // Four lines rise under a legal O, and no line of play survives that.
+  const full = view(Array<string>(20).fill("XXXXXXXXX."), { current: "O",
+    canHold: false, incoming: [{ lines: 4, readyAt: 0 }] });
+  const drop = fastMoves(toFast(full.board), "O")[0];
+  const scored = scoreMove(toSearch(full, 500), { ...drop, held: false });
+  expect(scored!.score).toBeLessThan(-1e5);
+  expect(judge(full, put(drop.piece), 500)).toBeNull();
+});
+
+const cellsOf = (p: Piece) =>
+  cells(p).map(([x, y]) => y * 10 + x).sort((a, b) => a - b).join();
+
+function fromMatch(i: number) {
+  const m = match[i];
+  const input = view(m.rows, {
+    current: m.active as Tetromino, hold: m.hold as Tetromino | null,
+    queue: [...m.next].slice(0, 5) as Tetromino[],
+    b2b: m.b2b, combo: m.combo, pieces: i,
+  });
+  const type = m.piece as Tetromino;
+  const found = fastMoves(toFast(input.board), type).find(
+    (f) => f.spin === m.spin && cellsOf(f.piece) === m.cells.join(),
+  )!;
+  return { input, placement: put(found.piece, m.held, found.spin) };
+}
+
+it("blames nobody for a garbage hole a clear brought up", () => {
+  // Placement 12: an I clears four garbage rows.
+  const { input, placement } = fromMatch(12);
+  const v = judge(input, placement, 500)!;
+  expect(v.mine.moves[0].garbage).toBe(4);
+  expect(v.facts.map((f) => f.kind)).not.toContain("buriedHole");
+});
+
+it("counts gaps after garbage rose under a real stack", () => {
+  const { input, placement } = fromMatch(220);
+  input.incoming = [{ lines: 1, readyAt: 0 }];
+  const v = judge(input, placement, 500)!;
+  const [my, their] = [v.mine.moves[0], v.best.moves[0]];
+  expect([my.tanked, their.tanked]).toEqual([0, 1]);
+  expect(v.facts).toContainEqual({ kind: "hole", cells: 3 });
+});
+
+it("says which of two landings the player's was", () => {
+  const { input } = fromMatch(10);
+  const at = (y: number, spin: LineMove["spin"]) => judge(input,
+    put({ type: "Z", x: 4, y, rotation: 2 }, true, spin), 500)!.yours;
+  expect([at(10, "mini"), at(12, null)]).toEqual(
+    [{ tucked: true, row: null }, { tucked: false, row: null }]);
+});
+
+const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
+  boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
+
+const total = (moves: LineMove[]) => moves.reduce((a, m) => a + m.attack, 0);
+const small = (m: LineMove) => !m.spin && (m.lines === 1 || m.lines === 2);
+const broke = (m: LineMove) => m.lines > 0 && m.b2b < 0;
+const waste = (m: LineMove) => m.piece.type === "T" && !(m.spin && m.lines);
+
+/** Each fact read back from the two lines, without the code under test. */
+function holds(input: PlayerView, v: Verdict, f: Verdict["facts"][number]) {
+  const [my, their] = [v.mine.moves[0], v.best.moves[0]];
+  const [mine, best] = [my, their].map(
+    (m) => lockFast(toFast(input.board), m.piece).board,
+  );
+  const gained = total(v.best.moves) - total(v.mine.moves);
+  switch (f.kind) {
+    case "topOut":
+      return v.mine.score < -1e5 && v.best.score > -1e5 && f.alive >= f.pieces;
+    case "payoff":
+      return f.at <= 3 && v.best.moves[f.at].attack >= 4 &&
+        f.mine === total(v.mine.moves.slice(0, f.at + 2)) && f.attack - f.mine >= 3;
+    case "tanked":
+      return my.tanked === f.lines && their.tanked === 0;
+    case "brokeB2b":
+      return broke(my) && !broke(their);
+    case "wastedT":
+      return !!waste(my) && !waste(their);
+    case "smallClear":
+      return small(my) && !small(their);
+    case "buriedHole":
+      if (my.garbage || feature(mine, "overHole") !== f.rows + 1) return false;
+      if (f.cleared) return their.garbage === f.cleared;
+      return f.best < f.rows && Math.max(0, feature(best, "overHole") - 1) === f.best;
+    case "hole":
+      return f.cells > 0 && feature(mine, "holes") - feature(best, "holes") === f.cells;
+    case "noFit": {
+      const [left, open] = [cleanFits(mine), cleanFits(best)];
+      const lost = open.filter((t) => !left.includes(t));
+      return open.length - left.length >= 2 && f.types.join() === lost.join();
+    }
+    case "moreAttack":
+      return v.facts.length === 1 && gained >= 3;
+  }
+}
+
+// In two halves, so each stays inside its timeout on a busy machine.
+it.each([0, 140])("holds up on a real match from placement %i", (from) => {
+  let found = 0;
+  for (let i = from; i < Math.min(from + 140, match.length); i += 10) {
+    const { input, placement } = fromMatch(i);
+    const v = judge(input, placement, 500)!;
+    expect(v.loss, `placement ${i}`).toBeGreaterThanOrEqual(0);
+    for (const fact of v.facts) {
+      expect(holds(input, v, fact), `${fact.kind} at ${i}`).toBe(true);
+      expect(v.loss).toBeGreaterThan(0.5);
+    }
+    found += v.facts.length;
+    const best = v.best.moves[0];
+    const again = judge(input, put(best.piece, best.held, best.spin), 500)!;
+    expect([again.loss, again.facts], `placement ${i}`).toEqual([0, []]);
+  }
+  expect(found).toBeGreaterThan(0);
+}, 30000);

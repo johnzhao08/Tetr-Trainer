@@ -4,6 +4,7 @@ import { createRun, finishRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
 import { evaluateGate, loadProgress, recordSession } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
+import type { Action } from "../src/core/settings";
 
 const def: DrillDef = {
   id: "t",
@@ -59,6 +60,37 @@ describe("drill run", () => {
     expect(out.assisted).toBe(true);
     expect(out.newBest).toBe(false);
     expect(loadProgress(store).sessions[0].completed).toBe(false);
+  });
+  it("retries a held piece from before its hold", () => {
+    // Every other piece is held, the first time out of an empty hold.
+    for (const id of ["match-spike", "match-dig", "clean-100"]) {
+      const run = createRun(findDrill(id)!.drill, 1, defaultSettings());
+      const { session, coach } = run;
+      const press = (action: Action) => {
+        session.keyDown(action);
+        session.keyUp(action);
+      };
+      const turn = (n: number) => {
+        // Some presses before the hold too: they are part of the turn.
+        press("cw");
+        if (n % 2 === 0) press("hold");
+        for (let i = 0; i < 4; i++) press(n % 3 ? "left" : "right");
+        press("hardDrop");
+        return session.game.state.stats.keys;
+      };
+      const keys = [0, 1, 2, 3, 4, 5].map(turn);
+      const seen = coach.entries.map((e) => ({ ...e }));
+      expect(seen.map((e) => e.placement.held)).toContain(true);
+      for (let n = seen.length - 1; n >= 0; n--) {
+        run.retryFrom(n);
+        expect(session.game.state.canHold).toBe(true);
+        // The same keys again give the same turn, counted and seen the same way.
+        expect(turn(n)).toBe(keys[n]);
+        expect(coach.entries[n].view).toEqual(seen[n].view);
+        expect(coach.entries[n].placement).toEqual(seen[n].placement);
+        run.retryFrom(n);
+      }
+    }
   });
   it("keeps a retried save in place beside other sessions", () => {
     const store = memory();

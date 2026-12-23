@@ -1,23 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { freeplayRecord } from "../core/trends";
 import type { SessionRecord } from "../core/progress";
-import { lastActivityAt, readSavePref, saveFreeplayRecord, writeSavePref } from "./freeplaySave";
-import { reviewPlacement } from "../core/coach";
-import type { PlacementReview } from "../core/coach";
+import {
+  lastActivityAt,
+  markPeeked,
+  readSavePref,
+  saveFreeplayRecord,
+  wasPeeked,
+  writeSavePref,
+} from "./freeplaySave";
+import { followGame } from "../core/coachLog";
+import type { CoachLog } from "../core/coachLog";
 import { calibrateBot } from "../core/calibrate";
 import { Game } from "../core/game";
 import { defaultOptions, LEAGUE_PRESSURE, SLOW_ROOM_PPS } from "../core/incoming";
 import { keyLabel } from "../core/settings";
+import { BestMoveText } from "./BestMoveText";
 import { BoardCanvas } from "./BoardCanvas";
 import { IncomingMeter, VersusInfo } from "./DrillHud";
 import { Icon } from "./Icon";
 import { FreeplayStats, PRESSURE_LABELS } from "./FreeplayStats";
 import type { Pressure } from "./FreeplayStats";
+import { CoachSummary } from "./CoachSummary";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
+import { useCoach } from "./useCoach";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -37,20 +48,23 @@ function applyPressure(game: Game, pressure: Pressure) {
 // Freeplay is saved to progress only when the player opts in.
 export function FreeplayScreen({
   session,
-  reviews,
-  onReviews,
+  coachLog,
   pressure,
   onPressure,
   onHome,
 }: {
   session: Game;
-  /** Coach reviews of the retained game, kept by App so they outlive this screen. */
-  reviews: readonly PlacementReview[];
-  onReviews: (update: (prev: PlacementReview[]) => PlacementReview[]) => void;
+  /** The coach's log of the retained game, kept by App so it outlives this screen. */
+  coachLog: CoachLog;
   pressure: Pressure;
   onPressure: (pressure: Pressure) => void;
   onHome: () => void;
 }) {
+  // An undo or restart leaves entries to drop before the coach reads on.
+  useEffect(() => coachLog.truncate(session.state.pieces));
+  const coach = useCoach(coachLog, true, session.state.status === "playing");
+  const onShown = useCallback(() => void markPeeked(session), [session]);
+  const hint = useBestMove(session, coach.askBest, onShown);
   const {
     state,
     settings,
@@ -65,6 +79,7 @@ export function FreeplayScreen({
     toggleMetronome,
   } = useTrainer(session, {
     pps: pressure === "slow" ? SLOW_ROOM_PPS : undefined,
+    onBestMove: hint.press,
   });
   useBotPlanner(session);
   const arena = useRef<HTMLDivElement>(null);
@@ -80,10 +95,14 @@ export function FreeplayScreen({
   useEffect(() => {
     saveOn.current = saveGames;
     const { seed, stats, pieces } = session.state;
-    latest.current = freeplayRecord(
+    const record = freeplayRecord(
       { seed, stats, pieces, elapsedMs: session.elapsedMs },
       lastActivityAt(session),
     );
+    latest.current =
+      record && wasPeeked(session)
+        ? { ...record, completed: false, assisted: true }
+        : record;
   });
   // A new seed means a restart: the cleanup saves the game that just ended.
   useEffect(() => {
@@ -97,27 +116,11 @@ export function FreeplayScreen({
     flush();
     onHome();
   };
-  // reviews[i] grades piece i. Stale entries are overwritten before they
-  // show, so the chip also follows undo.
-  useEffect(() => {
-    session.listenToLocks(({ before, after, placement }) => {
-      const review = reviewPlacement(before, after, {
-        cleared: placement.cleared,
-        spin: placement.spin !== null,
-      });
-      onReviews((prev) => {
-        const next = [...prev];
-        next[placement.index] = review;
-        return next;
-      });
-    });
-    return () => session.listenToLocks();
-  }, [session, onReviews]);
+  useEffect(() => followGame(coachLog, session), [coachLog, session]);
   const meter = pressure === "opponent" || pressure === "spar" || state.incoming.length > 0;
   const changePressure = (next: Pressure) => {
     applyPressure(session, next);
     onPressure(next);
-    onReviews(() => []);
     restart();
     arena.current?.focus();
   };
@@ -128,6 +131,14 @@ export function FreeplayScreen({
   const act = (fn: () => void) => {
     fn();
     focus();
+  };
+  // "What did I miss?" stays answered until play goes on.
+  const [asked, setAsked] = useState(false);
+  if (asked && state.status === "playing") setAsked(false);
+  const reviewing = state.status === "over" || (asked && state.status === "paused");
+  const whatMissed = () => {
+    if (state.status === "playing") togglePause();
+    setAsked(true);
   };
   return (
     <div className="app-shell">
@@ -172,6 +183,7 @@ export function FreeplayScreen({
                   board={state.board}
                   active={state.active}
                   paused={state.status !== "playing"}
+                  hint={hint.best?.move.piece}
                 />
                 {state.allClearId !== null && (
                   <div
@@ -232,7 +244,24 @@ export function FreeplayScreen({
                 {state.status === "paused" ? "Resume" : "Pause"}
                 <kbd>{keyLabel(settings.bindings.pause)}</kbd>
               </button>
+              <button
+                className="button quiet"
+                disabled={reviewing}
+                onClick={whatMissed}
+              >
+                What did I miss?
+              </button>
             </div>
+            <BestMoveText best={hint.best} />
+            <p className="key-help">
+              Stuck? Press <kbd>{keyLabel(settings.bindings.bestMove)}</kbd> to
+              show the best move.
+            </p>
+            {wasPeeked(session) && (
+              <p className="step-note" role="note">
+                You looked at the best move, so this run does not count toward your goals.
+              </p>
+            )}
           </section>
           <aside className="right-panel">
             <section className="session-card">
@@ -364,12 +393,12 @@ export function FreeplayScreen({
               <FreeplayStats
                 state={state}
                 elapsedMs={state.elapsedMs}
-                review={reviews[state.pieces - 1]}
                 onToggle={focus}
               />
             )}
           </aside>
         </div>
+        {reviewing && <CoachSummary coach={coach.report} />}
         <div className="notice" role="status">
           {notice}
         </div>

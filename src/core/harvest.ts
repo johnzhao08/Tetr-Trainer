@@ -1,13 +1,14 @@
 // Puzzles from the player's own mistakes. Pure: replays saved drill runs,
 // finds placements the coach graded mistake or worse, and keeps only those
 // where a clean alternative exists (the puzzle is solvable).
+import type { Spin } from "./attack";
 import { cells, HEIGHT, lock, TYPES, WIDTH } from "./board";
 import type { Board, Piece, Rotation, Tetromino } from "./board";
 import { analyzeBoard, COACH_CONFIG, reviewPlacement } from "./coach";
 import { reviewDig, withDig } from "./dig";
 import type { DrillFlag, DrillReview } from "./dig";
 import { findDrill } from "./drillLookup";
-import type { PuzzleDef } from "./puzzle";
+import type { Goal, PuzzleDef } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
@@ -49,7 +50,7 @@ const AVOID: Record<Kind, string> = {
 };
 /** Plain-language explanation of the harvest rules, for the home section. */
 export const HARVEST_EXPLAIN =
-  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay.";
+  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay. A moment you save from the coach's summary asks for the coach's move, or one just as good.";
 
 export type Move = { piece: Piece; hold: boolean; review: DrillReview };
 
@@ -107,7 +108,7 @@ export function betterPlacement(
   return best;
 }
 
-function rowsOf(board: Board): string[] {
+export function rowsOf(board: Board): string[] {
   let top = -1;
   board.forEach((row, y) => {
     if (row.some(Boolean)) top = y;
@@ -282,11 +283,34 @@ export function themeCounts(
 
 const isStr = (v: unknown): v is string => typeof v === "string" && v !== "";
 
+function parsePiece(value: unknown): Piece | null {
+  const { type, x, y, rotation } = (value ?? {}) as Record<string, number> & { type?: Tetromino };
+  if (!TYPES.includes(type as Tetromino) || ![x, y, rotation].every(Number.isInteger)) return null;
+  if (rotation < 0 || rotation > 3 || x < -3 || x > WIDTH + 2) return null;
+  return { type: type as Tetromino, x, y, rotation: rotation as Rotation };
+}
+
+function parseGoal(value: unknown): Goal | null {
+  const { kind, any } = (value ?? {}) as { kind?: unknown; any?: unknown };
+  // Older saves graded on the original flags; they now use the band goal.
+  if (kind === "band" || kind === "noFlag") return { kind: "band", atLeast: "good" };
+  if (kind !== "place" || !Array.isArray(any) || !any.length) return null;
+  const spots = any.map((v) => {
+    const { piece, spin } = (v ?? {}) as { piece?: unknown; spin?: unknown };
+    const landing = parsePiece(piece);
+    const known = spin === null || spin === "mini" || spin === "full";
+    return landing && known ? { piece: landing, spin: spin as Spin } : null;
+  });
+  return spots.includes(null)
+    ? null
+    : { kind, any: spots.filter((spot) => spot !== null) };
+}
+
 function parsePuzzle(value: unknown): PuzzleDef | null {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string, unknown>;
   const pos = p.position as Record<string, unknown> | undefined;
-  const goal = p.goal as Record<string, unknown> | undefined;
+  const goal = parseGoal(p.goal);
   if (![p.id, p.title, p.prompt, p.explanation].every(isStr)) return null;
   if (!Array.isArray(p.themes) || p.themes.length === 0 || !p.themes.every(isStr))
     return null;
@@ -299,34 +323,15 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     hold: hold as Tetromino | null,
     ...(Number.isInteger(pos.b2b) && { b2b: pos.b2b as number }),
     ...(Number.isInteger(pos.combo) && { combo: pos.combo as number }),
+    ...(Array.isArray(pos.incoming) && { incoming: pos.incoming as number[] }),
   };
-  if (validatePosition(position).length) return null;
-  if (
-    !goal ||
-    (goal.kind !== "band" && goal.kind !== "noFlag")
-  )
-    return null;
+  if (!goal || validatePosition(position).length) return null;
   if (p.pieceLimit !== 1 || p.source !== "session") return null;
   const guide: Piece[] = [];
   for (const g of Array.isArray(p.guide) ? p.guide : []) {
-    const q = g as Record<string, unknown>;
-    if (
-      !TYPES.includes(q?.type as Tetromino) ||
-      !Number.isInteger(q.x) ||
-      !Number.isInteger(q.y) ||
-      !Number.isInteger(q.rotation) ||
-      (q.rotation as number) < 0 ||
-      (q.rotation as number) > 3 ||
-      (q.x as number) < -3 ||
-      (q.x as number) > WIDTH + 2
-    )
-      return null;
-    guide.push({
-      type: q.type as Tetromino,
-      x: q.x as number,
-      y: q.y as number,
-      rotation: q.rotation as Rotation,
-    });
+    const piece = parsePiece(g);
+    if (!piece) return null;
+    guide.push(piece);
   }
   return {
     id: p.id as string,
@@ -336,9 +341,9 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     ...(isStr(p.hint) && { hint: p.hint }),
     explanation: p.explanation as string,
     position,
-    // Older saves graded on the original flags; they now use the band goal.
-    goal: { kind: "band", atLeast: "good" },
+    goal,
     pieceLimit: 1,
+    ...(p.noMirror === true && { noMirror: true }),
     ...(p.dig === true && { dig: true as const }),
     ...(p.allowHold === false && { allowHold: false }),
     guide,

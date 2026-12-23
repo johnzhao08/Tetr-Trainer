@@ -1,10 +1,8 @@
 import { boardRows, botLabel } from "../core/bot";
-import type { Band } from "../core/coach";
-import type { DrillFlag } from "../core/dig";
 import type { DrillSession } from "../core/drillSession";
 import type { Stage } from "../core/curriculum";
 import { drillGates, gateText } from "../core/drillLookup";
-import { BAND_TEXT, endText, flagText, paceText, remaining } from "../core/drillView";
+import { endText, paceText, remaining } from "../core/drillView";
 import type { GameState } from "../core/game";
 import { incomingText, pendingLines, readiness } from "../core/incoming";
 import { METRIC_INFO } from "../core/progress";
@@ -23,7 +21,7 @@ import { MiniBoard } from "./MiniBoard";
 /** B2B at which the next attack gets the Surge bonus. */
 export const SURGE_AT = 4;
 
-// What this run is for and how the last placement went; read at a glance.
+// What this run is for; read at a glance. The coach speaks only afterwards.
 export function DrillGoal({
   session,
   state,
@@ -60,7 +58,6 @@ export function DrillGoal({
           {def.failOn?.violations !== undefined && ` of ${def.failOn.violations}`}
         </p>
       )}
-      <CoachChip review={session.reviews[state.pieces - 1]} index={state.pieces - 1} />
     </section>
   );
 }
@@ -164,28 +161,6 @@ export function VersusInfo({
           <span className="versus-spike">Spike window: send now</span>
         )}
       </p>
-    </div>
-  );
-}
-
-// Small non-blocking feedback for the latest placement.
-export function CoachChip({
-  review,
-  index,
-}: {
-  review: { band: Band; flags: readonly DrillFlag[] } | undefined;
-  index: number;
-}) {
-  return (
-    <div className="coach-slot" role="status" aria-live="polite">
-      {review && (
-        <span key={index} className={`coach-chip band-${review.band}`}>
-          <strong>{BAND_TEXT[review.band]}</strong>
-          {review.flags.length > 0 && (
-            <span>{review.flags.map(flagText).join(", ")}</span>
-          )}
-        </span>
-      )}
     </div>
   );
 }

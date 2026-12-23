@@ -1,0 +1,265 @@
+// The coach only counts on pieces the run still has room for.
+import { expect, it } from "vitest";
+import { TYPES } from "../src/core/board";
+import type { Piece, Tetromino } from "../src/core/board";
+import type { DrillDef } from "../src/core/drill";
+import { findDrill } from "../src/core/drillLookup";
+import { DrillSession } from "../src/core/drillSession";
+import { Game } from "../src/core/game";
+import type { Placement } from "../src/core/game";
+import { FLAT_RAMP } from "../src/core/incoming";
+import { toSearch } from "../src/core/playerView";
+import type { PlayerView } from "../src/core/playerView";
+import { boardFromRows } from "../src/core/position";
+import { searchLines } from "../src/core/search";
+import type { Line, LineMove } from "../src/core/search";
+import { defaultSettings } from "../src/core/settings";
+import { bestFrom, factsFor, judge } from "../src/core/verdict";
+
+type Seen = { view: PlayerView; placement: Placement };
+/** A drill that also lists what every lock saw. */
+function watch(id: string, end?: DrillDef["end"], seed = 1) {
+  const { drill } = findDrill(id)!;
+  const session = new DrillSession({ ...drill, ...(end && { end }) }, seed, defaultSettings());
+  const seen: Seen[] = [];
+  const grade = session.game.onLock;
+  session.game.listenToLocks((info) => {
+    seen[info.placement.index] = info;
+    grade?.(info);
+  });
+  const drop = () => {
+    session.keyDown("hardDrop");
+    session.keyUp("hardDrop");
+  };
+  return { session, seen, drop };
+}
+
+it("counts the pieces and lines a run has left", () => {
+  const spike = watch("match-spike");
+  spike.drop();
+  spike.drop();
+  expect(spike.seen.map((s) => s.view.ends)).toEqual([{ pieces: 7 }, { pieces: 6 }]);
+  expect(toSearch(spike.seen[1].view, 500).ends).toEqual({ pieces: 6 });
+  const lines = watch("clean-100", { lines: 40 });
+  lines.session.game.state.lines = 38;
+  lines.drop();
+  expect(lines.seen[0].view.ends).toMatchObject({ lines: 2 });
+  const dig = watch("match-dig");
+  dig.drop();
+  expect(dig.seen[0].view.ends).toMatchObject({ garbage: true });
+  const free = new Game(1);
+  let ends: PlayerView["ends"] | null = null;
+  free.listenToLocks(({ view }) => { ends = view.ends; });
+  free.keyDown("hardDrop");
+  expect(ends).toBeUndefined();
+});
+
+it("counts the time left on the drill's own clock, also after a retry", () => {
+  const { session, seen, drop } = watch("clean-100", { timeMs: 5000 });
+  const left = () => seen.map((s) => Math.round(s.view.ends!.ms!));
+  session.tick(1000);
+  drop();
+  session.tick(600);
+  drop();
+  expect(left()).toEqual([4000, 3400]);
+  session.retryFrom(1);
+  session.tick(100);
+  drop();
+  expect(left()).toEqual([4000, 3900]);
+  expect(Math.round(session.lockTimes[1])).toBe(1100);
+  session.restart(2);
+  session.tick(300);
+  drop();
+  expect(left()[0]).toBe(4700);
+});
+
+const view = (rows: string[], over: Partial<PlayerView> = {}): PlayerView => ({
+  board: boardFromRows(rows), current: "O", hold: "Z", unseen: TYPES,
+  queue: ["I", "J", "L", "S", "T"], b2b: -1, combo: -1, incoming: [],
+  lockedAt: 500, pieces: 100, openerPhase: 14, garbageCap: 8, ramp: FLAT_RAMP,
+  canHold: true, ...over,
+});
+const piece = (type: Tetromino, x: number, y: number, rotation: Piece["rotation"] = 0): Piece =>
+  ({ type, x, y, rotation });
+const put = (landing: Piece, held = false) =>
+  ({ index: 3, landing, held, spin: null }) as Placement;
+const READY = Array<string>(4).fill("JJJJJJJJJ.");
+
+it("plans no further than the last piece", () => {
+  // The I that clears a quad is the next piece.
+  const judged = (ends?: PlayerView["ends"]) =>
+    judge(view(READY, { ends }), put(piece("O", 8, 4)), 500)!;
+  const kinds = (v: ReturnType<typeof judged>) => v.facts.map((f) => f.kind);
+  expect(kinds(judged())[0]).toBe("payoff");
+  expect(judged().best.moves).toHaveLength(6);
+  const two = judged({ pieces: 2 });
+  expect([two.best.moves.length, two.mine.moves.length, kinds(two)[0]]).toEqual([2, 2, "payoff"]);
+  const last = judged({ pieces: 1 });
+  expect([last.best.moves.length, kinds(last)]).toEqual([1, []]);
+  // With 500 ms a piece, a second one only fits in the last half second.
+  expect(judged({ ms: 500 }).best.moves).toHaveLength(2);
+  expect(judged({ ms: 499 }).best.moves).toHaveLength(1);
+});
+
+it("keeps to the seven pieces of a spike drill", () => {
+  for (const seed of [0, 1, 2]) {
+    const { session, seen, drop } = watch("match-spike", undefined, seed);
+    while (session.status === "playing") drop();
+    for (const { view, placement } of seen.slice(-3)) {
+      const v = judge(view, placement, 500);
+      if (v) expect(v.best.moves.length).toBeLessThanOrEqual(7 - placement.index);
+    }
+  }
+});
+
+const move = (p: Piece, over: Partial<LineMove> = {}): LineMove => ({
+  piece: p, held: false, spin: null, lines: 0, garbage: 0, attack: 0,
+  sent: 0, cancelled: 0, surge: 0, b2b: -1, combo: -1, tanked: 0, ...over,
+});
+const line = (score: number, ...moves: LineMove[]): Line => ({ score, moves });
+const FLAT = piece("I", 1, 4, 2);
+const facts = (mine: Line, best: Line, rows: string[], over: Partial<PlayerView>) =>
+  factsFor(toSearch(view(rows, over), 500), mine, best).map((f) => f.kind);
+
+it("counts nothing after the move that reaches the goal", () => {
+  const big = move(piece("I", 1, 0, 2), { attack: 5, lines: 1 });
+  const none = line(0, move(FLAT), move(FLAT));
+  const first = (p: Piece, lines: number) => line(3, move(p, { lines }), big);
+  const well = piece("I", 8, 1, 1);
+  const rows = ["JJJJJJJJJ.", "XXXXXXXXX."];
+  const get = (over: Partial<PlayerView>) => facts(none, first(well, 2), rows, over);
+  expect(get({})[0]).toBe("payoff");
+  expect(get({ ends: { lines: 4 } })[0]).toBe("payoff");
+  expect(get({ ends: { lines: 2 } })).toEqual(["finish"]);
+  expect(get({ ends: { garbage: true } })).toEqual(["finish"]);
+  // Rows a dig drill still pushes in, and garbage on its way, keep it going.
+  const rises = line(3, move(well, { lines: 2, tanked: 1 }), big);
+  expect(facts(none, rises, rows, { ends: { garbage: true } })[0]).toBe("payoff");
+  // Clearing the cover opens the last buried cell, or only the one above another.
+  const opens = (y: number) => line(3, move(piece("I", -1, y, 1), { lines: 1 }), big);
+  const buried = [".JJJJJJJJJ", "J.JJJJJJJJ"];
+  const clean = { ends: { clean: true } } as const;
+  expect(facts(none, opens(2), buried, {})[0]).toBe("payoff");
+  expect(facts(none, opens(2), buried, clean)).toEqual(["finish"]);
+  const deep = line(3, opens(3).moves[0], move(FLAT));
+  expect(facts(none, deep, [...buried, ".JJJJJJJJJ"], clean)).not.toContain("finish");
+});
+
+it("says when the better plan finishes the run and mine does not", () => {
+  const rows = ["XXXXXXXXX."];
+  const well = move(piece("I", 8, 1, 1), { lines: 1, garbage: 1 });
+  const dig = { ends: { garbage: true } } as const;
+  const get = (mine: Line, best: Line) =>
+    factsFor(toSearch(view(rows, dig), 500), mine, best);
+  const late = line(3, move(piece("O", 0, 1)), move(piece("O", 2, 1)), well);
+  expect(get(line(0, move(FLAT), move(FLAT)), late)).toEqual([{ kind: "finish", at: 2 }]);
+  // Mine gets there as soon, or sooner, whatever else the other plan is worth.
+  expect(get(line(0, move(FLAT), well), late)).toEqual([]);
+  expect(get(line(0, move(FLAT), move(FLAT), well), late)).toEqual([]);
+  // The T-spin double through the last garbage is there right now.
+  const slot = view(["...J......", "XXX...XXXX", "XXXX.XXXXX"],
+    { current: "L", hold: "T", ...dig });
+  const v = judge(slot, put(piece("L", 8, 2)), 500)!;
+  expect(v.facts).toEqual([{ kind: "finish", at: 0 }]);
+  expect(v.best.moves).toMatchObject([{ held: true, spin: "full", lines: 2 }]);
+  expect(v.loss).toBeGreaterThanOrEqual(1);
+  // Finishing on the next piece is as good when nothing gets there faster.
+  const next = view(rows, { current: "O", hold: "Z", queue: ["I", "J", "L", "S", "T"], ...dig });
+  expect(judge(next, put(piece("O", 0, 1)), 500)).toMatchObject({ loss: 0, facts: [] });
+});
+
+it("wants attack from the last pieces, not a chain or a stack for later", () => {
+  // Two lines now release a Surge of 8, or an I keeps the chain for later.
+  const rows = ["J.........", "JJJJJJJJ..", "JJJJJJJJ.."];
+  const seen = (ends?: PlayerView["ends"]) =>
+    view(rows, { current: "O", hold: "I", b2b: 8, ends });
+  const surge = put(piece("O", 8, 0));
+  expect(judge(seen({ pieces: 1 }), surge, 500)).toMatchObject({ loss: 0, facts: [] });
+  const kept = judge(seen({ pieces: 1 }), put(piece("I", 5, 2, 2), true), 500)!;
+  expect(kept.best.moves[0].surge).toBe(8);
+  expect(kept.facts.map((f) => f.kind)).toEqual(["payoff"]);
+  // Loss is the attack that was missed.
+  expect(kept.loss).toBeCloseTo(kept.best.moves[0].attack, 0);
+  // The plan for the rest of a run is the one with the most attack in it.
+  const three = judge(view(READY, { ends: { pieces: 3 } }), put(piece("O", 8, 4)), 500)!;
+  const sum = (l: Line) => l.moves.reduce((a, m) => a + m.attack, 0);
+  expect(Math.round(three.loss)).toBe(sum(three.best) - sum(three.mine));
+});
+
+it("still counts what the drill is scored on at the very end", () => {
+  const ends = (over: PlayerView["ends"]) => ({ ends: { pieces: 1, ...over }, b2b: 2 });
+  const S = piece("S", 1, 0);
+  const holes = [line(0, move(S)), line(3, move(piece("O", 0, 0)))] as const;
+  expect(facts(...holes, [], ends({}))).toEqual([]);
+  expect(facts(...holes, [], ends({ scores: "holes" }))).toEqual(["hole"]);
+  const breaks = [line(0, move(FLAT, { lines: 3 })), line(3, move(FLAT))] as const;
+  expect(facts(...breaks, [], ends({}))).toEqual([]);
+  expect(facts(...breaks, [], ends({ scores: "chain" }))).toEqual(["brokeB2b"]);
+  // Keeping the chain matters more than finishing first when it is the score.
+  const [quick, slow] = [move(piece("I", 8, 1, 1), { lines: 1 }), move(FLAT, { b2b: 2 })];
+  const dig = (scores?: "chain") =>
+    facts(line(0, quick), line(3, slow, quick), ["XXXXXXXXX."], { ends: { garbage: true, scores }, b2b: 2 });
+  expect(dig()).toEqual([]);
+  expect(dig("chain")).toEqual(["brokeB2b"]);
+  expect(facts(line(0, slow, slow), line(3, slow, quick), ["XXXXXXXXX."],
+    { ends: { garbage: true, scores: "chain" }, b2b: 2 })).toEqual([]);
+  const scores = (id: string) => {
+    const { seen, drop } = watch(id);
+    drop();
+    return seen[0].view.ends!.scores;
+  };
+  expect(["clean-100", "mini-keeper", "app-100"].map(scores)).toEqual(["holes", "chain", undefined]);
+});
+
+it("knows that a match drill fails after too many pieces", () => {
+  const { session, seen, drop } = watch("match-repair", undefined, 7);
+  const limit = 3 * session.start!.pieces!;
+  drop();
+  expect(seen[0].view.ends).toEqual({ clean: true, pieces: limit });
+  session.restart(8);
+  drop();
+  expect(seen[0].view.ends!.pieces).toBe(3 * session.start!.pieces!);
+});
+
+it("does not blame the move that finishes the run", () => {
+  // One line for no attack, which also ends a chain.
+  const single = (ends?: PlayerView["ends"]) =>
+    judge(view(["JJJJJJJ..."], { current: "J", hold: "O", b2b: 1, ends }),
+      put(piece("J", 8, 0)), 500)!;
+  const kinds = (v: ReturnType<typeof single>) => v.facts.map((f) => f.kind);
+  expect(kinds(single())).toContain("smallClear");
+  expect(kinds(single({ lines: 9 }))).toContain("smallClear");
+  expect(single({ lines: 1 })).toMatchObject({ loss: 0, facts: [] });
+});
+
+it("does not ask to save something for after the run", () => {
+  const T = piece("T", 4, 0);
+  const wastes = [line(0, move(T)), line(1, move(FLAT))] as const;
+  const rows: string[] = [];
+  expect(facts(...wastes, rows, {})).toEqual(["wastedT"]);
+  expect(facts(...wastes, rows, { ends: { pieces: 1 } })).toEqual([]);
+  const breaks = [line(0, move(FLAT, { lines: 3 })), line(1, move(FLAT))] as const;
+  expect(facts(...breaks, rows, { b2b: 2 })).toEqual(["brokeB2b"]);
+  expect(facts(...breaks, rows, { b2b: 2, ends: { pieces: 1 } })).toEqual([]);
+  const small = [line(0, move(FLAT, { lines: 1 })), line(1, move(FLAT))] as const;
+  expect(facts(...small, rows, {})).toEqual(["smallClear"]);
+  expect(facts(...small, rows, { ends: { pieces: 1 } })).toEqual([]);
+  // With pieces to come after the plan, they still count.
+  expect(facts(...wastes, rows, { ends: { pieces: 2 } })).toEqual(["wastedT"]);
+});
+
+it("shows a best move for the pieces the run still has", () => {
+  const { session } = watch("match-spike");
+  session.game.tick(0);
+  expect(session.game.view()!.ends).toEqual({ pieces: 7 });
+  // Real turns, as if each were the last piece: then only its attack counts.
+  let changed = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const view = watch("match-spike", undefined, seed).session.game.view()!;
+    const last = bestFrom({ ...view, ends: { pieces: 1 } }, 500)!.move;
+    const all = searchLines(toSearch(view, 500), { depth: 1 }).lines;
+    expect(last.attack).toBe(Math.max(...all.map((l) => l.moves[0].attack)));
+    if (JSON.stringify(bestFrom(view, 500)!.move) !== JSON.stringify(last)) changed++;
+  }
+  expect(changed).toBeGreaterThan(0);
+});

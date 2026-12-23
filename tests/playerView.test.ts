@@ -203,6 +203,29 @@ it("refuses hold in a game that forbids it", () => {
   expect(new Game(8).placeAt(next, true, null)).toBe(true);
 });
 
+it("counts nothing from a match start, through undo and restart", () => {
+  const rows = "XXXX.XXXXX";
+  const game = new Game(5, defaultSettings(), {
+    start: { rows, queue: "TIOSZ", hold: "L", b2b: 2, combo: -1 },
+  });
+  const views: PlayerView[] = [];
+  game.listenToLocks(({ view }) => views.push(view));
+  const all = () => expect(views.at(-1)!.unseen).toEqual(TYPES);
+  for (let i = 0; i < 9; i++) {
+    press(game, "hardDrop");
+    all();
+    game.state.board = emptyBoard();
+  }
+  game.undo();
+  press(game, "hardDrop");
+  expect(views.at(-1)).toMatchObject(views[8]);
+  all();
+  game.restart(5);
+  press(game, "hardDrop");
+  expect(views.at(-1)).toMatchObject({ ...views[0], lockedAt: 0 });
+  all();
+});
+
 /** Every view of `game` from here on. */
 function viewsOf(game: Game) {
   const views: PlayerView[] = [];
@@ -230,6 +253,16 @@ it("keeps hold forbidden after any kind of lock", () => {
   falling.tick(500);
   expect(views.length).toBeGreaterThan(1);
   expect(views.some((v) => v.canHold)).toBe(false);
+});
+
+it("knows the rows a dig drill still pushes in", () => {
+  const cheese = { rows: 4, total: 10, messiness: 0.5 };
+  const { game, views } = { game: new Game(8, defaultSettings(), { cheese }), views: [] as PlayerView[] };
+  game.listenToLocks(({ view }) => views.push(view));
+  drop(game);
+  expect(views[0].cheese).toEqual({ rows: 4, left: 6 });
+  expect(toSearch(views[0], 500).cheese).toEqual({ rows: 4, left: 6 });
+  expect(firstView(new Game(8)).cheese).toBeUndefined();
 });
 
 it("shows only the previews the mode shows", () => {

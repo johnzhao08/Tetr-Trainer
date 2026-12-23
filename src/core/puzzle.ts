@@ -1,9 +1,11 @@
+import type { Spin } from "./attack";
 import { collides, spawn } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import { findTsdSlots, reviewPlacement } from "./coach";
 import type { Band, CoachFlag } from "./coach";
 import { reviewDig, withDig } from "./dig";
 import type { DrillReview } from "./dig";
+import { footprint } from "./fastMoves";
 import { Game } from "./game";
 import type { Placement } from "./game";
 import { boardFromRows, validatePosition } from "./position";
@@ -30,6 +32,8 @@ export type Goal =
   | { kind: "buildSlot"; slot: "tsd" }
   /** No placement earns one of these coach flags. */
   | { kind: "noFlag"; kinds: CoachFlag["kind"][] }
+  /** Land the piece on one of these spots, with that spin if it clears lines. */
+  | { kind: "place"; any: { piece: Piece; spin: Spin }[] }
   /** Every placement is rated `atLeast` or better by the coach. */
   | { kind: "band"; atLeast: Band };
 
@@ -94,6 +98,8 @@ export function goalLabel(goal: Goal): string {
       return "End with a T-spin double slot";
     case "noFlag":
       return `No ${goal.kinds.join(" or ")} flags`;
+    case "place":
+      return "The coach's move, or one just as good";
     case "band":
       return `Coach rates it ${goal.atLeast} or better`;
     case "chain":
@@ -120,6 +126,13 @@ export function finalStepError(goal: Goal): string | null {
 }
 
 function spinMatches(g: Goal, p: Placement): boolean {
+  if (g.kind === "place")
+    return g.any.some(
+      ({ piece, spin }) =>
+        piece.type === p.type &&
+        footprint(piece) === footprint(p.landing) &&
+        (!p.cleared || spin === p.spin),
+    );
   if (g.kind === "tspin")
     return (
       p.type === "T" &&
@@ -407,6 +420,10 @@ export class PuzzleSession {
     const names = matched
       .filter((i) => i >= 0)
       .map((i) => placementLabel(game.log[i]));
+    if (def.goal.kind === "place" && game.log.length)
+      return this.status === "solved"
+        ? "that is the better move."
+        : "there is a better move here.";
     if (this.status === "solved" && def.credit) {
       const { pieces } = game.state;
       return `${names.join(", then ")} in ${pieces} piece${pieces === 1 ? "" : "s"}.`;

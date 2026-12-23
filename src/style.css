@@ -1121,7 +1121,7 @@ kbd {
 .pace.ahead { color: var(--accent); }
 .pace.behind { color: #ef7184; }
 .pace, .violations { margin: 0; }
-.coach-slot { min-height: 52px; }
+.best-move { margin: 8px 0 0; min-height: 1.5em; text-align: center; font-weight: 600; }
 .coach-chip { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 4px 10px; border-radius: 12px; border: 1px solid currentColor; font-size: 12px; }
 .coach-chip span { color: #d9dce1; }
 .band-best { color: #41cce3; }
@@ -1154,6 +1154,14 @@ kbd {
 .moment .mini-board { width: 90px; flex-shrink: 0; }
 .moment p { margin: 6px 0; }
 .pro-replay .mini-board { max-width: 200px; }
+.coach-summary { grid-column: 1 / -1; }
+.coach-leaks { margin: 0; padding-left: 18px; }
+.coach-moments { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; align-content: start; }
+.coach-moment p { margin: 6px 0; }
+.coach-moment .button { margin-top: 6px; }
+.coach-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); gap: 12px; }
+.coach-boards figure { margin: 0; }
+.line-viewer .mini-board { max-width: 180px; }
 .pro-replay [aria-disabled="true"] { opacity: 0.4; cursor: default; }
 @media (max-width: 700px) {
   .drill-hud { width: min(100%, 420px); }
@@ -1820,9 +1828,6 @@ time {
   font-size: 13px;
   font-weight: 600;
 }
-.drill-goal .coach-slot {
-  min-height: 30px;
-}
 .drill-run .drill-hud {
   grid-area: hud;
   width: 240px;
@@ -1882,12 +1887,8 @@ time {
   .drill-goal {
     column-gap: 16px;
   }
-  .drill-goal .violations,
-  .drill-goal .coach-slot {
+  .drill-goal .violations {
     grid-column: 1 / -1;
-  }
-  .drill-goal .coach-slot {
-    min-height: 0;
   }
   .drill-run .hud-stats {
     grid-template-columns: repeat(5, minmax(0, 1fr));

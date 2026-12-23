@@ -42,6 +42,8 @@ export type SessionRecord = {
   endedAt: number;
   durationMs: number;
   completed: boolean;
+  /** The best move, undo or retry was used, so the run counts toward nothing. */
+  assisted?: true;
   metrics: Partial<Record<MetricId, number>>;
   /** Drill runs only; kept for the newest REPLAYS_KEPT sessions. */
   replay?: Replay;
@@ -360,6 +362,7 @@ function parseSession(value: unknown): SessionRecord | null {
     endedAt: s.endedAt,
     durationMs: s.durationMs,
     completed: s.completed,
+    ...(s.assisted === true && { assisted: true as const }),
     metrics,
     ...(replay && { replay }),
   };
@@ -487,7 +490,8 @@ function pick(
   const values: number[] = [];
   for (const s of sessions) {
     const v = s.metrics[metric];
-    if (v !== undefined && (!completedOnly || s.completed)) values.push(v);
+    if (v !== undefined && !s.assisted && (!completedOnly || s.completed))
+      values.push(v);
   }
   return values;
 }

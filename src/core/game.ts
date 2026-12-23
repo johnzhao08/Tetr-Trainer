@@ -38,8 +38,8 @@ import { Bot } from "./bot";
 import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
-import { playerView } from "./playerView";
-import type { PlayerView } from "./playerView";
+import { liveView, playerView } from "./playerView";
+import type { PlayerView, RunEnd } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
 const FRAME_MS = 1000 / 60;
@@ -74,6 +74,8 @@ export type GameState = {
   usedHold: boolean;
   // What hold had before this turn's hold; null when it was empty or unused.
   holdBefore: Tetromino | null;
+  /** Keys pressed this turn up to the hold, that one included. */
+  holdKeys: number;
   /** Pieces dealt from whole bags, or fewer once one was set by hand. */
   dealt: number;
   status: "playing" | "paused" | "over";
@@ -134,6 +136,13 @@ export class Game {
   }
   /** How many next pieces this mode shows; the view tells no more than that. */
   previews = 5;
+  /** What the player can see right now; null once there is no piece in play. */
+  view(): PlayerView | null {
+    if (!this.state.active) return null;
+    return liveView(this.state, this.log, this.time, this.options, this);
+  }
+  /** What ends the run, when that is known beforehand; the view tells what is left. */
+  runEnd?: RunEnd;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();
@@ -206,6 +215,20 @@ export class Game {
       this.undo();
       if (this.state.pieces >= before) break;
     }
+  }
+  /** After a rewind: take back this turn's hold too, so that all of it is open again. */
+  takeBackHold() {
+    const s = this.state;
+    if (!s.usedHold || !s.active) return;
+    // From an empty hold, the active piece came out of the queue.
+    if (s.holdBefore === null) s.queue.unshift(s.active.type);
+    const first = s.hold!;
+    s.hold = s.holdBefore;
+    s.holdBefore = null;
+    s.usedHold = false;
+    s.canHold = !this.noHold;
+    s.stats.keys -= s.holdKeys;
+    this.spawnNext(first);
   }
   private pieceStart: Piece | null = null;
   /** Make `piece` the active piece and remember it as the pose it started in. */
@@ -285,6 +308,7 @@ export class Game {
       canHold: !this.noHold,
       usedHold: false,
       holdBefore: null,
+      holdKeys: 0,
       dealt: 0,
       status: "playing",
       seed: seed >>> 0,
@@ -593,6 +617,7 @@ export class Game {
       this.state.canHold = false;
       this.state.usedHold = true;
       this.state.holdBefore = old;
+      this.state.holdKeys = stats.pieceKeys + 1;
       stats.keys++;
       stats.pieceKeys = 0;
       this.spawnNext(old ?? undefined);
