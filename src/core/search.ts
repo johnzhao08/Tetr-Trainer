@@ -45,10 +45,15 @@ export type SearchState = {
   openerPhase: number;
   garbageCap: number;
   ramp: GarbageRamp;
+  /**
+   * In a dig drill: the garbage rows it keeps on the board by pushing new ones
+   * in from below, and how many of those are still to come.
+   */
+  cheese?: { rows: number; left: number };
   /** The run ends after this many pieces and is scored on their attack alone. */
   finalPieces?: number;
-  /** Whether the run is over once `board` is left after `lines` more lines. */
-  reached?: (board: FastBoard, lines: number) => boolean;
+  /** Whether `board`, left after `lines` lines and `pieces` pieces, ends the run. */
+  reached?: (board: FastBoard, lines: number, pieces: number) => boolean;
 };
 
 /** `garbage` is rows cleared; `tanked` is pending lines that rose. */
@@ -139,6 +144,17 @@ function canDeal(draws: readonly number[], unseen: readonly Tetromino[]) {
     return false;
   };
   return deal(0, bitsOf(unseen));
+}
+
+/** Rows a dig drill has pushed in under `board`, where `rise` others rose. */
+export function pushedIn(
+  cheese: SearchState["cheese"],
+  { garbage }: FastBoard,
+  rise = 0,
+) {
+  if (!cheese) return 0;
+  const rows = garbage.reduce((sum, row) => sum + row, rise);
+  return Math.min(cheese.left, Math.max(0, cheese.rows - rows));
 }
 
 /** A placement, with what hold and the queue index become after it. */
@@ -368,9 +384,11 @@ function place(
   // The game ends when the next piece cannot enter or cells leave the board.
   // Below the visible top neither can happen.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
-  const top = stackHeight(locked.board) + rise;
+  // Rows a dig drill adds count here only: where their holes are is not known.
+  const under = rise + pushedIn(state.cheese, locked.board, rise);
+  const top = stackHeight(locked.board) + under;
   const low = top <= VISIBLE;
-  const fits = (type: Tetromino) => low || canSpawn(locked.board, type, rise);
+  const fits = (type: Tetromino) => low || canSpawn(locked.board, type, under);
   const draws = current ? node.draws : [...node.draws, bitsOf(TYPES.filter(fits))];
   const enters = current ? fits(current) : low || canDeal(draws, state.unseen);
   const dead = top > HEIGHT || !enters;
@@ -389,7 +407,9 @@ function place(
     worth = total(node, "attack") + attack + worth / 1000;
   // Holes in risen garbage are not known yet, so then no goal is sure.
   const over =
-    !dead && !rise && !!state.reached?.(locked.board, total(node, "lines") + lines);
+    !dead &&
+    !rise &&
+    !!state.reached?.(locked.board, total(node, "lines") + lines, depth + 1);
   if (over) worth = OVER - (depth + 1) + worth / 1000;
   const score = worth + (dead ? DEAD : 0);
   return {
