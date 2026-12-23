@@ -154,17 +154,14 @@ function checksFor(l: SkillLevel, progress: Progress): Check[] {
 
 /**
  * Whether the level was met after any saved run, so that harder practice in the
- * same drill cannot take it away. The gates of a level share a drill and have
- * to be met together; spin tiers are passed one by one.
+ * same drill cannot take it away. All its goals have to be met at that moment.
  */
 function everMet(l: SkillLevel, progress: Progress): boolean {
-  const after = (drillId: string, met: (then: Progress) => boolean) => {
-    const runs = progress.sessions.filter((s) => s.drillId === drillId);
-    return runs.some((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
-  };
-  if ("gates" in l)
-    return after(l.gates[0].drillId, (then) => l.gates.every((g) => evaluateGate(then, g).met));
-  return l.tiers.every((id) => after(SPIN_PREFIX + id, (then) => tierStatus(then, id).passed));
+  const ids = "gates" in l ? l.gates.map((g) => g.drillId) : l.tiers.map((id) => SPIN_PREFIX + id);
+  const met = (then: Progress) =>
+    "gates" in l ? l.gates.every((g) => evaluateGate(then, g).met) : l.tiers.every((id) => tierStatus(then, id).passed);
+  const runs = progress.sessions.filter((s) => ids.includes(s.drillId));
+  return runs.some((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
 }
 
 /** A level counts only when the levels before it are passed. */
