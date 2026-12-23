@@ -69,12 +69,10 @@ const DEAD_BELOW = -1e5;
 /** Only lines that reach the goal of the run score more. */
 const DONE_ABOVE = 500;
 /**
- * How many pieces ahead a finish is looked for. My own move is searched `WIDE`
- * then, since a line that is passed over would be a wrong claim against it. For
- * three pieces that misses next to nothing; for a fourth it is not enough.
+ * How many pieces ahead a finish is looked for. For three, a search as wide as
+ * `WIDE` misses next to nothing; for a fourth it is not enough.
  */
 const FINISH_SOON = 3;
-const WIDE = 200;
 /** Score gaps under these are noise; less visible facts need a wider one. */
 const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
@@ -93,6 +91,8 @@ const SMALL_ATTACK = 2;
 const NO_FIT = 2;
 /** A wider search that a fact has to survive. */
 const DEEP = { width: 24, moves: 24 };
+/** My own move is searched wider still: a plan passed over is a wrong claim against it. */
+const WIDE = 200;
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
@@ -436,16 +436,11 @@ function compare(
   state: Seen,
   { landing: piece, held, spin, index }: Placement,
   opts: Partial<SearchOptions>,
+  mineOpts = opts,
 ): Verdict | null {
-  const move = { piece, held, spin };
-  let mine = scoreMove(state, move, opts);
+  const mine = scoreMove(state, { piece, held, spin }, mineOpts);
   if (!mine) return null;
   const top = searchLines(state, opts).lines[0];
-  const depth = top.moves.length;
-  if (top.score > DONE_ABOVE && goalAt(state, mine) > depth) {
-    const wide = scoreMove(state, move, { ...opts, depth, width: WIDE });
-    if (wide && wide.score > DONE_ABOVE) mine = wide;
-  }
   const first = goalAt(state, mine);
   const asSoon = first < Infinity && first <= goalAt(state, top);
   const best = top.score > mine.score && !asSoon ? top : mine;
@@ -490,9 +485,15 @@ export function judge(
 ): Verdict | null {
   const { state, opts: within } = untilEnd(view, msPerPiece, opts);
   const first = compare(state, placement, within);
-  if (!first?.facts.length) return first;
+  if (!first || first.loss <= SMALL_GAP) return first;
+  const again = (more: Partial<SearchOptions>) =>
+    compare(state, placement, more, { ...more, width: WIDE });
+  if (!first.facts.length) {
+    const fair = again(within);
+    return fair && { ...fair, facts: [] };
+  }
   // Blame only what a deeper search still sees, so noise is not criticised.
-  const deep = compare(state, placement, { ...within, ...DEEP });
+  const deep = again({ ...within, ...DEEP });
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };
