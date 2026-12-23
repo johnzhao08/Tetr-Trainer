@@ -7,7 +7,7 @@ import { nextRank, RANK_NUMBERS } from "./rankGoals";
 import type { RankNumbers } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
-export type Start = { kind: "drill"; id: string; atPace?: true } | { kind: "spin"; tier?: string };
+export type Start = { kind: "drill"; id: string } | { kind: "spin"; tier?: string };
 export type SkillLevel = { title: string; goal: string; start: Start } & ({ gates: Gate[] } | { tiers: string[] });
 export type Skill = { id: string; title: string; blurb: string; levels: SkillLevel[] };
 
@@ -69,8 +69,7 @@ function goalText(gates: Gate[]): string {
 function level(title: string, ...gates: Gate[]): SkillLevel {
   // A lost match is saved as not completed, but it still counts.
   const counted = gates.map((g) => (g.drillId === "spar" ? { ...g, countLosses: true } : g));
-  const paced = gates.some((g) => g.minPps !== undefined);
-  const start: Start = { kind: "drill", id: gates[0].drillId, ...(paced && { atPace: true }) };
+  const start: Start = { kind: "drill", id: gates[0].drillId };
   return { title, goal: goalText(counted), start, gates: counted };
 }
 
@@ -194,6 +193,13 @@ export function levelFor(rank: Rank, progress: Progress, drillId: string) {
   const { levels } = skillStatus(skill, progress);
   const using = skill.levels.flatMap((l, i) => (uses(l) ? [i] : []));
   return { skill, index: using.find((i) => !levels[i].passed) ?? using[using.length - 1] };
+}
+
+/** Whether the next run of this drill counts for a level with a speed to reach, and so needs the pacer. */
+export function playsAtPace(rank: Rank, progress: Progress, drillId: string): boolean {
+  const found = levelFor(rank, progress, drillId);
+  const level = found?.skill.levels[found.index];
+  return !!level && "gates" in level && level.gates.some((g) => g.minPps !== undefined);
 }
 
 /** How far along the skill is, 0 to 1. */

@@ -15,19 +15,21 @@ export function skillRun(rank: Rank, progress: Progress, drillId: string) {
   if (!found) return null;
   const { skill, index } = found;
   const level = skill.levels[index];
-  const status = skillStatus(skill, progress).levels[index];
-  const isNew = status.passed && !skillStatus(skill, before).levels[index].passed;
-  const now = levelRows(level, status, progress).map((r) => r.text).join(". ");
-  const after = skill.levels[index + 1];
+  const was = skillStatus(skill, before).levels;
+  const { levels, current, done } = skillStatus(skill, progress);
+  // One run can pass two levels, such as two times for 40 lines.
+  const news = levels.flatMap((l, i) => (l.passed && !was[i].passed ? [i + 1] : []));
+  const now = levelRows(level, levels[index], progress).map((r) => r.text).join(". ");
+  const after = done ? null : skill.levels[current];
   return {
     line: `${skill.title}, level ${index + 1} of ${skill.levels.length}. Goal: ${level.goal}. ${now}.`,
-    passed: isNew
-      ? `Level ${index + 1} passed. ${after
+    passed: news.length
+      ? `Level${news.length > 1 ? "s" : ""} ${news.join(", ").replace(/, (?=\d$)/, " and ")} passed. ${after
         // "At speed" reads on as "at speed"; a rank name keeps its capitals.
         ? `Next: ${after.title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}.`
         : `${skill.title} is done.`}`
       : null,
-    next: status.passed && after ? startFor(after, progress) : null,
+    next: levels[index].passed && after ? startFor(after, progress) : null,
   };
 }
 
@@ -39,8 +41,8 @@ const COMPARE: Partial<Record<MetricId, Compare>> = {
   wastedT: ["T pieces", (a, b, r) => `You wasted ${percent(a)}, ${r} players waste ${percent(b)}.`],
   digPerPiece: ["Digging", (a, b, r) => `You dug ${a.toFixed(2)} garbage lines per piece, ${r} players dig ${b}.`],
   plainClears: ["Plain clears", (a, b, r) => `${percent(a)} of your clears were plain, for ${r} players it is ${percent(b)}.`],
-  best7: ["Spikes", (a, b, r) => `Your best 7 pieces sent ${a} lines, ${r} players send ${b}.`],
-  app: ["Attack", (a, b, r) => `You sent ${a.toFixed(2)} attack per piece, ${r} players send ${b}.`],
+  best7: ["Spikes", (a, b, r) => `Your best 7 pieces made ${a} lines of attack, ${r} players make ${b}.`],
+  app: ["Attack", (a, b, r) => `You made ${a.toFixed(2)} lines of attack per piece, ${r} players make ${b}.`],
 };
 
 export function WeakestArea({
