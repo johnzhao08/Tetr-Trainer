@@ -3,6 +3,8 @@ import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { loadPuzzleStore, reconcileHarvest } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
+import { loadPlayer } from "../core/player";
+import type { Player } from "../core/player";
 import type { PuzzleDef } from "../core/puzzle";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
@@ -49,14 +51,19 @@ export function writeTraining(training: Training): boolean {
   return s ? saveTraining(s, training) : false;
 }
 
+export function readPlayer(): Player {
+  const s = storage();
+  return s ? loadPlayer(s) : { version: 1, rank: null };
+}
+
 /** The stored puzzles and processed session ids, for backups. */
 export function readPuzzleStore(): PuzzleStore {
   const s = storage();
   return s ? loadPuzzleStore(s) : { puzzles: [], processed: [] };
 }
 
-/** Writes all three atomically; false (with storage rolled back) on any failure. */
-export function writeAll(progress: Progress, training: Training, puzzles: PuzzleStore): boolean {
+/** Writes everything atomically; false (with storage rolled back) on any failure. */
+export function writeAll(progress: Progress, training: Training, puzzles: PuzzleStore, player?: Player): boolean {
   const s = storage();
-  return s ? restoreBoth(s, { progress, training, puzzles }) : false;
+  return s ? restoreBoth(s, { progress, training, puzzles, player }) : false;
 }

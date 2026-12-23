@@ -28,7 +28,14 @@ export type MetricId =
   | "recognitionMs"
   | "vsPro"
   | "proAttack"
-  | "attack7";
+  | "attack7"
+  | "wastedT"
+  | "plainClears"
+  | "lastingHoles"
+  | "best7"
+  | "digPerPiece"
+  | "slow10Ms"
+  | "wastedKeys";
 export type SessionRecord = {
   id: string;
   drillId: string;
@@ -247,6 +254,55 @@ export const METRIC_INFO: Record<
     explain:
       "Lines of attack your first 7 pieces made, including lines that cancelled incoming garbage.",
   },
+  wastedT: {
+    label: "Wasted T",
+    better: "lower",
+    format: percent,
+    explain:
+      "Share of T pieces placed without a spin that clears lines. B players waste 93% of their T pieces, X+ players 41%.",
+  },
+  plainClears: {
+    label: "Plain clears",
+    better: "lower",
+    format: percent,
+    explain:
+      "Share of line clears that are singles, doubles or triples without a spin. It is 85% for B players and 38% for X+.",
+  },
+  lastingHoles: {
+    label: "Lasting holes per 100",
+    better: "lower",
+    format: fixed(1),
+    explain:
+      "Holes still there 14 pieces after you made them, per 100 pieces. In matches B players leave 1.9 and X+ players 0.4. Without garbage on the board every rank leaves 2 to 4.",
+  },
+  best7: {
+    label: "Best 7 pieces",
+    better: "higher",
+    format: whole,
+    explain:
+      "Most attack sent by any 7 pieces in a row. In real rounds the best is about 9 lines at B rank and 20 at X+.",
+  },
+  digPerPiece: {
+    label: "Dug per piece",
+    better: "higher",
+    format: fixed(2),
+    explain:
+      "Garbage lines cleared per piece. In matches B players dig 0.10 and X+ players 0.18.",
+  },
+  slow10Ms: {
+    label: "Slowest 10 pieces",
+    better: "lower",
+    format: (n) => `${(n / 1000).toFixed(1)} s`,
+    explain:
+      "The longest any 10 pieces in a row took, which shows where you stalled. At their average speed, 10 pieces take B players about 9 s and X+ players about 3 s.",
+  },
+  wastedKeys: {
+    label: "Wasted keys",
+    better: "lower",
+    format: whole,
+    explain:
+      "Key presses beyond the fewest needed, over the whole run. B players place 59% of pieces with no extra press, X+ players 99%.",
+  },
 };
 
 export const PROGRESS_KEY = "tetr-trainer.progress.v1";
@@ -276,6 +332,8 @@ const FRACTION_METRICS: ReadonlySet<MetricId> = new Set([
   "garbageShare",
   "win",
   "accuracy",
+  "wastedT",
+  "plainClears",
 ]);
 
 function parseSession(value: unknown): SessionRecord | null {
@@ -500,6 +558,8 @@ export type Gate = {
   // Only sessions where each of these metrics is recorded as 0 count, e.g.
   // `violations` for a quad-only run. Sessions missing the metric do not count.
   requireZero?: MetricId[];
+  // Matches that were lost (`win` saved as 0) count too, not only completed runs.
+  countLosses?: boolean;
 };
 export type GateStatus = {
   gate: Gate;
@@ -511,18 +571,18 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions only. A recent-N gate has no value until N
-// qualifying sessions exist.
+// Gates count completed sessions, plus lost matches when asked. A recent-N gate
+// has no value until N qualifying sessions exist.
 export function evaluateGate(p: Progress, gate: Gate): GateStatus {
   const minPps = gate.minPps;
   const eligible = sessionsFor(p, gate.drillId).filter(
     (s) =>
-      s.completed &&
+      (s.completed || (gate.countLosses && s.metrics.win === 0)) &&
       (minPps === undefined ||
         (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&
       (gate.requireZero ?? []).every((m) => s.metrics[m] === 0),
   );
-  const values = pick(eligible, gate.metric, true);
+  const values = pick(eligible, gate.metric, false);
   let value: number | null;
   if (gate.over === "best") value = bestOf(values, gate.metric, gate.better);
   else {

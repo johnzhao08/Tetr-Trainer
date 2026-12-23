@@ -46,16 +46,19 @@ describe("recentSkill with zero APP", () => {
 
 describe("firstUnpassedDrill", () => {
   const stage = STAGES.find((s) => s.id === "clean-stacking")!;
-  const [quads, noHold, clean] = stage.drills;
+  const [flat, flatPace, sprint, quads, noHold, clean] = stage.drills;
+
+  const opened = () =>
+    [flat, flatPace, sprint].reduce((p, d, i) => add(p, d.id, 20 + i, {}), emptyProgress());
 
   it("starts at the first drill with no history", () => {
-    expect(firstUnpassedDrill(emptyProgress(), stage)).toBe(quads);
+    expect(firstUnpassedDrill(emptyProgress(), stage)).toBe(flat);
   });
 
   it("passes a gated drill only when its gate is met", () => {
     const slow = add(emptyProgress(), quads.id, 1, { timeMs: 120000 });
     expect(drillPassed(slow, stage, quads)).toBe(false);
-    const fast = add(emptyProgress(), quads.id, 1, { timeMs: 80000, violations: 0 });
+    const fast = add(opened(), quads.id, 1, { timeMs: 80000, violations: 0 });
     expect(drillPassed(fast, stage, quads)).toBe(true);
     expect(firstUnpassedDrill(fast, stage)).toBe(noHold);
   });
@@ -67,10 +70,10 @@ describe("firstUnpassedDrill", () => {
   });
 
   it("falls back to the first drill once everything is passed", () => {
-    let p = add(emptyProgress(), quads.id, 1, { timeMs: 80000, violations: 0 });
+    let p = add(opened(), quads.id, 1, { timeMs: 80000, violations: 0 });
     p = add(p, noHold.id, 2, {});
     for (let i = 0; i < 3; i++) p = add(p, clean.id, 3 + i, { holesPer100: 1 });
     p = add(p, "slow-room", 7, {});
-    expect(firstUnpassedDrill(p, stage)).toBe(quads);
+    expect(firstUnpassedDrill(p, stage)).toBe(flat);
   });
 });

@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+import { RANK_BENCHMARKS } from "../src/core/curriculum";
+import type { Rank } from "../src/core/curriculum";
+import { findDrill } from "../src/core/drillLookup";
+import { emptyProgress, recordSession } from "../src/core/progress";
+import type { Gate, MetricId, Progress } from "../src/core/progress";
+import { nextRank, RANK_NUMBERS } from "../src/core/rankGoals";
+import { activeSkills, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
+import type { Skill, SkillLevel } from "../src/core/skills";
+import { TIERS } from "../src/core/spinVision";
+
+const ranks = RANK_BENCHMARKS.map((r) => r.rank);
+const skill = (id: string, rank: Rank = "B") => skillsFor(rank).find((s) => s.id === id)!;
+const gates = (level: SkillLevel): Gate[] => ("gates" in level ? level.gates : []);
+const ids = (list: readonly Skill[]) => list.map((s) => s.id);
+
+let at = 0;
+const add = (p: Progress, drillId: string, metrics: Partial<Record<MetricId, number>>, completed = true) =>
+  recordSession(p, { id: `s${++at}`, drillId, endedAt: at, durationMs: 1, completed, metrics });
+const times = (n: number, p: Progress, ...run: [string, Partial<Record<MetricId, number>>, boolean?]) =>
+  Array.from({ length: n }).reduce<Progress>((acc) => add(acc, ...run), p);
+const clean = { lastingHoles: 1, wastedT: 0.5 };
+const flat1 = (p: Progress) => times(3, p, "flat-stack", clean);
+const flat2 = (p: Progress) => times(3, p, "flat-pace", { ...clean, pps: 1.2 });
+const vision1 = (p: Progress) =>
+  ["hand", "setup-1"].reduce((acc, t) => times(10, acc, `spin:${t}`, { accuracy: 1 }), p);
+
+describe("skills", () => {
+  it("lists the eight skills with their levels", () => {
+    for (const rank of ranks) {
+      const list = skillsFor(rank);
+      expect(ids(list)).toEqual(["flat", "vision", "dig", "repair", "spike", "survive", "sprint", "match"]);
+      expect(list.map((s) => s.levels.length)).toEqual([3, 3, 3, 3, 3, 3, 2, 2]);
+    }
+  });
+  it("counts D and C as B", () => {
+    for (const rank of ["D", "C"] as const) expect(skillsFor(rank)).toEqual(skillsFor("B"));
+  });
+  it("only names drills, metrics and tiers that exist", () => {
+    for (const level of skillsFor("S").flatMap((s) => s.levels)) {
+      if (level.start.kind === "drill") expect(findDrill(level.start.id), level.start.id).not.toBeNull();
+      if ("tiers" in level)
+        for (const t of level.tiers) expect(TIERS.map((x) => x.id)).toContain(t);
+      for (const g of gates(level)) {
+        const drill = findDrill(g.drillId)!.drill;
+        expect(drill.metrics, `${g.drillId} ${g.metric}`).toContain(g.metric);
+      }
+    }
+  });
+  it("uses the next rank's numbers for every rank", () => {
+    for (const rank of ranks.slice(2)) {
+      const next = nextRank(rank);
+      const n = RANK_NUMBERS.find((r) => r.rank === next)!;
+      const own = RANK_NUMBERS.find((r) => r.rank === rank)!;
+      const target = (id: string, level: number) => gates(skill(id, rank).levels[level])[0].target;
+      expect(["flat", "vision", "dig", "repair", "spike", "survive"].map((id) => target(id, 2)))
+        .toEqual([n.lastingHoles, n.wastedT, n.digPerPiece, n.plainClears, n.best7, n.app]);
+      expect([target("survive", 0), target("survive", 1)]).toEqual([own.answer7, n.answer7]);
+      expect(gates(skill("flat", rank).levels[0])[1].target).toBe(n.wastedT);
+      const pace = Math.round(RANK_BENCHMARKS.find((b) => b.rank === next)!.pps * 90) / 100;
+      expect(gates(skill("dig", rank).levels[1])[0].minPps).toBe(pace);
+    }
+  });
+  it("never gets easier as the rank goes up", () => {
+    for (let i = 3; i < ranks.length; i++) {
+      const before = skillsFor(ranks[i - 1]).flatMap((s) => s.levels.flatMap(gates));
+      skillsFor(ranks[i]).flatMap((s) => s.levels.flatMap(gates)).forEach((g, j) => {
+        const lower = ["lastingHoles", "wastedT", "vsPro", "plainClears", "timeMs"].includes(g.metric);
+        const step = (g.target - before[j].target) * (lower ? -1 : 1);
+        expect(step, `${ranks[i]} ${g.drillId} ${g.metric}`).toBeGreaterThanOrEqual(0);
+        expect(g.minPps ?? 0).toBeGreaterThanOrEqual(before[j].minPps ?? 0);
+      });
+    }
+    // The typical 40 line time is slower at A than at B, so A keeps B's time.
+    expect(gates(skill("sprint", "B").levels[0])[0].target).toBe(79000);
+  });
+  const shared = (pps: string) => [
+    "Use at most 1.50x the pieces the real player used on the same board, averaged over your last 5 runs",
+    `Use at most 1.25x the pieces the real player used on the same board at ${pps} pieces per second or faster, averaged over your last 5 runs`,
+  ];
+  const wording = (n: Record<string, string>) => [
+    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces, averaged over your last 3 runs`,
+    `Leave at most 2 lasting holes per 100 pieces and waste at most ${n.t} of your T pieces at ${n.pps} pieces per second or faster, averaged over your last 3 runs`,
+    "Leave at most 0.9 lasting holes per 100 pieces, averaged over your last 3 matches",
+    "Pass In your hand and One setup piece: solve 8 of your last 10 first try",
+    "Pass Two setup pieces, T-spin triples and All-spin in hand: solve 8 of your last 10 first try",
+    `Waste at most ${n.t} of your T pieces, averaged over your last 3 matches`,
+    ...shared(n.pps),
+    `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 matches`,
+    ...shared(n.pps),
+    `Keep singles, doubles and triples without a spin to at most ${n.plain} of your clears, averaged over your last 3 matches`,
+    "Send at least 60% of the attack the real player sent from the same board, averaged over your last 5 runs",
+    `Send at least 80% of the attack the real player sent from the same board at ${n.pps} pieces per second or faster, averaged over your last 5 runs`,
+    `Send at least ${n.best} lines with 7 pieces in a row, averaged over your last 3 matches`,
+    `Send at least ${n.own} lines in your first 7 pieces, averaged over your last 5 runs`,
+    `Send at least ${n.answer} lines in your first 7 pieces at ${n.pps} pieces per second or faster, averaged over your last 5 runs`,
+    `Send at least ${n.app} attack per piece, averaged over your last 3 matches`,
+    `Clear 40 lines in ${n.one} or faster, in one run`,
+    `Clear 40 lines in ${n.two} or faster, in one run`,
+    "Win a match against the bot",
+    "Win 3 of your last 5 matches against the bot",
+  ];
+  it("says each goal in plain words with the gate's numbers", () => {
+    const goals = (rank: Rank) => skillsFor(rank).flatMap((s) => s.levels.map((l) => l.goal));
+    expect(goals("B")).toEqual(wording({ t: "89%", pps: "1.14", dig: "0.11", plain: "81%", best: "10", own: "2.2", answer: "2.7", app: "0.36", one: "1:19", two: "0:53" }));
+    expect(goals("A")).toEqual(wording({ t: "79%", pps: "1.44", dig: "0.15", plain: "77%", best: "12", own: "2.7", answer: "3.8", app: "0.45", one: "0:53", two: "0:36" }));
+  });
+});
+
+describe("skill status", () => {
+  it("counts a level only after the ones before it", () => {
+    const flat = skill("flat");
+    const spar = times(3, emptyProgress(), "spar", { lastingHoles: 0.5, win: 1 });
+    let status = skillStatus(flat, spar);
+    expect(status.levels.map((l) => l.passed)).toEqual([false, false, false]);
+    expect([status.current, status.done]).toEqual([0, false]);
+    expect(status.levels[0].checks[0]).toEqual({ label: "Lasting holes per 100", value: null, target: 2, progress: 0 });
+    status = skillStatus(flat, flat1(spar));
+    expect(status.levels.map((l) => l.passed)).toEqual([true, false, false]);
+    expect(status.current).toBe(1);
+    status = skillStatus(flat, flat2(flat1(spar)));
+    expect([status.levels.every((l) => l.passed), status.current, status.done]).toEqual([true, 2, true]);
+  });
+  it("counts only runs at pace for level 2", () => {
+    const slow = times(3, flat1(emptyProgress()), "flat-pace", { ...clean, pps: 1 });
+    expect(skillStatus(skill("flat"), slow).current).toBe(1);
+  });
+  it("checks spin tiers as 8 of the last 10", () => {
+    const some = times(9, emptyProgress(), "spin:hand", { accuracy: 1 });
+    const check = skillStatus(skill("vision"), some).levels[0].checks[0];
+    expect(check).toEqual({ label: "In your hand", value: 9, target: 8, progress: 0.9 });
+    expect(skillStatus(skill("vision"), vision1(emptyProgress())).current).toBe(1);
+  });
+  it("counts lost matches, but not rewound wins", () => {
+    const won = (p: Progress, n: number) => times(n, p, "spar", { win: 1 });
+    const lost = (p: Progress, n: number) => times(n, p, "spar", { win: 0 }, false);
+    const passed = (p: Progress) => skillStatus(skill("match"), p).levels.map((l) => l.passed);
+    expect(passed(lost(won(emptyProgress(), 3), 2))).toEqual([true, true]);
+    expect(passed(lost(won(emptyProgress(), 5), 3))).toEqual([true, false]);
+    const rewound = times(5, emptyProgress(), "spar", { win: 1 }, false);
+    expect(passed(rewound)).toEqual([false, false]);
+  });
+});
+
+describe("active skills", () => {
+  const view = (p: Progress) => {
+    const { active, open, locked } = activeSkills(skillsFor("B"), p);
+    return { active: ids(active), open: ids(open), locked: ids(locked) };
+  };
+  it("opens one more skill for each level 1 passed", () => {
+    expect(view(emptyProgress())).toEqual({
+      active: ["flat", "vision"], open: ["flat", "vision"], locked: ["dig", "repair", "spike", "survive"],
+    });
+    expect(view(flat1(emptyProgress())).open).toEqual(["flat", "vision", "dig"]);
+    expect(view(vision1(flat1(emptyProgress()))).open).toEqual(["flat", "vision", "dig", "repair"]);
+  });
+  it("puts the least progress first, but the last played skill before it", () => {
+    const two = vision1(flat1(emptyProgress()));
+    // Vision was played last; dig and repair are untouched.
+    expect(view(two).active).toEqual(["vision", "dig", "repair"]);
+    expect(view(add(two, "flat-pace", {})).active).toEqual(["flat", "dig", "repair"]);
+    // A match feeds several skills, so it does not say which one was played.
+    expect(view(add(two, "spar", { win: 1 })).active[0]).toBe("vision");
+  });
+  it("leaves out skills that are done", () => {
+    const p = times(3, flat2(flat1(emptyProgress())), "spar", { lastingHoles: 0.5, win: 1 });
+    expect(view(p).active).toEqual(["vision", "dig"]);
+  });
+});
+
+describe("weakest area", () => {
+  // A B player aims at A.
+  const good = { lastingHoles: 0.9, wastedT: 0.89, digPerPiece: 0.11, plainClears: 0.81, best7: 10, app: 0.36 };
+  it("is the number furthest toward the player's own rank", () => {
+    expect(weakestArea({ ...good, app: 0.33, best7: 9.2 }, "B")).toBe("spike");
+    expect(weakestArea({ ...good, app: 0.32, best7: 9.5 }, "B")).toBe("survive");
+    expect(weakestArea({ ...good, app: 0.32 }, "C")).toBe("survive");
+  });
+  it("clamps both ends", () => {
+    // Both are past the player's own rank, so the first skill in order wins.
+    expect(weakestArea({ ...good, app: 0.01, wastedT: 0.94 }, "B")).toBe("vision");
+    expect(weakestArea({ ...good, app: 9, best7: 9.9 }, "B")).toBe("spike");
+    expect(weakestArea({ ...good, lastingHoles: 1 }, "A")).toBe("flat");
+  });
+  it("is null when all are reached, and skips missing numbers", () => {
+    expect(weakestArea(good, "B")).toBeNull();
+    expect(weakestArea({}, "B")).toBeNull();
+    expect(weakestArea({ best7: 9 }, "B")).toBe("spike");
+  });
+});
