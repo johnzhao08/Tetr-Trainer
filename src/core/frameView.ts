@@ -8,6 +8,8 @@ export type FrameView = {
   active: Source["state"]["active"];
   phase: Source["phase"];
   pending: number;
+  /** Changes 20 times a second while a packet is getting ready to land. */
+  filling: number;
   second: number;
   /** The bot's placement count and life: its board changes only then. */
   botPieces: number;
@@ -19,6 +21,9 @@ export const frameView = (game: Source): FrameView => ({
   phase: game.phase,
   // Opponent attacks change the garbage meter without moving the piece.
   pending: pendingLines(game.state.incoming),
+  filling: game.state.incoming.some((entry) => entry.readyAt > game.elapsedMs)
+    ? Math.floor(game.elapsedMs / 50)
+    : -1,
   second: Math.floor(game.elapsedMs / 1000),
   botPieces: game.state.bot?.pieces ?? 0,
   botAlive: game.state.bot?.alive ?? true,
@@ -87,6 +92,7 @@ export const frameChanged = (a: FrameView, b: FrameView) =>
   a.active !== b.active ||
   a.phase !== b.phase ||
   a.pending !== b.pending ||
+  a.filling !== b.filling ||
   a.second !== b.second ||
   a.botPieces !== b.botPieces ||
   a.botAlive !== b.botAlive;

@@ -123,8 +123,15 @@ export class Game {
   listenToLocks(listener?: Game["onLock"]) {
     this.onLock = listener;
   }
+  private holdForbidden = false;
   /** True when the rules forbid hold for the whole game. */
-  noHold = false;
+  get noHold() {
+    return this.holdForbidden;
+  }
+  set noHold(on: boolean) {
+    this.holdForbidden = on;
+    this.state.canHold = !on && !this.state.usedHold;
+  }
   /** How many next pieces this mode shows; the view tells no more than that. */
   previews = 5;
   /** Checked between simulation steps; true ends the running `tick` early. */
