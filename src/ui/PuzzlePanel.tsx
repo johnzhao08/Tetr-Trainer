@@ -35,6 +35,7 @@ export function PuzzlePanel({
   hintShown,
   onHint,
   settings,
+  rush = false,
 }: {
   def: PuzzleDef;
   progress: GoalProgress;
@@ -44,6 +45,8 @@ export function PuzzlePanel({
   hintShown: boolean;
   onHint: () => void;
   settings: Settings;
+  /** No undo or retry to explain. */
+  rush?: boolean;
 }) {
   const b = settings.bindings;
   const chip = coachChip(review);
@@ -84,9 +87,12 @@ export function PuzzlePanel({
       )}
       <p className="key-help">
         {def.allowHold !== false && <>Hold <kbd>{keyLabel(b.hold)}</kbd> · </>}
-        Undo <kbd>{keyLabel(b.undo)}</kbd> · Retry <kbd>{keyLabel(b.restart)}</kbd> ·
+        {!rush && (
+          <>Undo <kbd>{keyLabel(b.undo)}</kbd> · Retry <kbd>{keyLabel(b.restart)}</kbd> · </>
+        )}
         Pause <kbd>{keyLabel(b.pause)}</kbd>
       </p>
+      {def.credit && <p className="puzzle-origin">{def.credit}</p>}
     </section>
   );
 }
