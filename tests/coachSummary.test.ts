@@ -17,7 +17,8 @@ const FACTS: Partial<Record<Fact["kind"], Fact>> = {
   topOut: { kind: "topOut", pieces: 2 },
 };
 const v = (index: number, loss: number, ...kinds: (keyof typeof FACTS)[]) =>
-  ({ index, loss, facts: kinds.map((k) => FACTS[k]!) }) as Verdict;
+  ({ index, loss, facts: kinds.map((k) => FACTS[k]!),
+    best: { score: 0, moves: Array(6).fill(null) } }) as Verdict;
 
 it("shares out the pieces that were as good as the best", () => {
   const s = summarize([v(0, 0), v(1, 0.5), v(2, 0.6), null, v(4, 3, "hole")]);
@@ -37,6 +38,9 @@ it("counts one leak once within 3 pieces, first fact only, most common first", (
 it("adds up the attack of the counted chances", () => {
   const s = summarize([v(0, 2, "payoff"), v(2, 2, "payoff"), v(8, 2, "moreAttack")]);
   expect(s.attackMissed).toBe(8);
+  // The first plan runs over pieces 1 to 6, so the chance at piece 5 is part of it.
+  const same = summarize([v(0, 2, "moreAttack"), v(4, 2, "payoff"), v(8, 2, "payoff")]);
+  expect(same.attackMissed).toBe(3 + 5);
 });
 
 it("picks up to five moments, worst first, apart, then in piece order", () => {
