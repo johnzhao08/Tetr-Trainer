@@ -72,15 +72,18 @@ export function placeText(move: LineMove, spot = OPEN): string {
 const whenAt = (at: number) =>
   at ? `on your ${ordinal(at + 1)} piece from here` : "right away";
 
+/** Names what the attack comes from when the clear itself sends much less. */
+const worthOf = ({ attack, surge, allClear }: LineMove) =>
+  attackLines(attack) +
+  (surge ? " with the Surge it releases" : allClear ? " with the all clear" : "");
+
 /**
  * The clear at move `at` of the better line, and when it comes. `more` when new
  * garbage could add to the last one.
  */
 function reach(moves: LineMove[], at: number, lead: string, more: boolean): string {
-  const surge = moves[at].surge ? " with the Surge it releases" : "";
   const least = more && at === moves.length - 1 ? " or more" : "";
-  const worth = attackLines(moves[at].attack) + surge + least;
-  return `${lead} ${aClear(moves[at])} ${whenAt(at)}, worth ${worth}.`;
+  return `${lead} ${aClear(moves[at])} ${whenAt(at)}, worth ${worthOf(moves[at])}${least}.`;
 }
 
 function keepsChain(at: number | null, best: LineMove[], more: boolean) {
@@ -155,12 +158,12 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
         `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
         fact.at
           ? reach(best, fact.at, "This reaches", more)
-          : `This clears ${aClear(best[0])} instead, worth ${attackLines(best[0].attack)}.`,
+          : `This clears ${aClear(best[0])} instead, worth ${worthOf(best[0])}.`,
       ];
     case "hole":
       return [
         `Your ${type} leaves ${fact.cells} more buried gap${plural(fact.cells)} than the better move.`,
-        "This keeps your stack cleaner. A row with a buried gap cannot clear until the gap is open again.",
+        "This keeps your stack cleaner, so its rows are easier to clear.",
       ];
     case "noFit": {
       const { types } = fact; // Always two or more.

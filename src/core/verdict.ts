@@ -80,6 +80,8 @@ const SMALL_ATTACK = 2;
 const NO_FIT = 2;
 /** A wider search that a fact has to survive. */
 const DEEP = { width: 24, moves: 24 };
+/** My own move is searched wider still: a plan passed over is a wrong claim against it. */
+const WIDE = 200;
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
@@ -348,8 +350,9 @@ function compare(
   state: Seen,
   { landing: piece, held, spin, index }: Placement,
   opts: Partial<SearchOptions>,
+  mineOpts = opts,
 ): Verdict | null {
-  const mine = scoreMove(state, { piece, held, spin }, opts);
+  const mine = scoreMove(state, { piece, held, spin }, mineOpts);
   if (!mine) return null;
   const top = searchLines(state, opts).lines[0];
   const best = top && top.score > mine.score ? top : mine;
@@ -373,9 +376,15 @@ export function judge(
 ): Verdict | null {
   const state = toSearch(view, msPerPiece);
   const first = compare(state, placement, opts);
-  if (!first?.facts.length) return first;
+  if (!first || first.loss <= SMALL_GAP) return first;
+  const again = (more: Partial<SearchOptions>) =>
+    compare(state, placement, more, { ...more, width: WIDE });
+  if (!first.facts.length) {
+    const fair = again(opts);
+    return fair && { ...fair, facts: [] };
+  }
   // Blame only what a deeper search still sees, so noise is not criticised.
-  const deep = compare(state, placement, { ...opts, ...DEEP });
+  const deep = again({ ...opts, ...DEEP });
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };

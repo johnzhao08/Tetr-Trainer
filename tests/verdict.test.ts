@@ -564,6 +564,35 @@ it("says which of two landings the player's was", () => {
     [{ tucked: true, row: null }, { tucked: false, row: null }]);
 });
 
+it("calls no attack missed that my move reaches as well", () => {
+  // The T first and then the O, or the O first: the same stack and T-spin double.
+  const rows = [...Array<string>(6).fill(".........J"), "........JJ", "J......JJJ",
+    "JJ..J.JJJJ", "JJJJJ.JJJJ"];
+  const input = view(rows, { current: "O", hold: "T", queue: ["T", "L", "I", "T", "Z"], b2b: 0 });
+  const v = judge(input, put(piece("O", 2, 1)), 500)!;
+  expect(v.facts).toEqual([]);
+  expect(v.loss).toBeLessThan(0.1);
+});
+
+it("does not overstate a loss it gives no reason for", () => {
+  for (const i of [30, 177, 178, 230]) {
+    const { input, placement } = fromMatch(i);
+    const v = judge(input, placement, 500)!;
+    const wide = scoreMove(toSearch(input, 500),
+      { piece: placement.landing, held: placement.held, spin: placement.spin }, { width: 200 })!;
+    expect(v.facts, `placement ${i}`).toEqual([]);
+    expect(v.mine.score, `placement ${i}`).toBeCloseTo(wide.score, 9);
+    expect(v.loss, `placement ${i}`).toBeLessThan(0.5);
+  }
+}, 30000);
+
+it("knows which clear empties the board", () => {
+  const input = view(["JJJJJJJJ..", "JJJJJJJJ.."], { current: "O" });
+  const [mine, best] = [put(piece("O", 0, 2)), put(piece("O", 8, 0))].map(
+    (at) => judge(input, at, 500)!.mine.moves[0].allClear);
+  expect([mine, best]).toEqual([false, true]);
+});
+
 it("gives no reason that my own plan shares", () => {
   const all = (i: number) => {
     const { input, placement } = fromMatch(i);
@@ -574,9 +603,9 @@ it("gives no reason that my own plan shares", () => {
   for (const i of [28, 106, 31, 225]) expect(kindsAt(i), `placement ${i}`).not.toContain("smallClear");
   // The plan for these ends the chain with a small clear as well.
   for (const i of [79, 249]) expect(kindsAt(i), `placement ${i}`).not.toContain("brokeB2b");
-  // Mine has a T-spin double for 4 before the plan's T-spin single for 3, but not its quad.
-  const quad = all(229).find((f) => f.kind === "smallClear");
-  expect(quad).toMatchObject({ at: 5 });
+  // Both end with a quad, so the reason is the T-spin single before it.
+  const spin = all(229).find((f) => f.kind === "smallClear");
+  expect(spin).toMatchObject({ at: 4 });
 }, 30000);
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>

@@ -109,6 +109,14 @@ it("names the Surge when that is where the attack comes from", () => {
     .toContain("a triple right away, worth 24 lines of attack with the Surge it releases.");
 });
 
+it("names the all clear when that is where the attack comes from", () => {
+  const empty = move("O", 8, { lines: 2, attack: 6, allClear: true });
+  expect(say({ kind: "payoff", at: 0, attack: 6, mine: 0 }, [O, O], [empty]).why)
+    .toContain("a double right away, worth 6 lines of attack with the all clear.");
+  expect(say({ kind: "smallClear", lines: 1, attack: 0, at: 0 }, [single], [empty]).why)
+    .toBe("This clears a double instead, worth 6 lines of attack with the all clear.");
+});
+
 it("says when new garbage could make a clear worth more", () => {
   const fact = { kind: "payoff", at: 1, attack: 4, mine: 0 } as const;
   const v = { facts: [fact], yours: { tucked: false, row: null }, mine: { moves: [O, O] },
@@ -230,6 +238,9 @@ it("explains holes and pieces with no home", () => {
     did: "After your move the O and Z have no clean spot.",
     why: "After the better move, they each have a spot that adds no new gap.",
   });
+  // A spin under the overhang clears a row whose gap is still covered.
+  expect(say({ kind: "hole", cells: 2 }, [S], [tsd]).why)
+    .toBe("This keeps your stack cleaner, so its rows are easier to clear.");
   expect(noFit("O", "S", "Z").did)
     .toBe("After your move the O, S and Z have no clean spot.");
 });
