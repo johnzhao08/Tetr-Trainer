@@ -6,6 +6,7 @@ import type { PuzzleStore } from "../core/harvest";
 import { loadPlayer, NO_PLAYER } from "../core/player";
 import type { Player } from "../core/player";
 import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
+import { keepPasses } from "../core/skills";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
 
@@ -43,7 +44,7 @@ export function readProgress(): Progress {
 /** True when the progress was written to browser storage. */
 export function writeProgress(progress: Progress): boolean {
   const s = storage();
-  return s ? saveProgress(s, progress) : false;
+  return s ? saveProgress(s, keepPasses(progress)) : false;
 }
 
 export function readTraining(): Training {
