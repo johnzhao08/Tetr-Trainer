@@ -5,7 +5,9 @@ import type { DrillDef } from "../src/core/drill";
 import { DrillSession } from "../src/core/drillSession";
 import { playStats } from "../src/core/playStats";
 import type { PlayPiece } from "../src/core/playStats";
+import { boardFromRows } from "../src/core/position";
 import { defaultSettings } from "../src/core/settings";
+import type { Action } from "../src/core/settings";
 import { playGreedy } from "./support/greedy";
 
 const piece = (over: Partial<PlayPiece> = {}): PlayPiece => ({
@@ -132,16 +134,23 @@ describe("in a drill session", () => {
     playGreedy(s, 25);
     const kept = stats(s);
     expect(kept.filter((v) => v !== undefined).length).toBeGreaterThanOrEqual(5);
-    // Three slow pieces with wasted presses, then take them back.
-    for (let i = 0; i < 3; i++) {
-      s.tick(9000);
-      for (const a of ["cw", "ccw", "hardDrop"] as const) {
-        s.keyDown(a);
-        s.keyUp(a);
-      }
-    }
-    expect(stats(s)).not.toEqual(kept);
-    for (let i = 0; i < 3; i++) s.undo();
+    const { pieces } = s.game.state;
+    // A slow T-spin double through garbage.
+    while (s.game.state.active!.type !== "T") playGreedy(s, 1);
+    s.game.state.board = boardFromRows(["...X......", "XXX...XXXX", "XXXX.XXXXX"]);
+    const press = (a: Action) => {
+      s.keyDown(a);
+      s.keyUp(a);
+    };
+    s.tick(9000);
+    expect(s.game.placeAt({ type: "T", x: 4, y: 1, rotation: 2 }, false, "full")).toBe(true);
+    // Five pieces turned for nothing and dropped leave holes that last.
+    for (let i = 0; i < 5; i++) (["cw", "ccw", "hardDrop"] as const).forEach(press);
+    playGreedy(s, 14);
+    // Every one of the seven changed, so each is seen to come back.
+    const later = stats(s);
+    ids.forEach((id, i) => expect(later[i], id).not.toBe(kept[i]));
+    while (s.game.state.pieces > pieces) s.undo();
     expect(stats(s)).toEqual(kept);
     s.restart();
     expect(stats(s).every((v) => v === undefined)).toBe(true);
