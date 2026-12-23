@@ -57,6 +57,8 @@ export type Verdict = Spot & {
   more: boolean;
   mine: Line;
   loss: number;
+  /** Attack the whole better plan makes more than mine, sure or not. */
+  missed: number;
   facts: Fact[];
 };
 
@@ -398,7 +400,8 @@ function compare(
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
-  return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
+  const missed = total(best.moves) - total(mine.moves);
+  return { ...theirs, yours, index, best: shown, more, mine, loss, missed, facts };
 }
 
 /**

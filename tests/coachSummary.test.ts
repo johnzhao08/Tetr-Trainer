@@ -1,23 +1,27 @@
 import { expect, it } from "vitest";
-import { emptyBoard, spawn } from "../src/core/board";
+import { emptyBoard, spawn, TYPES } from "../src/core/board";
 import { headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
 import { findDrill } from "../src/core/drillLookup";
 import { Game } from "../src/core/game";
-import { defaultOptions } from "../src/core/incoming";
+import type { Placement } from "../src/core/game";
+import { defaultOptions, FLAT_RAMP } from "../src/core/incoming";
 import { playerView, toSearch } from "../src/core/playerView";
+import type { PlayerView } from "../src/core/playerView";
+import { boardFromRows } from "../src/core/position";
 import { searchLines } from "../src/core/search";
 import type { LineMove } from "../src/core/search";
+import { judge } from "../src/core/verdict";
 import type { Fact, Verdict } from "../src/core/verdict";
 
 const FACTS: Partial<Record<Fact["kind"], Fact>> = {
-  wastedT: { kind: "wastedT", at: null, kept: false },
+  wastedT: { kind: "wastedT", at: 1, kept: false },
   hole: { kind: "hole", cells: 1 },
   payoff: { kind: "payoff", at: 1, attack: 6, mine: 1 },
   moreAttack: { kind: "moreAttack", attack: 5, mine: 2 },
   topOut: { kind: "topOut", pieces: 2, alive: 2 },
 };
 const v = (index: number, loss: number, ...kinds: (keyof typeof FACTS)[]) =>
-  ({ index, loss, facts: kinds.map((k) => FACTS[k]!),
+  ({ index, loss, facts: kinds.map((k) => FACTS[k]!), missed: 9,
     best: { score: 0, moves: Array(6).fill(null) } }) as Verdict;
 
 it("shares out the pieces that were as good as the best", () => {
@@ -41,6 +45,31 @@ it("adds up the attack of the counted chances", () => {
   // The first plan runs over pieces 1 to 6, so the chance at piece 5 is part of it.
   const same = summarize([v(0, 2, "moreAttack"), v(4, 2, "payoff"), v(8, 2, "payoff")]);
   expect(same.attackMissed).toBe(3 + 5);
+});
+
+it("counts only attack that my plan does not make up for later", () => {
+  const late = (index: number, missed: number) => ({ ...v(index, 2, "payoff"), missed });
+  expect(summarize([late(0, 2)]).attackMissed).toBe(2);
+  // Nothing was lost at piece 1, so the chance at piece 2 is not part of it.
+  expect(summarize([late(0, 0), v(1, 2, "payoff")]).attackMissed).toBe(5);
+  expect(summarize([late(0, -3)]).attackMissed).toBe(0);
+  // A real match-survive position: my J only puts off the same Surge.
+  const seen: PlayerView = { board: boardFromRows([".J........", ".J.I......", "JJZI......",
+    "IZZI.SSZZ.", "IZ.ISSOOZZ", "ILLL..OO.I", "OOSS....JI", ...Array<string>(3).fill("XX.XXXXXXX"),
+    ...Array<string>(6).fill("XXXXXXX.XX")]), current: "J", hold: "O", unseen: TYPES,
+    queue: ["L", "I", "T", "Z", "O"], b2b: 6, combo: -1, incoming: [], lockedAt: 600, pieces: 8,
+    openerPhase: 0, garbageCap: 8, ramp: FLAT_RAMP, canHold: true };
+  const landing = { type: "J", x: 7, y: 13, rotation: 0 } as const;
+  const verdict = judge(seen, { index: 8, landing, held: false, spin: null } as Placement, 600)!;
+  expect(verdict.facts).toEqual([{ kind: "payoff", at: 1, attack: 7, mine: 0 }]);
+  expect([verdict.missed, summarize([verdict]).attackMissed]).toEqual([0, 0]);
+});
+
+it("names the leak that cost the most when two came up as often", () => {
+  const first = (...list: Verdict[]) => summarize(list).leaks[0];
+  expect(first(v(0, 1, "hole"), v(9, 4, "payoff"))).toEqual({ kind: "payoff", count: 1 });
+  expect(first(v(0, 4, "hole"), v(9, 1, "payoff"))).toEqual({ kind: "hole", count: 1 });
+  expect(first(v(0, 1, "hole"), v(9, 9, "payoff"), v(20, 1, "hole"))).toEqual({ kind: "hole", count: 2 });
 });
 
 it("picks up to five moments, worst first, apart, then in piece order", () => {
