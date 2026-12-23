@@ -31,7 +31,7 @@ const verdict: Verdict = {
 const report = (done: number, total: number, list: Verdict[]): CoachReport =>
   ({ done, total, summary: summarize(list), views: [view] });
 const coach = (r: CoachReport) => html(createElement(CoachSummary, {
-  coach: r, onRetryFrom: noop, onPractise: () => "saved" as const,
+  coach: r, onRetryFrom: noop,
 }));
 
 it("says which piece it is reading while it works", () => {
@@ -43,7 +43,8 @@ it("says which piece it is reading while it works", () => {
 });
 
 it("says so when there is nothing to fix", () => {
-  const out = coach(report(1, 1, []));
+  const out = coach(report(1, 1, [{ ...verdict, loss: 0, facts: [] }]));
+  expect(out).toContain("No clear mistakes in this run.");
   expect(out).not.toContain("Reading piece");
   expect(out).not.toContain("What you missed");
 });
@@ -59,7 +60,7 @@ it("shows leaks and moments with both boards and the three sentences", () => {
   expect(out).toMatch(/You (used|spun) the T/);
   expect(out).toMatch(/<strong>(Put|Spin|Hold)/);
   expect(out).toContain("The best plan found plays another piece here first.");
-  for (const label of ["Show the line", "Retry from here", "Practise this later"])
+  for (const label of ["Show the line", "Retry from here"])
     expect(out).toContain(label);
 });
 
@@ -87,6 +88,8 @@ it("replaces placement quality and key moments where the coach applies", () => {
   const out = results("clean-stacking", "clean-100");
   expect(out).toContain("What you missed");
   expect(out).not.toContain("Key moments");
+  // A saved puzzle is graded by the old rules, which can reject this advice.
+  expect(out).not.toContain("Practise this later");
   expect(out).not.toContain("Placement quality");
 });
 

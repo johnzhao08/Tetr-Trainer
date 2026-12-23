@@ -21,7 +21,7 @@ export type CoachReport = {
 type Actions = {
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
-  onPractise: (index: number) => MomentResult;
+  onPractise?: (index: number) => MomentResult;
 };
 
 const PRACTISE: Record<MomentResult, string> = {
@@ -41,13 +41,15 @@ export function MomentActions({
       <button className="button" onClick={() => onRetryFrom(index)}>
         Retry from here
       </button>{" "}
-      <button
-        className="button"
-        disabled={result === "saved" || result === "none"}
-        onClick={() => setResult(onPractise(index))}
-      >
-        {result ? PRACTISE[result] : "Practise this later"}
-      </button>
+      {onPractise && (
+        <button
+          className="button"
+          disabled={result === "saved" || result === "none"}
+          onClick={() => setResult(onPractise(index))}
+        >
+          {result ? PRACTISE[result] : "Practise this later"}
+        </button>
+      )}
     </>
   );
 }

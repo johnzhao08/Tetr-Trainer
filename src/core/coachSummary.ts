@@ -75,7 +75,13 @@ const inline = (label: string) =>
 /** The top of the summary; `pieces` is how many the run placed. */
 export function headline(summary: Summary, pieces: number): string[] {
   const { judged, asGood, leaks, attackMissed } = summary;
-  if (!judged) return ["No pieces to review."];
+  if (!pieces) return ["No pieces to review."];
+  if (!judged)
+    return [
+      pieces === 1
+        ? "The 1 piece could not be checked."
+        : `None of the ${pieces} pieces could be checked.`,
+    ];
   const of =
     judged < pieces
       ? `the ${plural(judged, "piece")} checked`
