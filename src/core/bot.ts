@@ -186,11 +186,12 @@ export class Bot {
       alive: true,
       plan: null,
     };
-    this.state.nextAt = this.interval;
+    this.state.nextAt = this.dueAt(1);
     this.replan();
   }
-  private get interval() {
-    return 1000 / Math.max(0.1, this.config.pps);
+  /** When its nth piece is due. Not a running sum, so no rounding adds up. */
+  private dueAt(n: number) {
+    return (n * 1000) / Math.max(0.1, this.config.pps);
   }
   /** Open a plan for the next piece from the state as it is now. */
   replan() {
@@ -214,7 +215,7 @@ export class Bot {
           combo: s.combo,
           incoming: s.queue.map((entry) => ({ ...entry })),
           lockAt: s.nextAt,
-          msPerPiece: this.interval,
+          msPerPiece: this.dueAt(1),
           pieces: s.pieces,
           ...searchRules(this.rules),
         },
@@ -342,7 +343,7 @@ export class Bot {
         // The exact time the plan was made for, without the rounding of steps.
         s.clock = s.nextAt;
         // First, so the new plan knows when its piece is due.
-        s.nextAt += this.interval;
+        s.nextAt = this.dueAt(s.pieces + 2);
         this.place(out);
       }
     }

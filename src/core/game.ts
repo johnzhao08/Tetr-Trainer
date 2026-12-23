@@ -427,12 +427,17 @@ export class Game {
   /**
    * Move the clock. The bot plays up to that moment first, so what the player
    * does now cannot reach a placement that was due earlier, or the other way.
+   * False when it topped out on the way: the clock stops there, so that a drill
+   * can end at that moment.
    */
-  private setTime(time: number) {
-    this.time = time;
+  private setTime(time: number): boolean {
     const { bot } = this;
+    const alive = bot?.state.alive;
     for (const { lines, at } of bot?.advance(time - bot.state.clock) ?? [])
       this.state.incoming.push({ lines, readyAt: at + LEAGUE_GARBAGE_DELAY_MS });
+    const out = bot && alive && !bot.state.alive;
+    this.time = out ? Math.min(time, bot.state.clock) : time;
+    return !out;
   }
   // Pressure steps run on a persistent 60 Hz clock: frame k ends at
   // k * 1000 / 60 ms of game time, whatever the tick sizes were.
@@ -455,10 +460,10 @@ export class Game {
       }
       if (boundary > end + FRAME_EPS) {
         this.setTime(end);
-        return;
+        continue;
       }
+      if (!this.setTime(Math.max(this.time, boundary))) continue;
       this.frames++;
-      this.setTime(Math.max(this.time, boundary));
       this.pressure(FRAME_MS);
     }
   }
@@ -821,7 +826,7 @@ export class Game {
           Math.min(this.nextShift, this.nextSoft, this.dropAt),
         ),
       );
-      if (this.state.status !== "playing") return;
+      if (this.state.status !== "playing" || this.stopTick?.()) return;
       if (this.dropAt <= this.time && this.state.active) {
         this.dropAt = Infinity;
         this.lockPiece(this.state.active, { hard: true });
