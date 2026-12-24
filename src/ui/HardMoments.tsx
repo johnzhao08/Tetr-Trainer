@@ -46,7 +46,7 @@ export function FoundMoments({ moments, onStart }: { moments: readonly HardMomen
         <h2 id="moments-title">Your hard moments</h2>
         <p>
           {moments.length
-            ? "These stretches cost you most. Play them again with the same pieces and the same garbage on its way."
+            ? "These stretches cost you most. Play them again with the same pieces and as much garbage on its way."
             : "The coach found no stretch that cost you much in this match."}
         </p>
       </div>
