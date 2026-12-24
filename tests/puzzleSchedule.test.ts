@@ -93,8 +93,10 @@ describe("the saved schedule", () => {
     const store = memory([mistake("new"), mistake("old", { solved: true })]);
     const [fresh, solved] = yourPuzzles(store, [], NOW);
     expect(fresh.review).toMatchObject({ box: 0, dueAt: NOW });
-    // Only the mark is known, not the day: it counts as one solve, today.
-    expect(solved.review).toMatchObject({ box: 1, dueAt: NOW + DAY });
+    // Only the mark is known, not the day: it counts as one solve and is asked at once.
+    expect(solved.review).toMatchObject({ box: 1, dueAt: NOW });
+    expect(ids(duePuzzles([mistake("old", { solved: true })], NOW))).toEqual(["old"]);
+    expect(answered(solved, true, NOW).box).toBe(2);
     expect(yourPuzzles(store, [], NOW + 9 * DAY)).toEqual([fresh, solved]);
     expect(loadPuzzles(store)).toEqual([fresh, solved]);
   });
@@ -113,7 +115,7 @@ describe("the saved schedule", () => {
 
   it("treats a damaged schedule as none and brings an impossible date back", () => {
     const good = { box: 2, dueAt: NOW + DAY, lastResult: "correct" as const, lapses: 0 };
-    const bad = [5.5, "x", [], { ...good, box: 9 }, { ...good, dueAt: null }, { ...good, lapses: -1 }, { ...good, lastResult: 1 }];
+    const bad = [5.5, "x", [], { ...good, box: 9 }, { ...good, dueAt: null }, { ...good, lapses: -1 }, { ...good, lastResult: 1 }, { ...good, lastResult: "fail" }];
     const store = memory([mistake("ok", { review: good }), ...bad.map((review, i) => mistake(`b${i}`, { review: review as never }))]);
     const loaded = loadPuzzles(store);
     expect(loaded).toHaveLength(bad.length + 1);

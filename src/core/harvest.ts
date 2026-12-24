@@ -378,7 +378,9 @@ function puzzleFrom(value: unknown): PuzzleDef | null {
   const p = value as Record<string, unknown>;
   const pos = p.position as Record<string, unknown> | undefined;
   const goal = parseGoal(p.goal);
-  const review = parseSchedule(p.review);
+  const schedule = parseSchedule(p.review);
+  // A miss always goes back to the first box.
+  const review = schedule?.lastResult === "fail" && schedule.box > 0 ? null : schedule;
   if (![p.id, p.title, p.prompt, p.explanation].every(isStr)) return null;
   if (!Array.isArray(p.themes) || p.themes.length === 0 || !p.themes.every(isStr))
     return null;

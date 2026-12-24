@@ -35,8 +35,9 @@ export function newSitting() {
 
 function withSchedule(def: PuzzleDef, now: number): PuzzleDef {
   const { review, solved } = def;
-  // The day of an old solve is not known, so it counts as one solve today.
-  if (!review) return { ...def, review: solved ? answered(def, true, now) : reviewOf(newItem(def.id, now)) };
+  // The day of an old solve is not known: it counts as one solve, and is asked again at once.
+  if (!review)
+    return { ...def, review: solved ? { ...answered(def, true, now), dueAt: now } : reviewOf(newItem(def.id, now)) };
   // Further away than its box allows: the clock was wrong or the data is damaged.
   const latest = now + BOX_INTERVALS_MS[review.box];
   return review.dueAt > latest ? { ...def, review: { ...review, dueAt: latest } } : def;
