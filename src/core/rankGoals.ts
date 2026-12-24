@@ -63,8 +63,8 @@ export function playerRank(progress: Progress): Rank {
 const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 
 /** The drill as this player runs it: a "next" pace becomes a real target. */
-export function forPlayer(def: DrillDef, rank: Rank): DrillDef {
-  if (def.pace !== "next") return def;
+export function forPlayer(def: DrillDef, rank: Rank, atPace = false): DrillDef {
+  if (!atPace && def.pace !== "next") return def;
   const paceRank = nextRank(rank);
   return { ...def, paceRank, targetPps: benchmark(paceRank).pps };
 }

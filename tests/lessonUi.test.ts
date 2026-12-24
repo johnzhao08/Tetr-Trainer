@@ -43,10 +43,10 @@ describe("lesson wiring", () => {
     for (const n of [1, 2, 3, 4]) expect(html).toContain(`aria-label="Board ${n}"`);
     expect(html.replace(/<!-- -->/g, "")).toContain("(1 of 2)");
   });
-  it("shows lesson cards inside the matching stage", () => {
+  it("shows lesson cards under the matching stage", () => {
     const html = renderToString(
       createElement(StageList, {
-        progress: emptyProgress(), recommendedId: "tsd", onDrill: () => {}, onVision: () => {}, onLesson: () => {}, onDecision: () => {}, onHandling: () => {},
+        progress: emptyProgress(), onDrill: () => {}, onVision: () => {}, onLesson: () => {}, onDecision: () => {}, onHandling: () => {},
       }),
     );
     expect(html).toContain("Structures");

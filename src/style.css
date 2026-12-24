@@ -1177,16 +1177,9 @@ kbd {
 .level-stage { font-size: 16px; font-weight: 600; margin: 4px 0; }
 .level-detail { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 4px 0 10px; }
 .level-card .dials { margin: 14px 0 0; }
-.stage-list { list-style: none; margin: 0 0 36px; padding: 0; display: grid; gap: 10px; }
-.stage { border: 1px solid var(--border); border-radius: 6px; padding: 0 14px; }
-.stage.recommended { border-color: var(--accent); background: #c5f28c0a; }
-.stage summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; cursor: pointer; }
-.stage[open] summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
-.stage-name { font-weight: 600; font-size: 15px; }
-.stage-progress { color: var(--muted); font-size: 12px; margin-left: auto; }
-.stage-state { color: var(--accent); }
+.stage-list { list-style: none; margin: 0; padding: 0; }
+.stage h3 { font-size: 15px; margin: 16px 0 4px; }
 .stage-focus { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
-.stage .gate-list { margin-bottom: 14px; }
 .drill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 10px; padding-bottom: 14px; }
 .drill-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: #181c22; cursor: pointer; }
 .drill-card:hover { border-color: #ffffff40; background: #20242b; }
@@ -1483,153 +1476,6 @@ time {
 .home-layout {
   padding-top: 28px;
 }
-.home-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-bottom: 40px;
-}
-.next-session {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 28px;
-  border: 1px solid #c5f28c55;
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, #c5f28c0d, #c5f28c00 60%),
-    var(--surface);
-  box-shadow: var(--shadow);
-}
-.home-layout .next-session h2 {
-  order: 1;
-  margin: 0;
-  font-size: clamp(26px, 3.4vw, 36px);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  color: var(--text-strong);
-  text-wrap: balance;
-}
-.stage-track {
-  order: 0;
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.stage-track li {
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  border: 1px solid var(--border-strong);
-  background: var(--well);
-}
-.stage-track li.passed {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.stage-track li.current {
-  border-color: var(--accent);
-  background: #c5f28c30;
-}
-.next-stage {
-  order: 2;
-  font-size: 13px;
-  color: var(--muted);
-}
-.next-stage strong {
-  color: var(--text);
-  font-weight: 600;
-}
-.rank-band {
-  display: inline-block;
-  margin-left: 2px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: #ffffff10;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-.next-summary {
-  order: 3;
-  max-width: 60ch;
-  font-size: 15px;
-  line-height: 1.55;
-}
-.next-session .drill-gates {
-  order: 4;
-  max-width: 520px;
-}
-.hero-actions {
-  order: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-.hero-side {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  gap: 16px;
-}
-.freeplay-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.home-layout .freeplay-panel h2 {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: -0.02em;
-}
-.freeplay-panel p {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
-  margin-bottom: auto;
-  padding-bottom: 8px;
-}
-.status-panel {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-.status-panel p {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px 18px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.status-panel p + p {
-  border-left: 1px solid var(--border);
-}
-.status-panel strong,
-.status-panel .due {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text);
-  text-align: left;
-  padding: 0;
-}
-.status-panel .due {
-  color: var(--warn);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.tabs-anchor {
-  scroll-margin-top: 12px;
-}
 .home-tabs {
   display: flex;
   gap: 4px;
@@ -1731,18 +1577,6 @@ time {
 .drill-card > strong {
   color: var(--text-strong);
 }
-.stage {
-  background: var(--surface);
-  border-radius: var(--radius-lg);
-}
-.stage summary {
-  min-height: 48px;
-  padding: 12px 2px;
-}
-.stage.recommended {
-  border-color: #c5f28c66;
-  background: var(--surface);
-}
 .drill-gates .gate-head {
   font-size: 13px;
 }
@@ -1752,30 +1586,9 @@ time {
 .data-section {
   margin-top: 8px;
 }
-@media (max-width: 860px) {
-  .home-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hero-side {
-    grid-template-rows: auto;
-  }
-}
 @media (max-width: 560px) {
   .home-layout {
     padding-top: 16px;
-  }
-  .home-hero {
-    gap: 12px;
-    margin-bottom: 28px;
-  }
-  .next-session {
-    padding: 20px;
-  }
-  .freeplay-panel {
-    padding: 20px;
-  }
-  .hero-actions .button.primary {
-    flex: 1 1 100%;
   }
   .home-tabs {
     margin-inline: -16px;
@@ -2016,3 +1829,26 @@ time {
 .spin-missed { display: grid; gap: 8px; list-style: none; margin: 8px 0 16px; padding: 0; }
 .spin-missed li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .spin-missed .mini-board { width: 80px; flex-shrink: 0; }
+
+/* Skills home */
+.rank-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 20px; }
+.rank-bar p { margin-right: auto; font-size: 15px; color: var(--text-strong); }
+.rank-bar select { min-height: 36px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.skill-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; font-size: 14px; line-height: 1.5; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.skill-card h3 { margin: 0; font-size: 20px; letter-spacing: -0.02em; color: var(--text-strong); }
+.skill-grid.small h3 { font-size: 16px; }
+.skill-card p { margin: 0; }
+.skill-blurb, .skill-level, .skill-rows, .later-list span { color: var(--muted); font-size: 13px; }
+.skill-rows { list-style: none; margin: auto 0 0; padding: 4px 0; display: grid; gap: 8px; }
+.skill-card .button { align-self: flex-start; }
+.skills-done { margin: 0 0 16px; }
+.later-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.later-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.later-list button { margin-left: auto; min-height: 36px; }
+.more-drills { margin-bottom: 36px; }
+.more-drills summary { min-height: 44px; cursor: pointer; }
+.more-drills summary h2 { display: inline; }
+.results-head > .button { align-self: flex-start; justify-self: start; }
+.rank-bar select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+

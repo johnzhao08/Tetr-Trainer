@@ -3,7 +3,7 @@ import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { keepResult, loadPuzzleStore, reconcileHarvest } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
-import { loadPlayer, NO_PLAYER } from "../core/player";
+import { loadPlayer, NO_PLAYER, savePlayer } from "../core/player";
 import type { Player } from "../core/player";
 import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
 import { keepPasses } from "../core/skills";
@@ -62,6 +62,12 @@ export function writeTraining(training: Training): boolean {
 export function readPlayer(): Player {
   const s = storage();
   return s ? loadPlayer(s) : NO_PLAYER;
+}
+
+/** True when the player was written to browser storage. */
+export function writePlayer(player: Player): boolean {
+  const s = storage();
+  return s ? savePlayer(s, player) : false;
 }
 
 /** The stored puzzles and processed session ids, for backups. */

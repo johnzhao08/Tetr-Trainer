@@ -5,7 +5,11 @@ import { findDrill } from "../core/drillLookup";
 import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
 import type { Rank } from "../core/curriculum";
-import { forPlayer, playerRank } from "../core/rankGoals";
+import { chosenRank } from "../core/player";
+import type { Player } from "../core/player";
+import { forPlayer } from "../core/rankGoals";
+import { levelFor, playsAtPace } from "../core/skills";
+import type { Start } from "../core/skills";
 import { createRun, finishRun } from "../core/drillRun";
 import { saveCoachMoment } from "../core/coachMoment";
 import { coachable } from "../core/coachSummary";
@@ -35,14 +39,18 @@ const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 export function DrillScreen({
   id,
+  player,
   settings,
   onDrill,
+  onStart,
   onHome,
 }: {
   id: string;
+  player: Player;
   settings: Settings;
   /** Opens another drill, carrying the settings this screen ended with. */
   onDrill?: (id: string, settings: Settings) => void;
+  onStart?: (start: Start, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const found = findDrill(id);
@@ -51,12 +59,18 @@ export function DrillScreen({
   const [current, setCurrent] = useState(settings);
   const [dialog, setDialog] = useState(false);
   const raw = found?.drill;
-  // Fixed during a run; a retry looks again, since the last run may have moved it.
-  const [rank, setRank] = useState(() => playerRank(readProgress()));
+  // The rank, and whether the level needs the pacer. Fixed during a run; the
+  // next one looks again, since the last run may have moved them.
+  const look = () => {
+    const progress = readProgress();
+    const rank = chosenRank(player, progress);
+    return { rank, atPace: playsAtPace(rank, progress, id) };
+  };
+  const [{ rank, atPace }, setNow] = useState(look);
   // Calibrate once per rank so the intro and the runs share one bot.
   const drill = useMemo(
-    () => raw && calibrateDrill(forPlayer(raw, rank), readProgress()),
-    [raw, rank],
+    () => raw && calibrateDrill(forPlayer(raw, rank, atPace), readProgress()),
+    [raw, rank, atPace],
   );
   if (!found || !drill) return null;
   const { stage } = found;
@@ -74,6 +88,7 @@ export function DrillScreen({
             def={drill}
             stage={stage}
             progress={readProgress()}
+            rank={rank}
             active={!dialog}
             onStart={() => setAttempt(1)}
           />
@@ -103,10 +118,17 @@ export function DrillScreen({
           settings={current}
           onSettingsChange={setCurrent}
           onRetry={() => {
-            setRank(playerRank(readProgress()));
+            setNow(look());
             setAttempt((n) => n + 1);
           }}
           onNext={onDrill}
+          onStart={(to, next) => {
+            if (to.kind !== "drill" || to.id !== id) return onStart?.(to, next);
+            // The next level of this drill: back to the intro, which explains it.
+            setCurrent(next);
+            setNow(look());
+            setAttempt(0);
+          }}
           onHome={onHome}
         />
       )}
@@ -122,6 +144,7 @@ function DrillRun({
   onSettingsChange,
   onRetry,
   onNext,
+  onStart,
   onHome,
 }: {
   def: DrillDef;
@@ -131,8 +154,13 @@ function DrillRun({
   onSettingsChange: (settings: Settings) => void;
   onRetry: () => void;
   onNext?: (id: string, settings: Settings) => void;
+  onStart?: (start: Start, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
+  const [goal] = useState(() => {
+    const found = levelFor(rank, readProgress(), def.id);
+    return found?.skill.levels[found.index].goal;
+  });
   const [run] = useState(() =>
     createRun(def, newSeed(), initial),
   );
@@ -198,7 +226,7 @@ function DrillRun({
       <ModuleHeader title={def.title} onHome={() => onHome(settings)} onSettings={openSettings} />
       {playing ? (
         <main className="drill-layout drill-run">
-          <DrillGoal session={session} state={state} stage={stage} />
+          <DrillGoal session={session} state={state} stage={stage} goal={goal} />
           <section className="drill-play drill-with-queue" aria-label={def.title}>
             <div className="arena">
               <div className="hold-slot">
@@ -272,6 +300,7 @@ function DrillRun({
           onRetryFrom={retryFrom}
           onPractise={practise}
           onNext={onNext && ((id) => onNext(id, settings))}
+          onStart={onStart && ((start) => onStart(start, settings))}
           onHome={() => onHome(settings)}
         />
       ) : null}

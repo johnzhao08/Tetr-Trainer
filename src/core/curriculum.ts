@@ -329,7 +329,7 @@ const versusBot: DrillDef = {
 };
 const spar: DrillDef = {
   id: "spar",
-  title: "Spar",
+  title: "Full match",
   summary: "One game against a bot at your own rank and pace.",
   why: "TETR.IO's bots set their speed from your league stats so sparring stays just within reach. This bot uses the search engine built for the coach and trained on real matches, at your recent freeplay PPS plus 5 percent and the rank closest to your PPS and APP. Ranks B to X+ were measured against real league matches; D and C are judged.",
   how: [

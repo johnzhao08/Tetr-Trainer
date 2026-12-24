@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 export const HOME_TABS = [
-  { id: "curriculum", label: "Curriculum" },
+  { id: "skills", label: "Skills" },
   { id: "puzzles", label: "Puzzles" },
   { id: "progress", label: "Progress" },
   { id: "library", label: "Library" },

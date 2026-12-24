@@ -54,12 +54,12 @@ function goalText(gates: Gate[]): string {
   const [{ drillId, metric, target, over, minPps, failedAs }] = gates;
   const match = drillId === "spar";
   if (metric === "win")
-    return over === "best" ? 'Win a "Spar" match against the bot'
-      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} "Spar" matches against the bot`;
+    return over === "best" ? "Win a full match against the bot"
+      : `Win ${Math.round(target * over.recent)} of your last ${over.recent} full matches against the bot`;
   const text = gates.map((g) => PHRASES[g.metric]!(g.target)).join(" and ");
   // Slower runs are left out of the average.
   const speed = minPps === undefined ? "" : ` at ${minPps} or more pieces per second`;
-  const runs = match ? '"Spar" matches' : failedAs === undefined ? "finished runs" : "runs";
+  const runs = match ? "full matches" : failedAs === undefined ? "finished runs" : "runs";
   const span = over === "best" ? "in one run" : `averaged over your last ${over.recent} ${runs}`;
   const fails = failedAs === undefined ? "" : `. A run that fails counts as ${failedAs}${failedAs ? "x" : ""}`;
   // Such as wasted T pieces in a match that ended before the first one.
@@ -197,6 +197,34 @@ export function skillStatus(skill: Skill, progress: Progress): SkillStatus {
   });
   const first = levels.findIndex((l) => !l.passed);
   return { levels, current: first < 0 ? levels.length - 1 : first, done: first < 0 };
+}
+
+/** What starting a level opens: for spin tiers, the first one not passed. */
+export function startFor(level: SkillLevel, progress: Progress): Start {
+  if (!("tiers" in level)) return level.start;
+  const tier = level.tiers.find((id) => !tierStatus(progress, id).passed);
+  return { kind: "spin", tier: tier ?? level.tiers[0] };
+}
+
+/**
+ * The skill level a run of this drill belongs to: the first one using the drill
+ * that `progress` (without that run) has not passed. A match is "Full match".
+ */
+export function levelFor(rank: Rank, progress: Progress, drillId: string) {
+  const uses = (l: SkillLevel) => l.start.kind === "drill" && l.start.id === drillId;
+  const all = skillsFor(rank);
+  const skill = drillId === "spar" ? all.find((s) => s.id === "match") : all.find((s) => s.levels.some(uses));
+  if (!skill) return null;
+  const { levels } = skillStatus(skill, progress);
+  const using = skill.levels.flatMap((l, i) => (uses(l) ? [i] : []));
+  return { skill, index: using.find((i) => !levels[i].passed) ?? using[using.length - 1] };
+}
+
+/** Whether the next run of this drill counts for a level with a speed to reach, and so needs the pacer. */
+export function playsAtPace(rank: Rank, progress: Progress, drillId: string): boolean {
+  const found = levelFor(rank, progress, drillId);
+  const level = found?.skill.levels[found.index];
+  return !!level && "gates" in level && level.gates.some((g) => g.minPps !== undefined);
 }
 
 /** How far along the skill is, 0 to 1. */

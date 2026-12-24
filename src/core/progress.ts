@@ -594,7 +594,7 @@ export type Gate = {
   requireZero?: MetricId[];
   // Matches that were lost (`win` saved as 0) count too, not only completed runs.
   countLosses?: boolean;
-  // What a run that failed counts as. Without it, failed runs are left out.
+  // A run that was not completed counts with this value, unless it was assisted.
   failedAs?: number;
 };
 export type GateStatus = {
@@ -607,29 +607,31 @@ export type GateStatus = {
 const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
-// Gates count completed sessions, plus lost matches or failed runs when asked. A
-// recent-N gate has no value until N qualifying sessions exist.
-export function evaluateGate(p: Progress, gate: Gate): GateStatus {
-  const { minPps, failedAs } = gate;
-  const { recent } = gate.over === "best" ? {} : gate.over;
-  const saved = sessionsFor(p, gate.drillId).filter((s) => !recent || !s.old);
-  const runs = saved.map((s) =>
-    s.completed || failedAs === undefined
-      ? s
-      : { ...s, completed: true, metrics: { ...s.metrics, [gate.metric]: failedAs } },
-  );
-  const eligible = runs.filter(
+/**
+ * The runs a gate counts, newest first: completed ones, plus lost matches and
+ * failed runs when asked.
+ */
+export function gateValues(p: Progress, gate: Gate): number[] {
+  const { failedAs, minPps } = gate;
+  const failed = (s: SessionRecord) => failedAs !== undefined && !s.completed && !s.assisted;
+  const eligible = sessionsFor(p, gate.drillId).filter(
     (s) =>
-      (s.completed || (gate.countLosses && s.metrics.win === 0)) &&
+      (gate.over === "best" || !s.old) &&
+      (s.completed || failed(s) || (gate.countLosses && s.metrics.win === 0)) &&
       (minPps === undefined ||
         (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&
       (gate.requireZero ?? []).every((m) => s.metrics[m] === 0),
   );
-  const values = pick(eligible, gate.metric, false);
+  return eligible.flatMap((s) => (failed(s) ? [failedAs!] : pick([s], gate.metric, false)));
+}
+
+/** A recent-N gate has no value until N qualifying sessions exist. */
+export function evaluateGate(p: Progress, gate: Gate): GateStatus {
+  const values = gateValues(p, gate);
   let value: number | null;
-  if (recent === undefined) value = bestOf(values, gate.metric, gate.better);
+  if (gate.over === "best") value = bestOf(values, gate.metric, gate.better);
   else {
-    const n = Math.max(1, Math.floor(recent));
+    const n = Math.max(1, Math.floor(gate.over.recent));
     value = values.length >= n ? averageOf(values.slice(0, n)) : null;
   }
   if (value === null) return { gate, value, met: false, progress: 0 };
