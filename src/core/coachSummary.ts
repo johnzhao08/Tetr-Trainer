@@ -25,6 +25,9 @@ export type Summary = {
   moments: Verdict[];
 };
 
+/** A summary without the placements, so that several can be added up. */
+export type Totals = Omit<Summary, "moments">;
+
 /** The rules of these drills forbid some of what the coach would advise. */
 export const coachable = (def: DrillDef) => !def.noHold && scoredOn(def) !== "rules";
 
@@ -73,7 +76,7 @@ export const inline = (label: string) =>
   /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
 
 /** The top of the summary; `pieces` is how many the run placed. */
-export function headline(summary: Summary, pieces: number): string[] {
+export function headline(summary: Totals, pieces: number): string[] {
   const { judged, asGood, leaks, attackMissed } = summary;
   if (!pieces) return ["No pieces to review."];
   if (!judged)
