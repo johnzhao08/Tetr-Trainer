@@ -27,7 +27,7 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
     // Loaded here, so the replay engine is not part of the first page load.
     const { MatchReview } = await import("../core/matchReview");
     const match = new MatchReview(replay.file, player);
-    return { ...replay, id: newSessionId(), match, picked: match.firstJudged() };
+    return { ...replay, id: newSessionId(), match, picked: match.firstJudged(), counted: true };
   } catch {
     return { error: NO_ENGINE };
   }

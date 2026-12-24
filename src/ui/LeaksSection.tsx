@@ -63,7 +63,7 @@ export function LeaksSection({ history, progress, rank, now, onStart }: {
       {judged < ENOUGH ? (
         <p className="step-note">
           The coach needs {ENOUGH} checked pieces from the last 7 days. It has {judged} so far.
-          Play a drill or open a replay, and stay there until the coach has read it.
+          Play a drill or open a replay of this week, and stay there until the coach has read it.
         </p>
       ) : leaks.length === 0 ? (
         <p>No clear leaks in the last {judged} pieces checked.</p>

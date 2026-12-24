@@ -96,7 +96,7 @@ function MatchView({ replay, onCount, ...picking }: Picking & { replay: OpenRepl
     <>
       <label className="checkbox-row">
         <input type="checkbox" checked={replay.counted} onChange={(e) => onCount(e.target.checked)} />
-        These are my games. Count them in Your leaks, on the day I played them.
+        These are my games. Count them in Your leaks, on the day I played them. It looks at the last 4 weeks.
       </label>
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       <section className="level-section" aria-labelledby="picked-round">

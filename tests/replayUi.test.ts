@@ -46,6 +46,8 @@ describe("opening a file", () => {
     // Each player's puzzles have names of their own.
     const [a, b] = await Promise.all(file.players.map((who) => startReview(two, who)));
     expect((a as OpenReplay).id).not.toBe((b as OpenReplay).id);
+    // Leaving out the games of one says nothing about those of the other.
+    expect(await startReview({ ...two, counted: false }, file.players[0])).toMatchObject({ counted: true });
   });
 });
 
@@ -118,6 +120,7 @@ describe("the review", () => {
     expect(screen(open(file, null))).not.toContain("Your leaks");
     const box = (counted: boolean) =>
       /<input type="checkbox"[^>]*>/.exec(screen({ ...open(file, threeRounds()), counted }))![0];
+    expect(screen(open(file, threeRounds()))).toContain("last 4 weeks");
     expect([box(true).includes("checked"), box(false).includes("checked")]).toEqual([true, false]);
   });
 
