@@ -344,6 +344,24 @@ const spar: DrillDef = {
   primary: "win",
   metrics: ["win", "app", "pps", "cancelled", "lastingHoles", "wastedT", "digPerPiece", "plainClears", "best7"],
 };
+const versusDigger: DrillDef = {
+  id: "versus-digger",
+  title: "Against a downstacker",
+  summary: "One game against a bot that digs all the time and sends small, scattered attacks.",
+  why: "Some players live off garbage. In 300 real matches, the 15% who dig most for their rank clear about 40% more garbage per piece than the middle, and more of their attacks are only 1 or 2 lines, each with a hole of its own. Rounds against them run longer. This bot plays like that at your rank.",
+  how: [
+    "Do not try to out-dig it. X+ players who beat heavy diggers dug no more than those who lost, but made 10% more attack per piece.",
+    "Clear with spins and quads. Winners used a plain single, double or triple for 32% of their clears, losers for 42%.",
+    "Stay low. Its attacks are small, but there is always a next one with another hole.",
+    "Win by topping it out within six minutes; a timeout is not a win.",
+  ],
+  // Placeholder like in `spar`, but for the style.
+  options: { ...LEAGUE_PRESSURE, garbageMessiness: 1, bot: { seed: 1, pps: 1, rank: "B", style: "dig" } },
+  calibrated: true,
+  end: { opponentKO: true, timeMs: 360000 },
+  primary: "win",
+  metrics: ["win", "app", "pps", "digPerPiece", "plainClears", "cancelled", "lastingHoles"],
+};
 const cancelOrSend: DrillDef = {
   id: "cancel-or-send",
   title: "Cancel or send",
@@ -458,7 +476,7 @@ export const STAGES: readonly Stage[] = [
     title: "Pressure",
     rankBand: "SS-U",
     focus: "Keep efficiency while under attack and at speed.",
-    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, cancelOrSend, appPace20],
+    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, versusDigger, cancelOrSend, appPace20],
     gates: [
       // Report: surviving two minutes at APP 0.5 against a 30 APM attacker.
       { drillId: "under-fire", metric: "app", target: 0.5, over: "best" },
