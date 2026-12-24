@@ -116,18 +116,6 @@ function leftInBag(order: readonly Tetromino[]): readonly Tetromino[] {
   return bag.length < TYPES.length ? TYPES.filter((t) => !bag.includes(t)) : TYPES;
 }
 
-/**
- * What the bag can still deal, as the player could count it at the start of a
- * turn: `placed` lists the pieces locked so far, `previews` those shown next.
- */
-export const unseenAfter = (
-  placed: Placed,
-  current: Tetromino,
-  hold: Tetromino | null,
-  previews: Tetromino[],
-  held = false,
-) => leftInBag(dealtOrder([...placed, { type: current, held }], hold, previews));
-
 /** What the game's mode shows and allows. */
 type Mode = { noHold: boolean; previews: number; runEnd?: RunEnd };
 
@@ -184,6 +172,7 @@ function viewOf(
   const previews = queue.slice(0, mode.previews);
   // Pieces added by hand break the bags, so then nothing can be counted.
   const total = placed.length + 1 + (hold ? 1 : 0) + queue.length;
+  const order = dealtOrder([...placed, { type: current, held }], hold, previews);
   const { board, b2b, combo, pieces } = state;
   const { openerPhase, garbageCap } = options;
   const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
@@ -192,7 +181,7 @@ function viewOf(
     ...turn,
     ...{ board, b2b, combo, pieces, openerPhase, garbageCap },
     queue: previews,
-    unseen: total === state.dealt ? unseenAfter(placed, current, hold, previews, held) : TYPES,
+    unseen: total === state.dealt ? leftInBag(order) : TYPES,
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
     ramp: { garbageMultiplier, garbageIncrease, garbageMarginMs },

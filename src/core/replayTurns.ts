@@ -7,11 +7,10 @@
 import { Engine } from "@haelp/teto/engine";
 import type { EngineInitializeParams, LockRes, Mino } from "@haelp/teto/engine";
 import type { Spin } from "./attack";
-import { cells, emptyBoard } from "./board";
+import { cells, emptyBoard, TYPES } from "./board";
 import type { Board, Cell, Piece, Rotation, Tetromino } from "./board";
 import type { Placement } from "./game";
 import type { Incoming } from "./incoming";
-import { unseenAfter } from "./playerView";
 import type { PlayerView } from "./playerView";
 import { playable } from "./replayFile";
 import type { ReplayEvent, ReplayFile, ReplayGame } from "./replayFile";
@@ -20,6 +19,10 @@ export type ReplayTurn = { view: PlayerView; placement: Placement };
 export type PlayedGame = { turns: ReplayTurn[] };
 
 const FRAME_MS = 1000 / 60;
+const PREVIEWS = 5;
+// Far more than any real round has: the most in 300 league matches is 771 pieces and 165 attacks.
+const MAX_PIECES = 5000;
+const MAX_ATTACKS = 1000;
 
 /** A game option, or what TETR.IO uses when the file leaves it out. */
 const option = ({ options }: ReplayGame) => <T extends string | number | boolean>(name: string, otherwise: T): T =>
@@ -42,7 +45,8 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
       spinBonuses: get("spinbonuses", "all-mini+"),
       stock: 0,
     },
-    queue: { minLength: 10, seed, type: get("bagtype", "7-bag") },
+    // Enough to look past the previews to the end of the bag.
+    queue: { minLength: 21, seed, type: get("bagtype", "7-bag") },
     garbage: {
       bombs: get("usebombs", false),
       cap: {
@@ -93,8 +97,9 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
         hardDrop: get("allow_harddrop", true),
         spin180: get("allow180", true),
         hold: get("display_hold", true),
-        retry: get("can_retry", false),
-        undo: get("can_undo", false),
+        // Whoever used these played another game than the one that counts.
+        retry: false,
+        undo: false,
       },
       infiniteHold: get("infinite_hold", false),
       movement: {
@@ -169,13 +174,19 @@ function confirmations(events: readonly ReplayEvent[]) {
   return at;
 }
 
-/** Every turn, and whether the player held once more before the game was over. */
-function play(game: ReplayGame, playedAt: string): { turns: ReplayTurn[]; heldLast: boolean } {
+type Played = {
+  turns: ReplayTurn[];
+  /** The player held once more before the game was over. */
+  heldLast: boolean;
+  /** The board at the end. */
+  board: Board;
+};
+
+function play(game: ReplayGame, playedAt: string): Played {
   const get = option(game);
   const engine = new Engine(engineConfig(game, playedAt));
   if (get("no_szo", false)) skipHardStart(engine);
   const speed = get("garbagespeed", 20);
-  const previews = get("nextcount", 5);
   const confirmedAt = confirmations(game.events);
   const end = game.events.at(-1)!.frame;
   const goal = game.options.objective_type === "lines" ? get("objective_count", 40) : undefined;
@@ -190,62 +201,74 @@ function play(game: ReplayGame, playedAt: string): { turns: ReplayTurn[]; heldLa
     },
   };
   const turns: ReplayTurn[] = [];
-  const placed: { type: Tetromino; held: boolean }[] = [];
   let lines = 0;
+  let received = 0;
+  // Keys since the last lock, but for those of this frame.
+  let keys = 0;
 
-  // Copies, since the engine keeps changing its own.
-  const waiting = () => engine.garbageQueue.queue.map((packet) => ({ ...packet }));
-  const turn = (current: Mino, queue: Mino[]) => ({
-    board: boardOf(engine),
-    current: typeOf(current),
-    hold: engine.held ? typeOf(engine.held) : null,
-    queue: queue.slice(0, previews).map(typeOf),
-    b2b: engine.stats.b2b,
-    combo: engine.stats.combo,
-    waiting: waiting(),
-    held: false,
-  });
-  let now = turn(engine.falling.symbol, engine.queue.slice());
+  /** What the player sees when `current` comes, with `coming` after it. */
+  const turn = (current: Mino, coming: Mino[], placed: number) => {
+    const hold = engine.held ? typeOf(engine.held) : null;
+    const dealt = placed + 1 + Number(hold !== null) + PREVIEWS;
+    const rest = coming.slice(PREVIEWS, PREVIEWS + TYPES.length - (dealt % TYPES.length)).map(typeOf);
+    return {
+      board: boardOf(engine),
+      current: typeOf(current),
+      hold,
+      queue: coming.slice(0, PREVIEWS).map(typeOf),
+      unseen: TYPES.filter((type) => rest.includes(type)),
+      b2b: engine.stats.b2b,
+      combo: engine.stats.combo,
+      // Copies, since the engine keeps changing its own.
+      waiting: engine.garbageQueue.queue.map((packet) => ({ ...packet })),
+      held: false,
+    };
+  };
+  let now = turn(engine.falling.symbol, engine.queue.slice(), 0);
   // Set between the lock of a piece and the report of it: a key that is still
   // down can hold the next piece in that time.
   let next: typeof now | null = null;
   let landing: Piece | null = null;
-  const refresh = () => {
-    now.waiting = waiting();
-  };
-  engine.events.on("garbage.receive", refresh);
-  engine.events.on("garbage.confirm", refresh);
+  engine.events.on("garbage.receive", ({ amount }) => {
+    if (++received > MAX_ATTACKS) throw new Error("Too much garbage");
+    // None is left when an attack on its way out cancelled it.
+    if (amount > 0) now.waiting.push({ ...engine.garbageQueue.queue.at(-1)! });
+  });
   engine.events.on("falling.new", ({ isHold }) => {
     if (isHold) (next ?? now).held = true;
   });
   engine.events.on("falling.lock.pre", () => {
     landing = pieceOf(engine);
-    next = turn(engine.queue[0], engine.queue.slice(1));
+    next = turn(engine.queue[0], engine.queue.slice(1), turns.length + 1);
   });
   engine.events.on("falling.lock", (lock) => {
-    const { waiting: packets, held, ...seen } = now;
-    const lockedAt = engine.frame * FRAME_MS;
+    if (turns.length === MAX_PIECES) throw new Error("Too many pieces");
+    const { waiting, held, ...seen } = now;
+    // A piece that locks by itself does so at the end of a frame, before the next one counts.
+    const dropped = lock.keysPresses.at(-1) === "hardDrop";
+    const lockedAt = (dropped ? engine.frame : engine.frame - 1) * FRAME_MS;
     // One the round ended before is not ready until after that.
-    const incoming = packets.map(({ amount, gameid, cid }): Incoming => ({
+    const incoming = waiting.map(({ amount, gameid, cid }): Incoming => ({
       lines: amount,
       readyAt: ((confirmedAt.get(packetId(gameid, cid)) ?? end) + speed) * FRAME_MS,
     }));
     const view: PlayerView = {
       ...seen,
       ...rules,
-      unseen: unseenAfter(placed, seen.current, seen.hold, seen.queue),
       incoming,
       lockedAt,
       pieces: turns.length,
       ...(goal !== undefined && { ends: { lines: goal - lines } }),
     };
+    keys += lock.keysPresses.length;
     const placement: Placement = {
       index: turns.length,
       type: landing!.type,
       landing: landing!,
       atMs: lockedAt,
-      keys: lock.keysPresses.length,
-      optimalKeys: 0,
+      keys,
+      // The fewest it could take is not worked out here.
+      optimalKeys: keys,
       cleared: lock.lines,
       garbageCleared: lock.garbageCleared,
       spin: SPINS[lock.spin],
@@ -256,31 +279,50 @@ function play(game: ReplayGame, playedAt: string): { turns: ReplayTurn[]; heldLa
       ...(lock.lines > 0 && engine.board.perfectClear && { allClear: true as const }),
     };
     turns.push({ view, placement });
-    placed.push({ type: placement.type, held });
     lines += lock.lines;
+    keys = 0;
     now = next!;
     next = null;
   });
   const frames = byFrame(game.events);
-  while (engine.frame < frames.length && !engine.toppedOut)
-    engine.tick(frames[engine.frame] as Parameters<Engine["tick"]>[0]);
-  return { turns, heldLast: now.held };
+  while (engine.frame < frames.length && !engine.toppedOut) {
+    const { keys: left } = engine.tick(frames[engine.frame] as Parameters<Engine["tick"]>[0]);
+    keys += left.length; // On its own line: a lock during the tick sets `keys` back.
+  }
+  return { turns, heldLast: now.held, board: boardOf(engine) };
 }
 
+/** Whether a round ended on the board in its file, for files that have it, top row first. */
+function endsOn(board: Board, events: readonly ReplayEvent[]): boolean {
+  const stored = (events.at(-1)!.data as { game?: { board?: unknown } } | undefined)?.game?.board;
+  if (!Array.isArray(stored)) return true;
+  const rows = [...stored].reverse() as unknown[][];
+  return board.every((row, y) => row.every((cell, x) => Boolean(rows[y]?.[x]) === (cell !== null)));
+}
+
+const CLEARS = [/singles$/, /doubles$/, /triples$/, /quads$/];
+
 /** Whether the turns add up to what TETR.IO counted when it was played. */
-function matches({ stats, opponents }: ReplayGame, { turns, heldLast }: ReturnType<typeof play>) {
-  const sum = (of: (placement: Placement) => number) => total(turns.map((t) => of(t.placement)));
+function matches({ stats, won, opponents, events }: ReplayGame, { turns, heldLast, board }: Played) {
+  const placements = turns.map((t) => t.placement);
+  const sum = (of: (placement: Placement) => number) => total(placements.map(of));
   const garbage = (stats?.garbage ?? {}) as Record<string, unknown>;
+  const clears = Object.entries((stats?.clears ?? {}) as Record<string, number>);
   const pairs = [
     [stats?.piecesplaced, turns.length],
     [stats?.lines, sum((p) => p.cleared)],
     [stats?.holds, sum((p) => Number(p.held)) + Number(heldLast)],
+    // With and without a spin together, as a file has those apart.
+    ...CLEARS.map((name, i) => [
+      total(clears.filter(([kind]) => name.test(kind)).map(([, count]) => count)),
+      sum((p) => Number(p.cleared === i + 1)),
+    ]),
     // Solo runs count no attack.
-    ...(opponents.length
+    ...(won !== null || opponents.length
       ? [[garbage.attack, sum((p) => p.attack)], [garbage.cleared, sum((p) => p.garbageCleared)]]
       : []),
   ];
-  return pairs.every(([counted, found]) => counted === found);
+  return pairs.every(([counted, found]) => counted === found) && endsOn(board, events);
 }
 
 const NOT_EXACT = "This one could not be replayed exactly, so the coach leaves it out.";
