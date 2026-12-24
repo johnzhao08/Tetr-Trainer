@@ -6,13 +6,15 @@
 // T of the next diagram on the page, or of the step the text describes.
 // tests/openerCards.test.ts checks every spin and its attack in the engine.
 //
-// Pieces are the middle values of 300 real TETRA LEAGUE matches, B to X+
-// (December 2026, 5,591 starts): 805 start with a full T-spin single, double and
-// triple, 543 with three doubles.
+// Every picture with a piece shows whole bags, so it is a multiple of 7. Real players
+// spin at the same pieces, but for the double after the triple: that one comes at
+// piece 25. Middle values of 300 TETRA LEAGUE matches, B to X+ (December 2026,
+// 5,591 starts): 805 start with a T-spin single, double and triple, 543 with
+// three doubles.
 
 export type OpenerStep = {
-  /** How many pieces they have placed with this one. */
-  piece: number;
+  /** Pieces placed, the T of the picture included. Left out for a pattern that keeps coming back. */
+  piece?: number;
   /** Top-down rows. */
   rows: readonly string[];
   /** Null for a bag that sends nothing. */
@@ -50,7 +52,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
         spin: { lines: 3, attack: 7 },
       },
       {
-        piece: 25, // Diagram 8, one way to go on.
+        piece: 28, // Diagram 8, one way to go on.
         rows: [".......S.I", ".......SSI", "......LLSI", "OOZZ***LXI", "OOXZZ*JLXX", "XXX...JXXX", "XX...JJXXX", "XXX.XXXXXX"],
         spin: { lines: 2, attack: 5 },
       },
@@ -60,7 +62,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "After the double there is a narrow shaft near one side with a step in it. The triple goes there.",
     ],
     answer: [
-      "Get ready for pieces 21 to 25, when the triple and the next double come right after each other. Below U rank about 11 lines came in that bag. Keep your stack low until then, and hold back an attack to cancel with.",
+      "Get ready for the triple at piece 21 or 22. The next double often comes before its bag is finished, around piece 25. Below U rank about 11 lines came between pieces 22 and 28. Keep your stack low until then, and hold back an attack to cancel with.",
       "Keep sending. In 65 such rounds below U rank, those who won had made 15 lines and cleared 5 garbage rows by the opponent's 35th piece, those who lost 12 and 2.",
     ],
     source: { title: "Hard Drop: SDPC Spin", url: "https://harddrop.com/wiki/SDPC_Spin" },
@@ -113,14 +115,14 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
         spin: { lines: 2, attack: 5 },
       },
       {
-        piece: 21, // Diagram 3, "Basics": the top 8 of its 16 rows.
+        // Diagram 3, "Basics": the top 8 of its 16 rows, so no piece to go with it.
         rows: ["L.........", "L.........", "LL........", "S***ZXXXXX", "SS*ZZXXXXX", "LS.ZJXXXXX", "L...JXXXXX", "LL.JJXXXXX"],
         spin: { lines: 2, attack: 5 },
       },
     ],
     spot: [
       "The third column from one side stays open from the first bag on.",
-      "L and S pieces take turns in the two columns beside it, or J and Z when it is mirrored.",
+      "From the third bag on, L and S pieces take turns in the two columns beside it, or J and Z when it is mirrored.",
     ],
     answer: [
       "Do not wait for it to end. It has no spike and no pause: 4 or 5 lines every 7 pieces, as long as the T pieces come.",

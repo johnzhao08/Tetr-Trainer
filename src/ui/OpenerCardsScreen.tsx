@@ -13,7 +13,7 @@ const SPINS = ["", "Single", "Double", "Triple"];
 const DRILLS = ["survive-opener", "versus-tspinner"];
 
 const attackText = ({ piece, spin }: OpenerStep) =>
-  `Piece ${piece}: ${spin ? `T-spin ${SPINS[spin.lines]}, ${plural(spin.attack, "line")}` : "no attack"}`;
+  `${piece ? `Piece ${piece}` : "Later"}: ${spin ? `T-spin ${SPINS[spin.lines]}, ${plural(spin.attack, "line")}` : "no attack"}`;
 
 function Card({ card }: { card: OpenerCard }) {
   return (
@@ -21,9 +21,9 @@ function Card({ card }: { card: OpenerCard }) {
       <h2 id={card.id}>{card.name}</h2>
       <p>{card.also}</p>
       <div className="opener-steps">
-        {card.steps.map((step) => (
-          <figure key={step.piece}>
-            <MiniBoard rows={step.rows} label={`${card.name}, board at piece ${step.piece}`} />
+        {card.steps.map((step, i) => (
+          <figure key={i}>
+            <MiniBoard rows={step.rows} label={`${card.name}, board ${i + 1} of ${card.steps.length}`} />
             <figcaption>{attackText(step)}</figcaption>
           </figure>
         ))}

@@ -60,10 +60,21 @@ describe("the cards of openers to expect", () => {
     }
   });
 
-  it("goes forward in time", () => {
+  it("holds as many cells as the pieces it names leave behind, so no picture is dated too early", () => {
+    for (const card of OPENER_CARDS) {
+      let cleared = 0;
+      for (const { rows, piece, spin, name } of steps(card)) {
+        const filled = rows.join("").replaceAll(".", "").length;
+        if (piece) expect(filled, name).toBe(4 * piece - 10 * cleared);
+        cleared += spin?.lines ?? 0;
+      }
+    }
+  });
+
+  it("goes forward in time, and leaves out the piece only for a pattern at the end", () => {
     for (const { steps } of OPENER_CARDS) {
-      const pieces = steps.map((s) => s.piece);
-      expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
+      const pieces = steps.map((s) => s.piece ?? Infinity);
+      expect(pieces.slice(0, -1).every((n, i) => n < pieces[i + 1])).toBe(true);
     }
   });
 });
@@ -78,8 +89,10 @@ describe("the page", () => {
   it("shows every step with its attack in words, and offers both drills", () => {
     for (const card of OPENER_CARDS) {
       expect(html).toContain(card.name);
-      for (const { spin, piece } of card.steps)
-        expect(html).toContain(spin ? `Piece ${piece}: T-spin ${NAMES[spin.lines]}, ${spin.attack} lines` : `Piece ${piece}: no attack`);
+      for (const { spin, piece } of card.steps) {
+        const when = piece ? `Piece ${piece}` : "Later";
+        expect(html).toContain(spin ? `${when}: T-spin ${NAMES[spin.lines]}, ${spin.attack} lines` : `${when}: no attack`);
+      }
     }
     for (const id of ["survive-opener", "versus-tspinner"]) expect(html).toContain(`Start ${findDrill(id)!.drill.title}`);
   });
