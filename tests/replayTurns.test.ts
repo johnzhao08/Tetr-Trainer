@@ -98,6 +98,29 @@ describe("playing a replay", () => {
     expect(ready).toBeGreaterThan(10);
   });
 
+  it("knows when garbage on its way over is ready, once it was confirmed", () => {
+    const FRAME = 1000 / 60;
+    let unconfirmed = 0;
+    for (const { game, played } of rounds) {
+      const confirmed = game.events
+        .filter(({ type, data }) => type === "ige" && (data as { type: string }).type === "interaction_confirm")
+        .map(({ frame }) => (frame + 20) * FRAME);
+      const end = game.events.at(-1)!.frame;
+      for (const { view } of played.turns)
+        for (const { readyAt } of view.incoming)
+          // One the round ended before was not ready in it.
+          if (!confirmed.includes(readyAt)) {
+            expect(readyAt).toBeGreaterThanOrEqual((end + 20) * FRAME);
+            unconfirmed++;
+          }
+    }
+    // Arrived at frame 618, locked at 622, confirmed at 629.
+    const { view } = rounds[1].played.turns[23];
+    expect(view.lockedAt).toBeCloseTo(622 * FRAME);
+    expect(view.incoming.at(-1)!.readyAt).toBeCloseTo(649 * FRAME);
+    expect(unconfirmed).toBeLessThan(5);
+  });
+
   it("knows the rules of the mode", () => {
     const [{ view }] = rounds[0].played.turns;
     expect(view).toMatchObject({ openerPhase: 14, garbageCap: 8, canHold: true, pieces: 0, b2b: -1, combo: -1 });

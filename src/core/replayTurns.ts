@@ -20,8 +20,6 @@ export type ReplayTurn = { view: PlayerView; placement: Placement };
 export type PlayedGame = { turns: ReplayTurn[] };
 
 const FRAME_MS = 1000 / 60;
-/** What the client shows unless a file says otherwise. */
-const PREVIEWS = 5;
 
 /** A game option, or what TETR.IO uses when the file leaves it out. */
 const option = ({ options }: ReplayGame) => <T extends string | number | boolean>(name: string, otherwise: T): T =>
@@ -157,13 +155,28 @@ function byFrame(events: readonly ReplayEvent[]): ReplayEvent[][] {
   return frames;
 }
 
+const packetId = (sender: unknown, number: unknown) => `${sender}:${number}`;
+
+/** The frame each attack was confirmed at; only then does its delay begin. */
+function confirmations(events: readonly ReplayEvent[]) {
+  const at = new Map<string, number>();
+  for (const { frame, type, data } of events) {
+    if (type !== "ige") continue;
+    const ige = data as { type?: string; data?: { gameid?: unknown; iid?: unknown } };
+    if (ige.type === "interaction_confirm") at.set(packetId(ige.data?.gameid, ige.data?.iid), frame);
+  }
+  return at;
+}
+
 /** Every turn, and whether the player held once more before the game was over. */
 function play(game: ReplayGame, playedAt: string): { turns: ReplayTurn[]; heldLast: boolean } {
   const get = option(game);
   const engine = new Engine(engineConfig(game, playedAt));
   if (get("no_szo", false)) skipHardStart(engine);
   const speed = get("garbagespeed", 20);
-  const previews = Math.min(PREVIEWS, get("nextcount", PREVIEWS));
+  const previews = get("nextcount", 5);
+  const confirmedAt = confirmations(game.events);
+  const end = game.events.at(-1)!.frame;
   const goal = game.options.objective_type === "lines" ? get("objective_count", 40) : undefined;
   const rules = {
     canHold: true,
@@ -211,10 +224,10 @@ function play(game: ReplayGame, playedAt: string): { turns: ReplayTurn[]; heldLa
   engine.events.on("falling.lock", (lock) => {
     const { waiting: packets, held, ...seen } = now;
     const lockedAt = engine.frame * FRAME_MS;
-    // A packet not confirmed yet is still on its way over.
-    const incoming = packets.map(({ amount, confirmed, frame }): Incoming => ({
+    // One the round ended before is not ready until after that.
+    const incoming = packets.map(({ amount, gameid, cid }): Incoming => ({
       lines: amount,
-      readyAt: ((confirmed ? frame : engine.frame) + speed) * FRAME_MS,
+      readyAt: ((confirmedAt.get(packetId(gameid, cid)) ?? end) + speed) * FRAME_MS,
     }));
     const view: PlayerView = {
       ...seen,
