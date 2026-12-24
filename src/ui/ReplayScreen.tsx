@@ -39,7 +39,7 @@ function useCounted({ file, counted }: OpenReplay, match: MatchReview) {
   const read = done === total;
   useEffect(() => {
     if (!counted) writeReview(replayId(file), null);
-    else if (read) writeReview(replayId(file), replayReview(match.total(), file, Date.now()));
+    else if (read) writeReview(replayId(file), replayReview(match.total(), file, Date.now(), match.play()));
   }, [file, match, counted, read]);
 }
 
@@ -109,11 +109,12 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
     <>
       <label className="checkbox-row">
         <input type="checkbox" checked={replay.counted} onChange={(e) => onCount(e.target.checked)} />
-        These are my games. Count them in Your leaks, on the day I played them. It looks at the last 4 weeks.
+        These are my games. Count them in Your leaks and in Speed and finesse, on the day I played them.
+        Both are on the Progress tab and look at the last 4 weeks.
       </label>
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       {sprint && <SprintSection {...sprint} rank={rank} />}
-      {!solo && <SpeedSection play={match.play()} rank={rank} estimate={match.rank()} onStart={onStart} />}
+      {!solo && <SpeedSection play={match.play()} rank={rank} onStart={onStart} />}
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}

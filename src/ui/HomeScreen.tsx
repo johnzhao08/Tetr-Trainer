@@ -22,6 +22,7 @@ import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
 import { SkillsPanel } from "./SkillsPanel";
+import { MatchSpeed } from "./SpeedSection";
 import { StageList } from "./StageList";
 import { TrendsSection } from "./TrendsSection";
 import { useNow } from "./useNow";
@@ -128,6 +129,7 @@ export function HomeScreen({
                   now={now}
                   onStart={onStart}
                 />
+                <MatchSpeed history={readCoachHistory()} rank={player.rank} now={now} onStart={onStart} />
                 <TrendsSection progress={progress} />
               </>
             )}

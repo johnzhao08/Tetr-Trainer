@@ -137,8 +137,8 @@ describe("the review", () => {
 });
 
 describe("speed and finesse", () => {
-  const speed = (play: PlayTotals, rank: Rank | null = null, estimate: Rank = "A") =>
-    html(createElement(SpeedSection, { play, rank, estimate, onStart: noop }));
+  const speed = (play: PlayTotals, rank: Rank | null = null) =>
+    html(createElement(SpeedSection, { play, rank, onStart: noop }));
   const part = (pieces: number, ms: number, clean: number) => ({ pieces, ms: pieces * ms, clean, attack: 0, dug: 0 });
   const play = { ...noPlay(), calm: part(100, 500, 90), dig: part(60, 1000, 48) };
 
@@ -153,7 +153,7 @@ describe("speed and finesse", () => {
   });
 
   it("goes by the match when no rank was picked, and says so", () => {
-    expect(speed(play)).toContain("looks like A rank");
+    expect(speed({ ...play, calm: { ...part(100, 500, 90), attack: 50 } })).toContain("looks like A rank");
     expect(speed(play, "SS")).not.toContain("looks like");
     expect(speed(play, "SS")).toContain("U rank");
   });
