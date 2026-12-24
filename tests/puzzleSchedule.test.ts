@@ -91,19 +91,19 @@ describe("the schedule of a puzzle", () => {
 describe("the saved schedule", () => {
   it("starts when the puzzle is first loaded and then stands still", () => {
     const store = memory([mistake("new"), mistake("old", { solved: true })]);
-    const [fresh, solved] = yourPuzzles(store, [], NOW);
+    const [fresh, solved] = yourPuzzles(store, NOW);
     expect(fresh.review).toMatchObject({ box: 0, dueAt: NOW });
     // Only the mark is known, not the day: it counts as one solve and is asked at once.
     expect(solved.review).toMatchObject({ box: 1, dueAt: NOW });
     expect(ids(duePuzzles([mistake("old", { solved: true })], NOW))).toEqual(["old"]);
     expect(answered(solved, true, NOW).box).toBe(2);
-    expect(yourPuzzles(store, [], NOW + 9 * DAY)).toEqual([fresh, solved]);
+    expect(yourPuzzles(store, NOW + 9 * DAY)).toEqual([fresh, solved]);
     expect(loadPuzzles(store)).toEqual([fresh, solved]);
   });
 
   it("keeps an answer, and the mark alone for a later try", () => {
     const store = memory([mistake("a"), mistake("b")]);
-    const [def] = yourPuzzles(store, [], NOW);
+    const [def] = yourPuzzles(store, NOW);
     const review = answered(def, false, NOW);
     expect(keepResult(store, def, "failed", review)).toBe(true);
     expect(loadPuzzles(store)[0]).toMatchObject({ id: "a", review });

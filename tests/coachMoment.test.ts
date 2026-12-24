@@ -390,7 +390,7 @@ describe("a saved coach moment", () => {
       position: { ...def.position, combo: i + 1 } })));
     const seen = new Set<string>();
     for (let round = 0; round < 3; round++)
-      for (const p of duePuzzles(yourPuzzles(store, [], round), round).slice(0, SET_SIZE)) {
+      for (const p of duePuzzles(yourPuzzles(store, round), round).slice(0, SET_SIZE)) {
         seen.add(p.id);
         keepResult(store, p, "solved", answered(p, true, round));
       }

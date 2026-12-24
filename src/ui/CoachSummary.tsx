@@ -33,10 +33,12 @@ const PRACTISE: Record<MomentResult, string> = {
 
 export function MomentActions({
   index,
+  kept = false,
   onRetryFrom,
   onPractise,
-}: Actions & { index: number }) {
-  const [result, setResult] = useState<MomentResult>();
+}: Actions & { index: number; kept?: boolean }) {
+  const [chosen, setResult] = useState<MomentResult>();
+  const result = kept ? "saved" : chosen;
   return (
     <>
       <button className="button" onClick={() => onRetryFrom(index)}>
@@ -86,8 +88,9 @@ export function LineViewer({ view, line }: { view: PlayerView; line: Line }) {
 function Moment({
   verdict,
   view,
+  kept,
   ...actions
-}: Partial<Actions> & { verdict: Verdict; view: PlayerView }) {
+}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
   const { onRetryFrom, onPractise } = actions;
@@ -120,6 +123,7 @@ function Moment({
       {onRetryFrom && onPractise && (
         <MomentActions
           index={verdict.index}
+          kept={kept}
           onRetryFrom={onRetryFrom}
           onPractise={onPractise}
         />
@@ -136,11 +140,14 @@ function Moment({
 export function CoachSummary({
   coach,
   rank,
+  kept = [],
   ...actions
 }: Partial<Actions> & {
   coach: CoachReport;
   /** The player's rank; the run is set beside the one above it. */
   rank?: Rank;
+  /** Placements that are saved as puzzles already. */
+  kept?: readonly number[];
 }) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
@@ -170,7 +177,7 @@ export function CoachSummary({
       )}
       <ul className="coach-moments">
         {summary.moments.map((v) => (
-          <Moment key={v.index} verdict={v} view={views[v.index]} {...actions} />
+          <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} {...actions} />
         ))}
       </ul>
     </section>
