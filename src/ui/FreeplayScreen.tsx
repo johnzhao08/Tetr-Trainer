@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionRecord } from "../core/progress";
 import {
   freeplaySession,
+  lastActivityAt,
   markPeeked,
   markUndone,
   readSavePref,
@@ -10,6 +11,7 @@ import {
   wasUndone,
   writeSavePref,
 } from "./freeplaySave";
+import { reviewLog } from "../core/coachHistory";
 import { followGame } from "../core/coachLog";
 import type { CoachLog } from "../core/coachLog";
 import { calibrateBot } from "../core/calibrate";
@@ -26,7 +28,7 @@ import type { Pressure } from "./FreeplayStats";
 import { CoachSummary } from "./CoachSummary";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readPlayer, readProgress } from "./progressStorage";
+import { readPlayer, readProgress, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -91,13 +93,26 @@ export function FreeplayScreen({
   // render so it can still be saved after a restart has wiped the game.
   const latest = useRef<SessionRecord | null>(null);
   const saveOn = useRef(saveGames);
+  // The game the coach's log is about, for the same reason.
+  const reviewed = useRef({ id: "", at: 0, peeked: false });
+  const saveReview = useCallback(() => {
+    const { id, at, peeked } = reviewed.current;
+    writeReview(id, peeked ? null : reviewLog(coachLog, { id, at, source: { kind: "freeplay" } }));
+  }, [coachLog]);
   const flush = useCallback(() => {
     if (saveOn.current) saveFreeplayRecord(latest.current);
-  }, []);
+    saveReview();
+  }, [saveReview]);
   useEffect(() => {
     saveOn.current = saveGames;
     latest.current = freeplaySession(session);
+    const id = `freeplay-${session.state.seed}`;
+    reviewed.current = { id, at: lastActivityAt(session), peeked: wasPeeked(session) };
   });
+  const readAll = state.status === "over" && coach.report.done === coach.report.total;
+  useEffect(() => {
+    if (readAll) saveReview();
+  }, [readAll, saveReview]);
   // A new seed means a restart: the cleanup saves the game that just ended.
   useEffect(() => {
     window.addEventListener("pagehide", flush);
@@ -391,7 +406,7 @@ export function FreeplayScreen({
               <p className="options-note">
                 {saveGames
                   ? "Games of 40+ pieces are saved when you restart or leave."
-                  : "Freeplay is not saved unless you turn this on."}
+                  : "Your games are not saved unless you turn this on. The coach only keeps count of your mistakes."}
               </p>
             </section>
             {showStats && (
