@@ -46,7 +46,7 @@ describe("supported first bags", () => {
           const d = openerFor(def, mirror);
           expect([...supportedBags(d, instant)].sort(), d.id).toEqual([...solveBags(d, instant)].sort());
         }
-  }, 60_000);
+  });
 });
 
 describe("mirror", () => {
