@@ -1,6 +1,6 @@
 // From a file the player picked to a review of their games.
 import type { MatchReview } from "../core/matchReview";
-import { readReplay } from "../core/replayFile";
+import { MAX_SIZE, readReplay } from "../core/replayFile";
 import type { ReplayFile, ReplayPlayer } from "../core/replayFile";
 import { newSessionId } from "./sessionId";
 
@@ -15,8 +15,6 @@ export type OpenReplay = {
 };
 
 type Opened = Promise<OpenReplay | { error: string }>;
-
-export const MAX_BYTES = 20 * 1024 * 1024;
 
 const TOO_BIG = "This file is over 20 MB, far more than a replay takes. Choose a .ttrm or .ttr file.";
 const UNREADABLE = "This file could not be read. Try to choose it again.";
@@ -35,7 +33,7 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
 
 /** With one player the review starts at once; otherwise they say who they are first. */
 export async function openFile(picked: Pick<File, "size" | "text">): Opened {
-  if (picked.size > MAX_BYTES) return { error: TOO_BIG };
+  if (picked.size > MAX_SIZE) return { error: TOO_BIG };
   const source = await picked.text().catch(() => null);
   const file = source === null ? { error: UNREADABLE } : readReplay(source);
   if ("error" in file) return file;

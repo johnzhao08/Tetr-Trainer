@@ -3,10 +3,11 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "../src/App";
 import { MatchReview } from "../src/core/matchReview";
+import { MAX_SIZE } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
 import type { Verdict } from "../src/core/verdict";
 import { MomentActions } from "../src/ui/CoachSummary";
-import { MAX_BYTES, openFile, startReview } from "../src/ui/openReplay";
+import { openFile, startReview } from "../src/ui/openReplay";
 import type { OpenReplay } from "../src/ui/openReplay";
 import { ReplayScreen } from "../src/ui/ReplayScreen";
 import { MATCH as file, replayText, SOLO, threeRounds } from "./support/replays";
@@ -29,7 +30,7 @@ describe("opening a file", () => {
   it("says why a file cannot be used, and does not read one that is too big", async () => {
     const gone = () => Promise.reject(new Error("gone"));
     for (const [size, text, why] of [
-      [MAX_BYTES + 1, gone, "20 MB"],
+      [MAX_SIZE + 1, gone, "20 MB"],
       [2, gone, "could not be read"],
       [2, () => Promise.resolve("{}"), "not a TETR.IO replay"],
     ] as const)
