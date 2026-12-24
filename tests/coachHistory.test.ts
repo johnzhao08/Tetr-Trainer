@@ -54,7 +54,9 @@ describe("coach history store", () => {
   it("keeps the good entries of a damaged store", () => {
     const good = [entry("a", { source: { kind: "drill", id: "flat-stack" } }), entry("b", { source: { kind: "replay" } })];
     const bad = [null, 7, {}, entry("", {}), entry("c", { judged: -1 }), entry("d", { at: NaN }), entry("e", { asGood: 101 }),
-      entry("f", { source: { kind: "drill" } as never }), entry("g", { leaks: { hole: "x" } as never }), entry("h", { leaks: null as never })];
+      entry("f", { source: { kind: "drill" } as never }), entry("g", { leaks: { hole: "x" } as never }), entry("h", { leaks: null as never }),
+      // More mistakes than pieces.
+      entry("a", { leaks: { hole: 101 } }), entry("i", { leaks: { hole: 1e308 } }), entry("j", { judged: 1e308 })];
     const raw = JSON.stringify({ version: 1, entries: [bad[0], good[0], ...bad.slice(1), good[1]] });
     expect(loadHistory({ getItem: () => raw }).entries).toEqual(good);
     // A kind of leak that no longer exists costs only itself.
@@ -117,6 +119,11 @@ describe("leaks over time", () => {
         { kind: "wastedT", now: 0, before: 1.5 }],
     });
     expect(leakText(report.leaks[0])).toBe("Garbage holes covered: 3 per 100 pieces, 5 before");
+  });
+
+  it("leaves out runs dated in the future, as after a wrong clock", () => {
+    const soon = entry("soon", { at: NOW + 60_000 });
+    expect(leakReport(history(soon, entry("far", { at: NOW + 300 * DAY })), NOW).judged).toBe(100);
   });
 
   it("needs 100 pieces on a side before it speaks of it", () => {

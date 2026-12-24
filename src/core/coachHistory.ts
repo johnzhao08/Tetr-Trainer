@@ -47,7 +47,7 @@ export function addEntry(history: CoachHistory, entry: HistoryEntry): CoachHisto
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-const isCount = (v: unknown): v is number => isAmount(v) && Number.isInteger(v);
+const isCount = (v: unknown): v is number => isAmount(v) && Number.isSafeInteger(v);
 
 function parseSource(value: unknown): Source | null {
   if (!isObject(value)) return null;
@@ -66,7 +66,7 @@ function parseEntry(value: unknown): HistoryEntry | null {
   for (const kind of KINDS) {
     const count = value.leaks[kind];
     if (count === undefined) continue;
-    if (!isCount(count)) return null;
+    if (!isCount(count) || count > judged) return null;
     leaks[kind] = count;
   }
   return { id, at, source, judged, asGood, leaks, attackMissed };
@@ -104,7 +104,10 @@ export function keepReview(
   return history.entries.every((e) => e.id !== id) || saveHistory(storage, removeEntry(history, id));
 }
 
-/** The pieces read so far as an entry; null when they are too few. */
+/**
+ * The pieces read so far as an entry; null when they are too few. Of a long
+ * freeplay game that is the last 300, all that its log keeps.
+ */
 export function reviewLog(log: CoachLog, run: Pick<HistoryEntry, "id" | "at" | "source">): HistoryEntry | null {
   const { judged, asGood, leaks, attackMissed } = summarize(log.entries.map((e) => e.verdict ?? null));
   if (judged < MIN_JUDGED) return null;
@@ -137,7 +140,8 @@ export type LeakReport = {
 };
 
 export function leakReport({ entries }: CoachHistory, now: number): LeakReport {
-  const recent = entries.filter((e) => e.at > now - 7 * DAY);
+  // A day of slack, since `now` may be older than the last run.
+  const recent = entries.filter((e) => e.at > now - 7 * DAY && e.at < now + DAY);
   const older = entries.filter((e) => e.at > now - 28 * DAY && e.at <= now - 7 * DAY);
   const pieces = (list: HistoryEntry[]) => list.reduce((sum, e) => sum + e.judged, 0);
   const [judged, earlier] = [pieces(recent), pieces(older)];
