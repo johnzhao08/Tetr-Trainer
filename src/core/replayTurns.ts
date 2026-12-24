@@ -27,15 +27,10 @@ const MAX_ATTACKS = 1000;
 /** Attacks on their way at a lock, for all locks together; a real round has 46 on average. */
 const MAX_WAITING = 20_000;
 
-/** How keys repeat and pieces drop, where a file leaves it out. */
-const HANDLING = {
-  arr: 0, das: 6, dcd: 0, sdf: 41, safelock: false, cancel: false, may20g: true, irs: "tap", ihs: "tap",
-};
-
 /** `playable` has made sure that the game has these rules, so the file is not asked again. */
 function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParams {
   const rules = rulesFor(game);
-  const { seed, handling, stride } = game.options;
+  const { seed, stride } = game.options;
   const config = {
     board: { width: rules.boardwidth, height: rules.boardheight, buffer: 20 },
     kickTable: rules.kickset,
@@ -61,7 +56,7 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
       multiplier: { value: rules.garbagemultiplier, increase: rules.garbageincrease, marginTime: rules.garbagemargin },
     },
     gravity: { value: rules.g, increase: rules.gincrease, marginTime: rules.gmargin },
-    handling: { ...HANDLING, ...(handling as object) },
+    handling: game.handling,
     b2b: { chaining: false, charging: { at: rules.b2bcharge_at, base: rules.b2bcharge_base } },
     pc: { b2b: rules.allclear_b2b, garbage: rules.allclear_garbage },
     misc: {
@@ -118,17 +113,13 @@ function byFrame(events: readonly ReplayEvent[]): ReplayEvent[][] {
   return frames;
 }
 
-const packetId = (sender: unknown, number: unknown) => `${sender}:${number}`;
+const packetId = (sender: number, number: number) => `${sender}:${number}`;
 
 /** The frame each attack was confirmed at; only then does its delay begin. */
 function confirmations(events: readonly ReplayEvent[]) {
   const at = new Map<string, number>();
-  for (const { frame, type, data } of events) {
-    if (type !== "ige") continue;
-    const { type: step, data: packet } = data as { type?: string; data?: Record<string, unknown> };
-    if (step === "interaction_confirm" && packet?.type === "garbage")
-      at.set(packetId(packet.gameid, packet.iid), frame);
-  }
+  for (const { frame, type, data } of events)
+    if (type === "ige" && data.type === "interaction_confirm") at.set(packetId(data.data.gameid, data.data.iid), frame);
   return at;
 }
 
@@ -197,7 +188,8 @@ function play(game: ReplayGame, playedAt: string): Played {
     if (amount > 0) now.waiting.push({ ...engine.garbageQueue.queue.at(-1)! });
   });
   engine.events.on("falling.new", ({ isHold }) => {
-    if (isHold) (next ?? now).held = true;
+    // TETR.IO does not count a hold that ends the round, because the piece has no room.
+    if (isHold && !engine.toppedOut) (next ?? now).held = true;
   });
   engine.events.on("falling.lock.pre", () => {
     landing = pieceOf(engine);
@@ -260,36 +252,28 @@ function play(game: ReplayGame, playedAt: string): Played {
   return { turns, heldLast: now.held, board: boardOf(engine), attack };
 }
 
-/** Whether a round ended on the board in its file, for files that have it, top row first. */
-function endsOn(board: Board, events: readonly ReplayEvent[]): boolean {
-  const stored = (events.at(-1)!.data as { game?: { board?: unknown } } | undefined)?.game?.board;
-  if (!Array.isArray(stored)) return true;
-  const rows = [...stored].reverse() as unknown[][];
-  return board.every((row, y) => row.every((cell, x) => Boolean(rows[y]?.[x]) === (cell !== null)));
-}
-
-const CLEARS = [/singles$/, /doubles$/, /triples$/, /quads$/];
+const CLEARS = ["singles", "doubles", "triples", "quads"];
 
 /** Whether the turns add up to what TETR.IO counted when it was played. */
 function matches(game: ReplayGame, { turns, heldLast, board, attack }: Played) {
-  const { stats, events } = game;
+  const { stats, endsOn } = game;
   const placements = turns.map((t) => t.placement);
   const sum = (of: (placement: Placement) => number) => total(placements.map(of));
   const garbage = (stats?.garbage ?? {}) as Record<string, unknown>;
-  const clears = Object.entries((stats?.clears ?? {}) as Record<string, number>);
+  const clears = (stats?.clears ?? {}) as Record<string, unknown>;
+  // With and without a spin together, as a file has those apart.
+  const counted = (kind: string) =>
+    total(["", "tspin", "minitspin"].map((spin) => clears[spin + kind]).filter((n) => typeof n === "number"));
   const pairs = [
     [stats?.piecesplaced, turns.length],
     [stats?.lines, sum((p) => p.cleared)],
     [stats?.holds, sum((p) => Number(p.held)) + Number(heldLast)],
-    // With and without a spin together, as a file has those apart.
-    ...CLEARS.map((name, i) => [
-      total(clears.filter(([kind]) => name.test(kind)).map(([, count]) => count)),
-      sum((p) => Number(p.cleared === i + 1)),
-    ]),
+    ...CLEARS.map((kind, i) => [counted(kind), sum((p) => Number(p.cleared === i + 1))]),
     // Solo runs count no attack.
     ...(isMatch(game) ? [[garbage.attack, attack], [garbage.cleared, sum((p) => p.garbageCleared)]] : []),
   ];
-  return pairs.every(([counted, found]) => counted === found) && endsOn(board, events);
+  const sameBoard = !endsOn || board.every((row, y) => row.every((cell, x) => Boolean(endsOn[y]?.[x]) === (cell !== null)));
+  return sameBoard && pairs.every(([said, found]) => said === found);
 }
 
 const NOT_EXACT = "This one could not be replayed exactly, so the coach leaves it out.";
