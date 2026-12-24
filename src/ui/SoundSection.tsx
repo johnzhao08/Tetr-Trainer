@@ -1,35 +1,26 @@
 import { SOUND_LIMITS } from "../core/settings";
 import type { Sounds } from "../core/settings";
 
+type Props = { sounds: Sounds; onChange: (sounds: Sounds) => void };
+
 /** The volume and mute rows of the settings dialog. */
-export function SoundSection({
-  sounds,
-  onChange,
-}: {
-  sounds: Sounds;
-  onChange: (sounds: Sounds) => void;
-}) {
-  const [min, max] = SOUND_LIMITS.volume;
+export function SoundSection({ sounds, onChange }: Props) {
   return (
     <section aria-labelledby="sound-title">
       <h3 id="sound-title">Sound</h3>
       <div className="setting-row">
         <label htmlFor="sound-volume">
           <strong>Volume</strong>
-          <span>Moves, locks, clears and garbage.</span>
         </label>
         <div className="number-control">
           <input
             id="sound-volume"
             type="range"
-            min={min}
-            max={max}
-            step={1}
+            min={SOUND_LIMITS.volume[0]}
+            max={SOUND_LIMITS.volume[1]}
             value={sounds.volume}
             disabled={sounds.muted}
-            onChange={(event) =>
-              onChange({ ...sounds, volume: Number(event.currentTarget.value) })
-            }
+            onChange={(e) => onChange({ ...sounds, volume: Number(e.currentTarget.value) })}
           />
           <output htmlFor="sound-volume">{sounds.volume}</output>
         </div>
@@ -39,12 +30,9 @@ export function SoundSection({
           id="sound-muted"
           type="checkbox"
           checked={sounds.muted}
-          onChange={(event) => onChange({ ...sounds, muted: event.currentTarget.checked })}
+          onChange={(e) => onChange({ ...sounds, muted: e.currentTarget.checked })}
         />
-        <span>
-          <strong>Mute game sounds</strong>
-          <span>The metronome has its own switch.</span>
-        </span>
+        <strong>Mute game sounds</strong>
       </label>
     </section>
   );

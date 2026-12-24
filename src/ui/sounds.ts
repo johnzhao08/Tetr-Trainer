@@ -34,14 +34,13 @@ const TONES: Record<Exclude<Cue["kind"], "clear" | "combo">, Tone[]> = {
   garbage: [{ wave: "noise", from: 0.35, to: 0.2, length: 0.18, peak: 0.24 }],
   topOut: run(330, [0, -4, -9, -16], 0.13, { wave: "triangle", length: 0.28, peak: 0.18 }),
 };
-/** The combo pitch stops rising here, before it turns shrill. */
-const TOP_COMBO = 18;
 
 export function tonesFor(cue: Cue): Tone[] {
   if (cue.kind === "clear")
     return run(440, [0, 4, 7].slice(0, cue.lines), 0.04, { wave: "triangle", length: 0.14, peak: 0.17 });
   if (cue.kind === "combo") {
-    const from = semitones(587, Math.min(cue.count, TOP_COMBO));
+    // It stops rising before it turns shrill.
+    const from = semitones(587, Math.min(cue.count, 18));
     return [{ wave: "sine", from, at: 0.05, length: 0.12, peak: 0.12 }];
   }
   return TONES[cue.kind];
@@ -51,8 +50,6 @@ export function tonesFor(cue: Cue): Tone[] {
 const HEADROOM = 0.9;
 const SILENCE = 0.0001;
 const SAMPLE_GAP_S = 0.1;
-
-type Live = { start: number; end: number; peak: number };
 
 /** Soft noise, made once: filling it while playing would cost frame time. */
 function noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -76,7 +73,7 @@ export class Sounds {
   private fresh = false;
   private level = 0;
   private sampledAt = -Infinity;
-  private live: Live[] = [];
+  private live: { start: number; end: number; peak: number }[] = [];
 
   constructor(private readonly makeContext = () => new AudioContext()) {}
 

@@ -6,12 +6,8 @@ import { hasGarbage } from "./garbage";
 
 /** One thing worth hearing. */
 export type Cue =
-  | {
-      kind:
-        | "move" | "rotate" | "spin" | "hold" | "lock"
-        | "quad" | "spinClear" | "allClear"
-        | "b2bKept" | "b2bBroken" | "garbage" | "topOut";
-    }
+  | { kind: "move" | "rotate" | "spin" | "hold" | "lock" | "garbage" | "topOut" }
+  | { kind: "quad" | "spinClear" | "allClear" | "b2bKept" | "b2bBroken" }
   | { kind: "clear"; lines: number }
   | { kind: "combo"; count: number };
 

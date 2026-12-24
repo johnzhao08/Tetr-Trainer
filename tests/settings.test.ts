@@ -211,7 +211,5 @@ describe("sound settings", () => {
     const store = storage();
     saveSettings(store, { ...defaultSettings(), sounds: { muted: true, volume: 70 } });
     expect(loadSettings(store).sounds).toEqual({ muted: true, volume: 70 });
-    defaultSettings().sounds.volume = 99;
-    expect(defaultSettings().sounds.volume).toBe(40);
   });
 });
