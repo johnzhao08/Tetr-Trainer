@@ -1085,6 +1085,11 @@ kbd {
   stroke: #b380e9;
 }
 
+.coach-look {
+  padding: 48px 0;
+  text-align: center;
+}
+
 /* Drills */
 .drill-intro,
 .drill-results {

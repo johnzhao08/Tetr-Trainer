@@ -303,6 +303,16 @@ export function yourPuzzles(storage: Pick<Storage, "getItem" | "setItem">, now: 
   return puzzles;
 }
 
+/** Replaces a saved puzzle, but not its schedule. False when nothing was saved. */
+export function keepAnswer(storage: Pick<Storage, "getItem" | "setItem">, def: PuzzleDef): boolean {
+  const stored = readStored(storage);
+  if (!stored.puzzles.some((p) => p.id === def.id)) return false;
+  const puzzles = stored.puzzles.map((p) =>
+    p.id === def.id ? { ...def, ...(p.solved && { solved: p.solved }), ...(p.review && { review: p.review }) } : p,
+  );
+  return writeStored(storage, { ...stored, puzzles });
+}
+
 /**
  * Keeps an answer to a puzzle from your own games: that it was solved, for
  * good, and its new schedule, which a later try in the same sitting does not

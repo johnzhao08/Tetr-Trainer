@@ -3,7 +3,7 @@ import { emptyHistory, keepReview, loadHistory } from "../core/coachHistory";
 import type { CoachHistory, HistoryEntry } from "../core/coachHistory";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
+import { keepAnswer, keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
 import { loadPlayer, NO_PLAYER, savePlayer } from "../core/player";
 import type { Player } from "../core/player";
@@ -37,6 +37,12 @@ export function readPuzzles(): PuzzleDef[] {
 export function writeResult(def: PuzzleDef, status: PuzzleStatus, review?: PuzzleReview): boolean {
   const s = storage();
   return s ? keepResult(s, def, status, review) : false;
+}
+
+/** Keeps the answer that an older mistake got. */
+export function writeAnswer(def: PuzzleDef) {
+  const s = storage();
+  if (s) keepAnswer(s, def);
 }
 
 /** With the passes its runs have earned, also when it was saved without them. */
