@@ -21,7 +21,7 @@ const quad = (extra: Partial<PuzzleDef> = {}): PuzzleDef => ({
 });
 const solve = (def: PuzzleDef) => {
   const { view, msPerPiece } = questionOf(def)!;
-  return { view, best: bestFrom(view, msPerPiece)!, def: withAnswer(def, { view, msPerPiece }, bestFrom(view, msPerPiece)) };
+  return { view, best: bestFrom(view, msPerPiece)!, def: withAnswer(def, { view, msPerPiece }, bestFrom(view, msPerPiece)!) };
 };
 const play = (def: PuzzleDef, piece: Piece, held: boolean, spin: Spin = null) => {
   const session = new PuzzleSession(def, 1, defaultSettings());
@@ -65,11 +65,6 @@ describe("a mistake from the older coach", () => {
     expect(def.prompt).toBe("Find the best move for this piece.");
     // Without a clear there is no hint, rather than one from the older coach.
     expect(def.hint).toBeUndefined();
-  });
-
-  it("stays as it was when the coach finds nothing", () => {
-    const def = quad();
-    expect(withAnswer(def, questionOf(def)!, null)).toBe(def);
   });
 
   it("is saved with its answer, and keeps its schedule", () => {

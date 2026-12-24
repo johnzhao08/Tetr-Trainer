@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cells } from "../core/board";
 import { puzzleController } from "../core/controller";
-import { lacksAnswer, questionOf, withAnswer } from "../core/oldMistake";
 import { PuzzleSession } from "../core/puzzle";
 import type { PuzzleDef } from "../core/puzzle";
 import { PUZZLES, findPuzzle } from "../core/puzzles";
@@ -10,15 +9,16 @@ import { comeBackText, newSitting } from "../core/puzzleSchedule";
 import { recordSession } from "../core/progress";
 import { saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
+import { AnswerWait } from "./AnswerWait";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
-import { createJudge } from "./coachClient";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { PuzzlePanel } from "./PuzzlePanel";
 import { PuzzleResult } from "./PuzzleResult";
-import { readProgress, writeAnswer, writeProgress, writeResult } from "./progressStorage";
+import { readProgress, writeProgress, writeResult } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
+import { usePuzzleAnswer } from "./usePuzzleAnswer";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -40,10 +40,11 @@ export function PuzzleScreen({
   const [saved, setSaved] = useState(settings);
   const list = set ?? PUZZLES;
   const def = set ? set.find((p) => p.id === current) : findPuzzle(current);
-  const ready = useAnswer(def);
+  const { ready, failed, retry } = usePuzzleAnswer(def);
   const [dialog, setDialog] = useState(false);
   if (!def) return null;
   const next = list[list.findIndex((p) => p.id === current) + 1];
+  const onNext = next ? () => setCurrent(next.id) : null;
   return (
     <div className="app-shell">
       {ready && !dialog ? (
@@ -52,15 +53,13 @@ export function PuzzleScreen({
           def={ready}
           settings={saved}
           onSettingsChange={setSaved}
-          onNext={next ? () => setCurrent(next.id) : null}
+          onNext={onNext}
           onHome={onHome}
         />
       ) : (
         <>
           <ModuleHeader title={def.title} onHome={() => onHome(saved)} onSettings={() => setDialog(true)} />
-          <main className="coach-look">
-            <p role="status">The coach is looking for the best move...</p>
-          </main>
+          <AnswerWait failed={failed} onRetry={retry} onNext={onNext} />
           {dialog && (
             <SettingsDialog
               settings={saved}
@@ -81,30 +80,6 @@ export function PuzzleScreen({
       )}
     </div>
   );
-}
-
-/** The puzzle; null while the coach still looks for the answer to an older one. */
-function useAnswer(def: PuzzleDef | null | undefined): PuzzleDef | null {
-  const [found, setFound] = useState<PuzzleDef | null>(null);
-  useEffect(() => {
-    if (!def || !lacksAnswer(def)) return;
-    const judge = createJudge();
-    let left = false;
-    const question = questionOf(def);
-    const best = question ? judge.best(question.view, question.msPerPiece) : Promise.resolve(null);
-    void best.then((answer) => {
-      if (left) return;
-      const next = question ? withAnswer(def, question, answer) : def;
-      if (next !== def) writeAnswer(next);
-      setFound(next);
-    });
-    return () => {
-      left = true;
-      judge.dispose();
-    };
-  }, [def]);
-  if (!def || !lacksAnswer(def)) return def ?? null;
-  return found?.id === def.id ? found : null;
 }
 
 /** One puzzle from start to verdict; the caller keys it by puzzle. */

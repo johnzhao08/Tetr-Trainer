@@ -24,9 +24,8 @@ export function questionOf(def: PuzzleDef): Question | null {
   return { view: { ...view, queue }, msPerPiece: MS_PER_PIECE };
 }
 
-/** The puzzle with the coach's move as its answer; the same one when there is none. */
-export function withAnswer(def: PuzzleDef, { view, msPerPiece }: Question, best: Best | null): PuzzleDef {
-  if (!best) return def;
+/** The puzzle with the coach's move as its answer. */
+export function withAnswer(def: PuzzleDef, { view, msPerPiece }: Question, best: Best): PuzzleDef {
   const { move, score } = best;
   const kept = { ...def };
   delete kept.hint; // The older coach's.
