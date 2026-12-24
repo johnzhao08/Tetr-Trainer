@@ -2,10 +2,12 @@
 import { lock } from "./board";
 import type { Board, Piece } from "./board";
 import { clearText, FACT_LABELS, placeText } from "./coachText";
+import type { Rank } from "./curriculum";
 import type { DrillDef } from "./drill";
 import { scoredOn } from "./drillSession";
 import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
+import { COACH_NUMBERS, nextRank } from "./rankGoals";
 import { pushedIn } from "./search";
 import type { Line } from "./search";
 import { AS_GOOD, spot } from "./verdict";
@@ -14,6 +16,8 @@ import type { Fact, Verdict } from "./verdict";
 /** Mistakes this close together are one mistake. */
 const NEAR = 3;
 const MOMENTS = 5;
+/** Fewer judged pieces than this say little about a player. */
+const ENOUGH = 40;
 
 export type Summary = {
   judged: number;
@@ -93,6 +97,28 @@ export function headline(summary: Summary, pieces: number): string[] {
       ? [`The missed chances add up to about ${plural(attackMissed, "line")} of attack.`]
       : []),
   ];
+}
+
+export type Beside = {
+  asGood: string | null;
+  leaks: Partial<Record<Fact["kind"], string>>;
+};
+
+/** The run next to what players of the next rank do in real matches. */
+export function besideRank(summary: Summary, rank: Rank): Beside {
+  const { judged, asGood, leaks } = summary;
+  if (judged < ENOUGH) return { asGood: null, leaks: {} };
+  const next = COACH_NUMBERS.find((r) => r.rank === nextRank(rank))!;
+  const per100 = (n: number) => Math.round(n * 100);
+  const beside: Beside = {
+    asGood: `In real matches, ${next.rank} rank players do that on about ${per100(next.asGood)} of 100 pieces. You: ${per100(asGood)} of 100.`,
+    leaks: {},
+  };
+  for (const { kind, count } of leaks)
+    if (kind === "buriedHole")
+      beside.leaks[kind] =
+        `${next.rank} rank players: about ${Math.round(next[kind])} per 100 pieces. You: ${per100(count / judged)}.`;
+  return beside;
 }
 
 export type LineStep = { board: Board; piece: Piece; text: string };
