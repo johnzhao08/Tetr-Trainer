@@ -169,6 +169,10 @@ describe("skill status", () => {
     // Damaged ones are dropped, and the rest still loads.
     data.set(PROGRESS_KEY, JSON.stringify({ ...later, passes: [null, 5, { level: "flat 0" }, ...later.passes!] }));
     expect(loadProgress(storage)).toEqual(later);
+    // Nor does a rank that does not exist unlock anything.
+    const flat = { level: "flat 0", rank: "Z", run: "x" };
+    expect(activeSkills(skillsFor("B"), { ...later, passes: [flat] }).open)
+      .toEqual(activeSkills(skillsFor("B"), { ...later, passes: [] }).open);
     data.set(PROGRESS_KEY, JSON.stringify({ ...later, passes: "x" }));
     expect(loadProgress(storage).sessions).toHaveLength(MAX_PER_DRILL);
   });
