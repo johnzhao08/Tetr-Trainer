@@ -187,12 +187,14 @@ const LEFT_OUT: Record<string, unknown> = {
 };
 
 /** Why the coach cannot judge a game, or null when it can. */
-export function playable({ options, opponents }: ReplayGame, mode: string): string | null {
+export function playable({ options, opponents, won }: ReplayGame, mode: string): string | null {
   if (options.zenith === true || options.bagtype === "zenith" || mode.startsWith("zenith"))
     return "Quick Play cannot be replayed yet. Use a TETRA LEAGUE match or a 40 lines run.";
   if (options.levels === true || options.masterlevels === true || mode === "blitz")
     return "Blitz cannot be replayed yet, because its gravity follows levels. Use a TETRA LEAGUE match or a 40 lines run.";
-  const rules = { ...BASE_RULES, ...(opponents.length && MATCH_RULES) };
+  // In a match someone wins, also when the others have left.
+  const inMatch = opponents.length > 0 || won !== null;
+  const rules = { ...BASE_RULES, ...(inMatch && MATCH_RULES) };
   const differs = Object.entries(rules).some(
     ([rule, value]) => (options[rule] ?? LEFT_OUT[rule] ?? value) !== value,
   );

@@ -57,7 +57,11 @@ describe("reading a replay file", () => {
     });
     const { players } = file(text);
     expect(players.map((p) => p.games.map((g) => g.round))).toEqual([[0], [0, 1]]);
-    expect(players[1].games[1].opponents).toEqual([]);
+    const [, alone] = players[1].games;
+    expect(alone.opponents).toEqual([]);
+    // It is still a match, so its rules are those of one.
+    expect(playable(alone, "league")).toBeNull();
+    expect(playable({ ...alone, options: { ...alone.options, allclears: false } }, "league")).toMatch(/other rules/);
   });
 
   it("says what is wrong with a file it cannot use", () => {
