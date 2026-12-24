@@ -17,6 +17,8 @@ export type OpenReplay = {
   picked: number;
   /** Whether what the coach finds counts in your leaks. */
   counted: boolean;
+  /** The browser did not save it. Kept here, since a finished replay is not saved again. */
+  refused?: boolean;
 };
 
 type Opened = Promise<OpenReplay | { error: string }>;
@@ -30,7 +32,7 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
     // Loaded here, so the replay engine is not part of the first page load.
     const { MatchReview } = await import("../core/matchReview");
     const match = new MatchReview(replay.file, player);
-    return { ...replay, id: newSessionId(), match, picked: match.firstJudged(), counted: true };
+    return { ...replay, id: newSessionId(), match, picked: match.firstJudged(), counted: true, refused: false };
   } catch {
     return { error: NO_ENGINE };
   }
@@ -45,7 +47,7 @@ export function countReplay({ file, match, counted }: OpenReplay, now: number): 
   const { done, total } = match.progress();
   if (counted && done < total) return true;
   const id = replayId(file);
-  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play()) : null);
+  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play(), match.foe) : null);
   return writeMoments(id, counted ? findMoments(match.rounds, file, now) : []) && review;
 }
 

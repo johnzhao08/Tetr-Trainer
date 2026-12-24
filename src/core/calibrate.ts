@@ -32,7 +32,9 @@ export function calibrateBot(progress: Progress, seed = 1): BotConfig {
 }
 
 /** The drill with its bot calibrated to the player; other drills pass through. */
-export const calibrateDrill = (def: DrillDef, progress: Progress): DrillDef =>
-  def.calibrated
-    ? { ...def, options: { ...def.options, bot: calibrateBot(progress) } }
-    : def;
+export function calibrateDrill(def: DrillDef, progress: Progress): DrillDef {
+  if (!def.calibrated) return def;
+  const style = def.options?.bot?.style;
+  const bot = { ...calibrateBot(progress), ...(style && { style }) };
+  return { ...def, options: { ...def.options, bot } };
+}
