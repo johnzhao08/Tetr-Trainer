@@ -20,7 +20,8 @@ export type Fact =
   | { kind: "topOut"; pieces: number; alive: number }
   /** The better plan reaches the goal of the run at move `at`; mine is not done by then. */
   | { kind: "finish"; at: number }
-  | { kind: "payoff"; at: number; attack: number; mine: number }
+  /** Both plans up to the piece after `at`, or up to piece `within` when no later one counts. */
+  | { kind: "payoff"; at: number; attack: number; mine: number; within?: number }
   | { kind: "tanked"; lines: number; cancelled: number }
   /** Move `at` of the better plan is its first clear, if it has one. */
   | { kind: "brokeB2b"; chain: number; at: number | null }
@@ -354,9 +355,9 @@ function depths(board: FastBoard, moves: readonly LineMove[]) {
 const endsChain = (b2b: number, moves: readonly LineMove[]) =>
   moves.some((move, i) => broke(move) && (i ? moves[i - 1].b2b : b2b) >= 1);
 
-/** The moves whose attack counts: all, unless that of the first pieces is the score. */
-const inTime = ({ ends }: Seen, moves: readonly LineMove[]) =>
-  ends?.scores === "first" ? moves.slice(0, ends.first) : moves;
+/** How many moves from here have attack that counts: all, unless that of the first pieces is the score. */
+const windowOf = ({ ends }: Seen) => (ends?.scores === "first" ? ends.first! : Infinity);
+const inTime = (state: Seen, moves: readonly LineMove[]) => moves.slice(0, windowOf(state));
 
 /** What a line adds to the score of the drill, higher is better; 0 when it cannot be said. */
 function scored(state: Seen, { moves }: Line) {
@@ -408,8 +409,12 @@ export function factsFor(
   best: Line,
   others: (pieces: number) => LineMove[][] = () => [],
 ): Fact[] {
-  const always: Always = (pieces, so) =>
-    so(mine.moves.slice(0, pieces)) && others(pieces).every(so);
+  const window = windowOf(state);
+  // Only used for attack, so what comes after the window is left out.
+  const always: Always = (pieces, so) => {
+    const timely = Math.min(pieces, window);
+    return so(mine.moves.slice(0, timely)) && others(timely).every(so);
+  };
   const loss = best.score - mine.score;
   const my = mine.moves[0];
   const their = best.moves[0];
@@ -422,11 +427,11 @@ export function factsFor(
   }
 
   // A Surge is not missed while my plan holds on to the chain for one as big,
-  // but it has to come out before the run ends.
-  const kept = piecesLeft(state) > mine.moves.length;
+  // but it has to come out while attack still counts.
+  const kept = Math.min(piecesLeft(state), window) > mine.moves.length;
   const loaded = ({ surge }: LineMove) => surge > 0 && (kept
     ? mine.moves.every((move) => !broke(move) || move.surge >= surge)
-    : mine.moves.some((move) => move.surge >= surge));
+    : inTime(state, mine.moves).some((move) => move.surge >= surge));
   const { count: mineSure, done, more } = certain(state, mine.moves);
   const { ends } = state;
   // The goal ends the run, so nothing else counts once a plan reaches it, but
@@ -440,15 +445,16 @@ export function factsFor(
   const gain = (moves: readonly LineMove[]) =>
     total(inTime(state, best.moves)) - total(inTime(state, moves));
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
-  const soon = mine.moves.slice(0, at + 2);
+  const within = Math.min(at + 2, window);
+  const soon = mine.moves.slice(0, within);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
-    const attack = total(sure.slice(0, at + 2));
+    const attack = total(sure.slice(0, within));
     const without = (moves: readonly LineMove[]) =>
       moves.every((move) => move.attack < PAYOFF_ATTACK) && attack - total(moves) >= ATTACK_GAP;
     // What comes a few pieces later is late, not missed.
     const missed = always(mine.moves.length, (moves) => gain(moves) >= ATTACK_GAP);
-    if (missed && !loaded(sure[at]) && always(at + 2, without))
-      facts.push({ kind: "payoff", at, attack, mine: total(soon) });
+    if (missed && !loaded(sure[at]) && always(within, without))
+      facts.push({ kind: "payoff", at, attack, mine: total(soon), ...(within < at + 2 && { within }) });
   }
 
   // Everything below compares what the two first moves did.
@@ -524,9 +530,8 @@ export function factsFor(
   const worse = scored(state, best) < scored(state, mine);
   const attacks = pays(state, mine, best);
   // An attack has to come while it counts, and a sum of them to stop there.
-  const { length: timely } = inTime(state, best.moves);
-  const inside = (fact: Fact) => timely === best.moves.length ||
-    ("at" in fact && fact.at !== null && fact.at < timely);
+  const inside = (fact: Fact) => window >= Math.max(best.moves.length, mine.moves.length) ||
+    ("at" in fact && fact.at !== null && fact.at < window);
   const matters = (fact: Fact) => fact.kind === "topOut" ||
     (!worse && (!ATTACK.includes(fact.kind) || (attacks && inside(fact))) &&
       (!last || counts(fact, ends, sure, mine.moves)));
