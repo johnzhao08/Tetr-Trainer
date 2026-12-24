@@ -40,6 +40,6 @@ Tests cover deterministic bags and input timing, exact kicks, mirrored T-spin tr
 - [Rotation source, tables, and independent fixtures](REFERENCE_NOTES.md)
 - [Original agreed build plan](BUILD_PLAN.md)
 
-`src/core/` owns the browser-independent engine, settings, the curriculum (`curriculum.ts`), saved progress (`progress.ts`), the coach (`coach.ts`) and the opener/reference catalog (`catalog.ts`). `src/ui/` owns canvas drawing, browser input, the home screen, drill and module screens (`ModuleScreen.tsx` maps catalog ids to screens). `src/App.tsx` switches between home, freeplay, drills and modules.
+`src/core/` owns the browser-independent engine, settings, the curriculum (`curriculum.ts`), saved progress (`progress.ts`), the coach (`verdict.ts`) and the opener/reference catalog (`catalog.ts`). `src/ui/` owns canvas drawing, browser input, the home screen, drill and module screens (`ModuleScreen.tsx` maps catalog ids to screens). `src/App.tsx` switches between home, freeplay, drills and modules.
 
 Gravity, automatic locking and incoming garbage are optional per drill and off by default. There is no solver, no multiplayer, and no account: progress lives in your browser. This is an independent trainer, not an official TETR.IO application.

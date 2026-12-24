@@ -71,8 +71,7 @@ export function HomeScreen({
   const [training, setTraining] = useState(readTraining);
   const now = useNow(training.review);
   const due = dueItems({ items: training.review }, now).length;
-  // Re-runs after an import, so restored sessions get harvested too.
-  const puzzles = useMemo(() => readPuzzles(progress), [progress]);
+  const [puzzles, setPuzzles] = useState(readPuzzles);
   const puzzleNow = useNow(useMemo(() => reviewItems(puzzles), [puzzles]));
   const toSolve = duePuzzles(puzzles, puzzleNow);
   return (
@@ -176,6 +175,7 @@ export function HomeScreen({
                   onChange={(p, t) => {
                     setProgress(p);
                     setTraining(t);
+                    setPuzzles(readPuzzles());
                     // An import may have brought a saved rank with it.
                     onPlayer(readPlayer());
                   }}

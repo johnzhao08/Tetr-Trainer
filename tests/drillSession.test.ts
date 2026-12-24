@@ -4,8 +4,6 @@ import type { Board, Tetromino } from "../src/core/board";
 import { Game } from "../src/core/game";
 import type { DrillDef } from "../src/core/drill";
 import { DrillSession } from "../src/core/drillSession";
-import type { Violation } from "../src/core/drillSession";
-import type { PlacementReview } from "../src/core/coach";
 import { hasGarbage } from "../src/core/garbage";
 import {
   emptyProgress,
@@ -50,8 +48,6 @@ function almostFull(s: DrillSession, type: Tetromino, rows: number[]) {
       if (!gap.has(y * WIDTH + x)) board[y][x] = "X";
 }
 const garbageRows = (board: Board) => board.filter(hasGarbage).length;
-const review = (penalty: number, band: PlacementReview["band"]) =>
-  ({ flags: [], penalty, band }) as unknown as PlacementReview;
 
 describe("cheese option", () => {
   const options = { cheese: { rows: 5, total: 7, messiness: 0.5 } };
@@ -310,20 +306,35 @@ describe("undo and retry alignment", () => {
     return s;
   };
 
-  it("keeps reviews and violations aligned with the log", () => {
+  it("keeps violations aligned with the log", () => {
     const s = played();
-    expect(s.reviews).toHaveLength(4);
     expect(s.violations.map((v) => v.index)).toEqual([0, 1, 2, 3]);
     s.undo();
     expect(s.game.log).toHaveLength(3);
-    expect(s.reviews).toHaveLength(3);
     expect(s.violations.map((v) => v.index)).toEqual([0, 1, 2]);
     s.retryFrom(1);
     expect(s.game.log).toHaveLength(1);
-    expect(s.reviews).toHaveLength(1);
     expect(s.violations.map((v) => v.index)).toEqual([0]);
     s.retryFrom(5);
-    expect(s.reviews).toHaveLength(1);
+    expect(s.game.log).toHaveLength(1);
+  });
+
+  it("forgets the holes of placements that are taken back", () => {
+    const s = make();
+    const holes = () => s.metrics().holesPer100;
+    for (let x = 0; x < WIDTH; x++) s.game.state.board[0][x] = x === 0 || x === 4 ? null : "X";
+    s.game.state.active = spawn("O");
+    for (let i = 0; i < 4; i++) press(s, "right");
+    press(s, "hardDrop");
+    expect(holes()).toBe(0);
+    drop(s, "I"); // Lies over the gap in column 4.
+    expect(holes()).toBe(50);
+    s.undo();
+    expect(holes()).toBe(0);
+    drop(s, "I");
+    expect(holes()).toBe(50);
+    s.retryFrom(1);
+    expect(holes()).toBe(0);
   });
 
   it("returns to playing, with the clock rewound", () => {
@@ -350,40 +361,27 @@ describe("undo and retry alignment", () => {
   });
 });
 
-describe("keyMoments", () => {
-  it("ranks by penalty then index, adds violations and keeps spacing", () => {
-    const s = make();
-    s.reviews = [
-      review(0, "best"),
-      review(6, "blunder"),
-      review(3, "mistake"),
-      ...Array.from({ length: 3 }, () => review(0, "good")),
-      review(4, "mistake"),
-      ...Array.from({ length: 2 }, () => review(0, "good")),
-      review(4, "mistake"),
-      ...Array.from({ length: 2 }, () => review(0, "good")),
-      review(1, "inaccuracy"),
-    ];
-    s.violations = [{ index: 20, kind: "hold", reason: "Used hold" } as Violation];
-    expect(s.keyMoments().map((m) => m.index)).toEqual([1, 20, 6, 12]);
-    expect(s.keyMoments(2).map((m) => m.index)).toEqual([1, 20]);
-    expect(s.keyMoments()[1]).toMatchObject({ band: "blunder", label: "Used hold" });
-  });
-  it("merges a violation into the same placement", () => {
-    const s = make();
-    s.reviews = [review(3, "mistake")];
-    s.violations = [{ index: 0, kind: "hold", reason: "Used hold" }];
-    expect(s.keyMoments()).toHaveLength(1);
-    expect(s.keyMoments()[0].band).toBe("blunder");
-  });
-  it("reports overhangs from play", () => {
-    const s = make();
+describe("ruleBreaks", () => {
+  it("lists every violation in piece order", () => {
+    const s = make({ noHold: true });
+    expect(s.ruleBreaks).toEqual([]);
     drop(s, "O");
-    drop(s, "I");
-    const [moment] = s.keyMoments();
-    expect(moment).toMatchObject({ index: 1 });
-    expect(moment.flags).toContainEqual({ kind: "overhang", count: 4 });
-    expect(moment.band).toBe("inaccuracy");
+    s.keyDown("hold");
+    drop(s, "O");
+    s.keyDown("hold");
+    expect(s.ruleBreaks).toEqual([1, 2].map((index) => ({ index, reason: "Used hold in a no-hold drill" })));
+  });
+
+  it("also lists where the chain ended when that is the score", () => {
+    const s = make({ primary: "b2bBreaks", startB2b: 3 });
+    drop(s, "O");
+    expect(s.ruleBreaks).toEqual([]);
+    s.game.state.board = emptyBoard();
+    almostFull(s, "O", [0, 1]);
+    s.game.state.board[2][0] = "X"; // An all clear would keep the chain.
+    drop(s, "O");
+    expect(s.ruleBreaks).toEqual([{ index: 1, reason: "Cleared 2 lines without a spin, which ended your back-to-back chain" }]);
+    expect(s.metrics().b2bBreaks).toBe(1);
   });
 });
 

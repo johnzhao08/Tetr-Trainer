@@ -130,7 +130,7 @@ export const METRIC_INFO: Record<
     better: "lower",
     format: fixed(1),
     explain:
-      "New holes the coach flagged per 100 pieces. Lower is better: every hole slows later placements.",
+      "Covered cells that no piece can reach any more, per 100 pieces. Lower is better: every one slows later placements.",
   },
   maxB2b: {
     label: "Max B2B",

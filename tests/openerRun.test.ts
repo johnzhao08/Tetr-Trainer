@@ -128,8 +128,9 @@ describe("fail-fast", () => {
 });
 
 describe("continuation", () => {
-  it("scores two bags with APP and coach bands after the opener spin", () => {
+  it("scores two bags with APP after the opener spin and logs them for the coach", () => {
     const r = run(tki, "ILZOSJT");
+    const logged = () => r.coachLog.entries.map((e) => [e.placement.index, e.view.ends]);
     for (let i = 0; i < 6; i++) dropOnGuide(r);
     const tsd = findSpins(r.state.board, "T").find((m) => m.lines === 2 && m.spin === "full")!;
     const keys = pathToInputs(r.state.board, "T", tsd.path, settings).inputs;
@@ -137,6 +138,8 @@ describe("continuation", () => {
     expect(r.stage).toBe("continue");
     expect(r.built).toBe(true);
     expect(r.buildMs).toBeGreaterThanOrEqual(0);
+    // The build follows the opener's shape, not the coach.
+    expect(logged()).toEqual([]);
     for (let i = 0; i < CONTINUATION_PIECES; i++) {
       expect(r.stage).toBe("continue");
       const side = i % 2 ? "right" : "left";
@@ -146,6 +149,14 @@ describe("continuation", () => {
     expect(r.stage).toBe("done");
     expect(r.continuationPieces).toBe(CONTINUATION_PIECES);
     expect(r.app).toBeCloseTo(r.attack / CONTINUATION_PIECES);
+    // No plan may go past the last piece that is played.
+    expect(logged()).toEqual(
+      Array.from({ length: CONTINUATION_PIECES }, (_, i) => [7 + i, { pieces: CONTINUATION_PIECES - i }]));
+    const { view, placement } = r.coachLog.entries[0];
+    expect(view.b2b).toBe(0); // The spin that ended the build.
+    expect(placement.type).toBe(view.current);
+    r.restart(8);
+    expect([logged(), r.runEnd, r.continuationPieces]).toEqual([[], undefined, 0]);
   });
 });
 

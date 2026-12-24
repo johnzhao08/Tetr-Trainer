@@ -1,6 +1,6 @@
 import { emptyBoard, HEIGHT, SHAPES, TYPES, WIDTH } from "./board";
 import type { Board } from "./board";
-import { findTsdSlots, quadReady } from "./coach";
+import { findTsdSlots, quadReady } from "./boardFacts";
 import { TABLES } from "./reach";
 import { findPlacements, findSpins } from "./spins";
 import type { SpinMove } from "./spins";

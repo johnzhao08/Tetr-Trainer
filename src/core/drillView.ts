@@ -1,52 +1,8 @@
 import { botLabel } from "./bot";
 import { cells } from "./board";
 import type { Board, Piece } from "./board";
-import type { Band } from "./coach";
-import { digText, isDigFlag } from "./dig";
-import type { DrillFlag } from "./dig";
 import type { DrillDef } from "./drill";
 import type { EndReason } from "./drillSession";
-
-export const BANDS: readonly Band[] = [
-  "best",
-  "good",
-  "inaccuracy",
-  "mistake",
-  "blunder",
-];
-export const BAND_TEXT: Record<Band, string> = {
-  best: "Best",
-  good: "Good",
-  inaccuracy: "Inaccuracy",
-  mistake: "Mistake",
-  blunder: "Blunder",
-};
-
-export function flagText(flag: DrillFlag): string {
-  if (isDigFlag(flag)) return digText(flag);
-  switch (flag.kind) {
-    case "hole":
-      return flag.count > 1 ? `Created ${flag.count} holes` : "Created a hole";
-    case "overhang":
-      return "Overhang to fill later";
-    case "spike":
-      return "Height spike";
-    case "two-wide":
-      return "2-wide well";
-    case "i-dependency":
-      return "Needs an I piece";
-    case "lost-tsd":
-      return "Lost your TSD slot";
-    case "high":
-      return "Stack too high";
-  }
-}
-
-export function bandCounts(reviews: readonly ({ band: Band } | undefined)[]) {
-  const counts = Object.fromEntries(BANDS.map((b) => [b, 0])) as Record<Band, number>;
-  for (const r of reviews) if (r) counts[r.band]++;
-  return counts;
-}
 
 export function endText(end: DrillDef["end"]): string {
   const parts: string[] = [];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cells as cellsOf, emptyBoard } from "../src/core/board";
 import type { Board } from "../src/core/board";
-import { quadReady } from "../src/core/coach";
+import { quadReady } from "../src/core/boardFacts";
 import { nextRandom } from "../src/core/rng";
 import { bestBatchMs } from "./support/timing";
 import { findPlacements, findSpins } from "../src/core/spins";

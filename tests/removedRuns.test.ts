@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, importBackup } from "../src/core/backup";
 import { STAGES } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
-import { emptyPuzzleStore, harvestPuzzles } from "../src/core/harvest";
+import { emptyPuzzleStore } from "../src/core/harvest";
 import { lessonSpinTier, lessonStatus, lessonStepRecord } from "../src/core/lesson";
 import { findLesson, LESSONS, STAGE_LESSONS } from "../src/core/lessons";
 import { emptyProgress, loadProgress, PROGRESS_KEY, recordSession } from "../src/core/progress";
@@ -40,7 +40,6 @@ describe("saved results of the removed structure runs", () => {
     const back = importBackup(exportBackup(loaded, emptyTraining(), emptyPuzzleStore()))!;
     expect(back.progress.progress.sessions).toEqual(oldRuns);
     expect(back.progress.skipped).toBe(0);
-    expect(harvestPuzzles(loaded.sessions)).toEqual([]);
   });
   it("shows home and history without a raw id or a run name", () => {
     const data = new Map([[PROGRESS_KEY, JSON.stringify(saved())]]);
