@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { lock } from "../src/core/board";
 import { Bot, botLabel, planMove } from "../src/core/bot";
 import type { BotConfig } from "../src/core/bot";
 import { calibrateBot, calibrateDrill } from "../src/core/calibrate";
@@ -10,7 +11,7 @@ import { FoeSection } from "../src/ui/FoeSection";
 
 const drill = () => findDrill("versus-tspinner")!.drill;
 
-/** Two bags of four, alone on the board: T-spin clears, quads and attack. */
+/** 56 pieces alone on a board: T-spin clears, quads, and the attack in the first 28. */
 function alone(seed: number, style?: BotConfig["style"]) {
   const b = new Bot({ seed, pps: 1, rank: "S", style });
   const sum = { spins: 0, quads: 0, attack: 0 };
@@ -18,11 +19,11 @@ function alone(seed: number, style?: BotConfig["style"]) {
     const plan = b.state.plan!;
     const move = planMove(plan)!;
     b.offer(plan.ticket, move);
-    const { attack, b2b, combo } = b.state;
+    const { attack } = b.state;
+    const { cleared } = lock(b.state.board, move.piece);
     b.advance(1000);
-    const cleared = b.state.combo > combo || (b.state.combo === 0 && combo < 0);
     if (cleared && move.spin && move.piece.type === "T") sum.spins++;
-    else if (cleared && b.state.b2b > b2b) sum.quads++;
+    else if (cleared === 4) sum.quads++;
     if (b.state.pieces <= 28) sum.attack += b.state.attack - attack;
   }
   return sum;
