@@ -130,7 +130,7 @@ function readGame(value: unknown, side: Side): ReplayGame | null {
   const { events: rawEvents, options, results } = raw(value);
   const events = readEvents(rawEvents, side.opponents);
   const handling = readHandling(raw(options).handling);
-  if (!events || !handling || !isRaw(options) || !whole(options.seed)) return null;
+  if (!events || !handling || !isRaw(options) || !Number.isFinite(options.seed)) return null;
   const { stats } = raw(results);
   return {
     ...side, options: options as ReplayGame["options"], handling, events, endsOn: readBoard(rawEvents),
