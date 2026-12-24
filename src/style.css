@@ -1149,6 +1149,7 @@ kbd {
 .results-actions { justify-content: flex-start; }
 .key-moments { grid-column: 1 / -1; }
 .key-moments ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.key-moments > .button { margin-top: 16px; }
 .moment { display: flex; gap: 12px; align-items: flex-start; }
 .moment .mini-board { width: 90px; flex-shrink: 0; }
 .moment p { margin: 6px 0; }

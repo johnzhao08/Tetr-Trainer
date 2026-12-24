@@ -23,7 +23,11 @@ export type ReplayTurn = {
   /** Garbage lines on their way when the piece came; the view also has those that came during it. */
   facing: number;
 };
-export type PlayedGame = { turns: ReplayTurn[] };
+export type PlayedGame = {
+  turns: ReplayTurn[];
+  /** The next pieces when the last one locked, further than anybody could see. */
+  after: Tetromino[];
+};
 
 const FRAME_MS = 1000 / 60;
 const PREVIEWS = 5;
@@ -129,8 +133,7 @@ function confirmations(events: readonly ReplayEvent[]) {
   return at;
 }
 
-type Played = {
-  turns: ReplayTurn[];
+type Played = PlayedGame & {
   /** The player held once more before the game was over. */
   heldLast: boolean;
   /** The board at the end. */
@@ -157,6 +160,7 @@ function play(game: ReplayGame, playedAt: string): Played {
     },
   };
   const turns: ReplayTurn[] = [];
+  let after: Tetromino[] = [];
   let lines = 0;
   let attack = 0;
   let received = 0;
@@ -200,6 +204,7 @@ function play(game: ReplayGame, playedAt: string): Played {
   });
   engine.events.on("falling.lock.pre", () => {
     landing = pieceOf(engine);
+    after = engine.queue.slice().map(typeOf);
     next = turn(engine.queue[0], engine.queue.slice(1), turns.length + 1);
   });
   engine.events.on("falling.lock", (lock) => {
@@ -255,7 +260,7 @@ function play(game: ReplayGame, playedAt: string): Played {
     const { keys: left } = engine.tick(frames[engine.frame] as Parameters<Engine["tick"]>[0]);
     keys.push(...left); // On its own line: a lock during the tick empties `keys`.
   }
-  return { turns, heldLast: now.held, board: boardOf(engine), attack };
+  return { turns, after, heldLast: now.held, board: boardOf(engine), attack };
 }
 
 const CLEARS = ["singles", "doubles", "triples", "quads"];
@@ -293,7 +298,7 @@ export function playGame(
   if (error) return { error };
   try {
     const played = play(game, file.playedAt);
-    return matches(game, played) ? { turns: played.turns } : { error: NOT_EXACT };
+    return matches(game, played) ? { turns: played.turns, after: played.after } : { error: NOT_EXACT };
   } catch {
     return { error: NOT_EXACT };
   }

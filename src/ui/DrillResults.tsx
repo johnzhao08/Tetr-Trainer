@@ -15,6 +15,7 @@ import type { CoachReport } from "./CoachSummary";
 import { METRIC_INFO } from "../core/progress";
 import { rankLine } from "../core/rankGoals";
 import { DrillGates, GateBars } from "./GateBars";
+import { ThenAndNow } from "./HardMoments";
 import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
 import { MiniBoard } from "./MiniBoard";
@@ -32,6 +33,7 @@ export function DrillResults({
   coach,
   kept,
   onRetry,
+  onRepeat,
   onRetryFrom,
   onPractise,
   onNext,
@@ -40,7 +42,8 @@ export function DrillResults({
   rank = "B",
 }: {
   session: DrillSession;
-  stage: Stage;
+  /** Null for a drill outside the stages. */
+  stage: Stage | null;
   rank?: Rank;
   outcome: Outcome;
   /** Board before each placement, by placement index. */
@@ -50,6 +53,8 @@ export function DrillResults({
   /** Placements the run has saved as puzzles. */
   kept?: readonly number[];
   onRetry: () => void;
+  /** Plays the same board once more, where the next one would be another. */
+  onRepeat?: () => void;
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
   onPractise: (index: number) => MomentResult;
@@ -59,7 +64,7 @@ export function DrillResults({
   onStart?: (start: Start) => void;
   onHome: () => void;
 }) {
-  const { def } = session;
+  const { def, moment } = session;
   const heading = useRef<HTMLHeadingElement>(null);
   // Move focus off the unmounted board so keyboard users land on the result.
   useEffect(() => heading.current?.focus(), []);
@@ -72,11 +77,11 @@ export function DrillResults({
   // A skill drill shows its skill goal in place of the old stage gates.
   const skill = skillRun(rank, outcome.progress, def.id);
   const nextLevel = onStart && skill?.next;
-  const passed = drillPassed(outcome.progress, stage, def);
+  const passed = !!stage && drillPassed(outcome.progress, stage, def);
   const next = firstUnpassedDrill(outcome.progress, recommendedStage(outcome.progress));
   const advance = !skill && passed && onNext && next.id !== def.id ? next : null;
   // A match drill draws a new random board each time.
-  const again = def.start ? "Next board" : null;
+  const again = def.start || moment ? "Next board" : null;
   return (
     <main className="drill-results">
       <section className="results-head" aria-labelledby="results-title">
@@ -89,18 +94,20 @@ export function DrillResults({
         <div className="headline">
           <span className="section-label">{primary.label.toUpperCase()}</span>
           <strong>{value === undefined ? "–" : primary.format(value)}</strong>
-          {outcome.newBest && <span className="new-best">New best</span>}
-          <span className="step-note">
-            Best before:{" "}
-            {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
-          </span>
+          {!moment && outcome.newBest && <span className="new-best">New best</span>}
+          {!moment && (
+            <span className="step-note">
+              Best before:{" "}
+              {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
+            </span>
+          )}
         </div>
         {rankLine(def, metrics, rank).map((line) => (
           <p key={line} className="step-note">{line}</p>
         ))}
         {skill ? (
           <p>{skill.line}</p>
-        ) : (
+        ) : stage && (
           <DrillGates
             stage={stage}
             drillId={def.id}
@@ -113,12 +120,12 @@ export function DrillResults({
         )}
         {outcome.assisted && (
           <p className="step-note" role="note">
-            You used undo or retry from here, so this run is not counted toward {skill ? "your goals" : "gates"}.
+            You used undo or retry from here, so this run is not counted{moment ? "" : ` toward ${skill ? "your goals" : "gates"}`}.
           </p>
         )}
         {outcome.peeked && (
           <p className="step-note" role="note">
-            You looked at the best move, so this run does not count toward your goals.
+            You looked at the best move, so this run does not count{moment ? "" : " toward your goals"}.
           </p>
         )}
         {!outcome.saved && (
@@ -128,7 +135,7 @@ export function DrillResults({
         )}
         {skill ? (
           skill.passed && <p className="next-step">{skill.passed}</p>
-        ) : (
+        ) : stage && (
           <p className="next-step">
             {advance
               ? `Passed. Up next: ${advance.title}.`
@@ -141,6 +148,7 @@ export function DrillResults({
                     : "Not passed yet. Finish one run to pass it."}
           </p>
         )}
+        {moment && <ThenAndNow moment={moment} session={session} outcome={outcome} />}
         <div className="board-actions results-actions">
           {advance && onNext ? (
             <>
@@ -166,6 +174,12 @@ export function DrillResults({
                 {again ?? "Retry drill"}
               </button>
             </>
+          )}
+          {moment && onRepeat && (
+            <button className="button large" onClick={onRepeat}>
+              <Icon name="undo" />
+              Same board again
+            </button>
           )}
           <button className="button quiet large" onClick={onHome}>
             Home
@@ -194,7 +208,7 @@ export function DrillResults({
           </>
         )}
       </section>
-      {!skill && (
+      {!skill && stage && (
         <section aria-labelledby="gates-result-title">
           <h3 id="gates-result-title">Gates for {stage.title}</h3>
           <GateBars stage={stage} progress={outcome.progress} />

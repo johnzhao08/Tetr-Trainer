@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { replayId, replayReview } from "../core/coachHistory";
 import { saveCoachMoment } from "../core/coachMoment";
 import { headline, plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
+import { findMoments } from "../core/hardMoments";
 import type { MomentResult } from "../core/harvest";
 import type { MatchReview, RoundReview } from "../core/matchReview";
 import type { Start } from "../core/skills";
 import { CoachSummary } from "./CoachSummary";
+import { FoundMoments } from "./HardMoments";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
-import { newest, openFile, startReview } from "./openReplay";
+import { countReplay, newest, openFile, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
-import { storage, writeReview } from "./progressStorage";
+import { storage } from "./progressStorage";
 import { SpeedSection, SprintSection } from "./SpeedSection";
 import { reportOf } from "./useCoach";
 
@@ -25,23 +26,16 @@ function speed(round: RoundReview, solo: boolean) {
   return `${outcome}${pieces}, ${Math.round(round.apm)} attack per minute`;
 }
 
-/** Judges the match while it is on screen, the picked round first. */
-function useJudges(match: MatchReview, picked: number) {
+/** Judges the match while it is on screen, the picked round first, and calls `onJudged` after each piece. */
+function useJudges(match: MatchReview, picked: number, onJudged: () => void) {
   const [, setJudged] = useState(0);
   // A ref, so another round does not stop the judges at work.
-  const first = useRef(picked);
-  useEffect(() => void (first.current = picked), [picked]);
-  useEffect(() => judgeAll(match, () => first.current, () => setJudged((n) => n + 1)), [match]);
-}
-
-/** Saves the coach's findings in your leaks once all is read, or takes them out again. */
-function useCounted({ file, counted }: OpenReplay, match: MatchReview) {
-  const { done, total } = match.progress();
-  const read = done === total;
-  useEffect(() => {
-    if (!counted) writeReview(replayId(file), null);
-    else if (read) writeReview(replayId(file), replayReview(match.total(), file, Date.now(), match.play()));
-  }, [file, match, counted, read]);
+  const latest = useRef({ picked, onJudged });
+  useEffect(() => void (latest.current = { picked, onJudged }));
+  useEffect(() => judgeAll(match, () => latest.current.picked, () => {
+    setJudged((n) => n + 1);
+    latest.current.onJudged();
+  }), [match]);
 }
 
 type Speeding = {
@@ -100,8 +94,15 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
   onCount: (counted: boolean) => void;
 }) {
   const { match, picked } = picking;
-  useJudges(match, picked);
-  useCounted(replay, match);
+  const [openedAt] = useState(Date.now);
+  const [refused, setRefused] = useState(false);
+  // Here and not in an effect, so that coming back to this screen saves nothing again.
+  const save = (counted: boolean) => setRefused(!countReplay({ ...replay, counted }, openedAt));
+  useJudges(match, picked, () => save(replay.counted));
+  const { done, total } = match.progress();
+  const saved = replay.counted && done === total;
+  const { file } = replay;
+  const moments = useMemo(() => saved && findMoments(match.rounds, file, openedAt), [match, file, saved, openedAt]);
   const round = match.rounds[picked];
   const { solo } = match;
   const sprint = match.sprint();
@@ -109,13 +110,21 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
   return (
     <>
       <label className="checkbox-row">
-        <input type="checkbox" checked={replay.counted} onChange={(e) => onCount(e.target.checked)} />
+        <input type="checkbox" checked={replay.counted} onChange={(e) => {
+          onCount(e.target.checked);
+          save(e.target.checked);
+        }} />
         These are my games. Count them in {solo ? "Your leaks" : "Your leaks and in Speed and finesse"}, on the
-        day I played them. {solo ? "It is" : "Both are"} on the Progress tab, for the last 4 weeks.
+        day I played them{solo ? ". It is" : ", and save my hard moments. All three are"} on the Progress tab,
+        {solo ? " for" : " and the first two look at"} the last 4 weeks.
       </label>
+      {refused && (
+        <p className="data-message error" role="alert">Browser storage is unavailable or full, so this was not saved.</p>
+      )}
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       {sprint && <SprintSection {...sprint} rank={rank} />}
       {!solo && <SpeedSection play={match.play()} rank={rank} onStart={onStart} />}
+      {!solo && moments && <FoundMoments moments={moments} onStart={onStart} />}
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}

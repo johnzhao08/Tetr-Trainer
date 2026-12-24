@@ -5,7 +5,9 @@ import type { Controller } from "./controller";
 import type { DrillDef } from "./drill";
 import { drillBest } from "./drillLookup";
 import { DrillSession } from "./drillSession";
+import { beats } from "./hardMoments";
 import { addPuzzles } from "./harvest";
+import { markBeaten } from "./momentStore";
 import {
   emptyProgress,
   loadProgress,
@@ -26,6 +28,8 @@ export type Outcome = {
   assisted: boolean;
   /** The best move was shown, so the run does not count either. */
   peeked?: true;
+  /** Better than the player did in the match this board is from. */
+  beaten?: boolean;
   saved: boolean;
 };
 
@@ -93,6 +97,12 @@ export function createRun(
   return run;
 }
 
+/** Whether the run, played without help, went better than the player's own match. */
+function beatMoment({ session: { moment, status, game }, assisted, peeked }: DrillRun): boolean {
+  const { attack, garbageCleared: dug } = game.state.stats;
+  return !!moment && !assisted && !peeked && beats(moment, { survived: status === "complete", attack, dug });
+}
+
 /**
  * Saves a finished run. A run that used undo, retry-from-here or the best move
  * is saved as assisted and not completed: it is kept in history but counts
@@ -132,6 +142,8 @@ export function finishRun(
   // An older version of the app would otherwise grade the run itself.
   if (storage && saved) addPuzzles(storage, [], [record.id]);
   const { assisted, peeked } = run;
-  const marks = { assisted, ...(peeked && { peeked: true as const }) };
-  return { progress, priorBest, newBest, ...marks, saved };
+  const beaten = beatMoment(run);
+  const kept = !beaten || (!!storage && markBeaten(storage, session.moment!.id));
+  const marks = { assisted, ...(peeked && { peeked: true as const }), ...(session.moment && { beaten }) };
+  return { progress, priorBest, newBest, ...marks, saved: saved && kept };
 }

@@ -10,6 +10,7 @@ import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
 import { DataSection } from "./DataSection";
+import { YourMoments } from "./HardMoments";
 import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
 import { HomeTabs } from "./HomeTabs";
@@ -17,7 +18,7 @@ import type { HomeTab } from "./HomeTabs";
 import { LeaksSection } from "./LeaksSection";
 import { LevelCard } from "./LevelCard";
 import { ModuleCard } from "./ModuleCard";
-import { readCoachHistory, readPlayer, readProgress, readPuzzles, readTraining } from "./progressStorage";
+import { readCoachHistory, readMoments, readPlayer, readProgress, readPuzzles, readTraining } from "./progressStorage";
 import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
@@ -36,6 +37,7 @@ export function HomeScreen({
   freeplayActive,
   onFreeplay,
   onReplay,
+  onDataReplaced,
   onOpen,
   instantSoftDrop,
   onReviewOpener,
@@ -57,6 +59,8 @@ export function HomeScreen({
   freeplayActive: boolean;
   onFreeplay: () => void;
   onReplay: () => void;
+  /** After a reset or an import. */
+  onDataReplaced?: () => void;
   onOpen: (id: string) => void;
   instantSoftDrop: boolean;
   onReviewOpener: (item: string) => void;
@@ -130,6 +134,7 @@ export function HomeScreen({
                   onStart={onStart}
                 />
                 <MatchSpeed history={readCoachHistory()} rank={player.rank} now={now} onStart={onStart} />
+                <YourMoments moments={readMoments()} onStart={onStart} />
                 <TrendsSection progress={progress} />
               </>
             )}
@@ -183,6 +188,7 @@ export function HomeScreen({
                     setPuzzles(readPuzzles());
                     // An import may have brought a saved rank with it.
                     onPlayer(readPlayer());
+                    onDataReplaced?.();
                   }}
                 />
               </>
