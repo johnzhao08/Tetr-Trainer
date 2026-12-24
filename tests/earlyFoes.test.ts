@@ -41,7 +41,7 @@ describe("the start of the rounds of an opponent", () => {
     const [won, lost] = [{ ...long, won: true, round: 0 }, { ...long, round: 1 }];
     // Their first round is missing. Yours has 35 pieces, so it ended in time all the same.
     expect(early([won, lost], [{ ...theirs, round: 1 }])).toEqual({ rounds: 1, attack: 17, won: 1, lost: 1, unsure: 0 });
-    expect(early([odd(won, 0), lost], [theirs, odd(theirs, 1)])).toEqual({ rounds: 1, attack: 17, won: 1, lost: 1, unsure: 0 });
+    expect(early([odd(won, 0), lost], [odd(theirs, 1), theirs])).toEqual({ rounds: 1, attack: 17, won: 1, lost: 1, unsure: 0 });
     // Nobody can say how long a round was that neither side can play again.
     expect(early([odd(won, 0), lost], [odd(theirs, 0), { ...theirs, round: 1 }])).toEqual({ rounds: 1, attack: 17, won: 0, lost: 1, unsure: 1 });
     // Their start still counts when nobody won.
