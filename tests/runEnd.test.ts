@@ -5,8 +5,9 @@ import type { Piece, Tetromino } from "../src/core/board";
 import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";
 import { DrillSession } from "../src/core/drillSession";
-import { toFast } from "../src/core/fastBoard";
+import { lockFast, toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
+import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
 import { Game } from "../src/core/game";
 import type { Placement } from "../src/core/game";
 import { FLAT_RAMP } from "../src/core/incoming";
@@ -448,6 +449,21 @@ it("plans for the goal of the run on boards from real matches", () => {
   }
   // These two stacks are free of gaps after four pieces.
   for (const i of [4, 19]) expect(plan("repair", i, { clean: true }).moves).toHaveLength(4);
+});
+
+it("plans without gaps where gaps are the score", () => {
+  // From a run of clean-100. The best plan for a match ends with two gaps here.
+  const rows = ["I.........", "I........T", "I.......TT", "I.......ST", "OO......SS", "OO......IS", "JJ.ZZ...II",
+    "JLLLZZ..II", "JLL.SS..II", "LLLSS...ZI", "LLLJOO.ZZZ", "LSSJOO.ZZZ", "LLSSOO.JZI"];
+  const gapsAfter = (scores?: "holes" | "lasting") => {
+    const seen = view(rows, { current: "S", hold: "T", queue: ["T", "L", "I", "Z", "J"], b2b: 4,
+      pieces: 48, ends: { pieces: 52, scores } });
+    const spin = { ...put(piece("T", 6, 3, 2), true), spin: "full" as const };
+    const { moves } = judge(seen, spin, 700)!.best;
+    const end = moves.reduce((board, m) => lockFast(board, m.piece).board, toFast(seen.board));
+    return boardFeatures(end, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf("holes")];
+  };
+  expect([gapsAfter(), gapsAfter("holes"), gapsAfter("lasting")]).toEqual([2, 0, 0]);
 });
 
 it("counts attack in a run with a goal only when it gets there as soon", () => {
