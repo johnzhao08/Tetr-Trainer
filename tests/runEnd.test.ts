@@ -289,8 +289,9 @@ it("never advises ending a long chain where the longest chain is the score", () 
     judge(view(rows, { current: "I", hold: "T", queue: [..."OLSTO"] as Tetromino[], b2b: 13,
       pieces: 92, lockedAt: 46500, ends }), mine, 500)!;
   const cashes = ({ best }: { best: Line }) => best.moves.some((m) => m.lines && m.b2b < 0);
+  // My I keeps the chain, so its Surge is not missed either way.
   const plain = v({ pieces: 58 });
-  expect([cashes(plain), plain.facts.map((f) => f.kind)]).toEqual([true, ["payoff"]]);
+  expect([cashes(plain), plain.facts]).toEqual([true, []]);
   const goal = { pieces: 58, scores: "chain", longest: 13 } as const;
   expect(cashes(v(goal))).toBe(false);
   expect(v(goal).facts.map((f) => f.kind)).not.toContain("payoff");
