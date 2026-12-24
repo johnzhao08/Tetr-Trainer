@@ -105,7 +105,8 @@ export function finishRun(
   now: number,
 ): Outcome {
   const { session } = run;
-  const loaded = storage ? loadProgress(storage) : emptyProgress();
+  // The passes first: saving this run can push the runs that earned one out.
+  const loaded = storage ? keepPasses(loadProgress(storage)) : emptyProgress();
   // Without this id, so saving twice (strict mode) compares the same prior.
   // Only the comparison uses it; the write goes on top of `loaded` so a
   // retry keeps its place and an invalid record cannot erase a valid one.
