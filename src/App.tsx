@@ -211,6 +211,8 @@ export default function App() {
           setView({ kind: "freeplay" });
         }}
         onReplay={() => setView({ kind: "replay" })}
+        // What it saved is gone, so it must not look as if it still counts.
+        onDataReplaced={() => setReplay(null)}
         onOpen={open}
         instantSoftDrop={settings.instantSoftDrop}
         onReviewOpener={(item) => {

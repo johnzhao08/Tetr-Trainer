@@ -72,14 +72,12 @@ export function DrillIntro({
           ))}
         </ul>
         <h3>Objective</h3>
-        {def.moments ? (
-          <p>
-            {endText(def.end)}. You beat a board with more attack and garbage dug than you did then, or by staying
-            alive where you lost the round.
-          </p>
-        ) : (
-          <p>{endText(def.end)}. Your score is {info.label}.</p>
-        )}
+        <p>
+          {endText(def.end)}.{" "}
+          {def.moments
+            ? "You beat a board with more attack and garbage dug than you did then, or by staying alive where you lost the round."
+            : `Your score is ${info.label}.`}
+        </p>
         {constraints.length > 0 && (
           <>
             <h3>Rules</h3>

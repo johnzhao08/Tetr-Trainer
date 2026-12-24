@@ -64,13 +64,16 @@ export function saveMoments(storage: Pick<Storage, "setItem">, moments: readonly
 
 type Both = Pick<Storage, "getItem" | "setItem">;
 
+/** The players of a match share ids, but not boards. */
+const boardOf = ({ id, rows }: HardMoment) => `${id} ${rows}`;
+
 /** Saves those of one match in place of what was saved from it before; what you beat stays beaten. */
 export function keepMoments(storage: Both, replayId: string, moments: readonly HardMoment[]): boolean {
   const saved = loadMoments(storage);
   const others = saved.filter((m) => !m.id.startsWith(`${replayId}/`));
   if (!moments.length && others.length === saved.length) return true;
-  const beaten = new Set(saved.filter((m) => m.beaten).map((m) => m.id));
-  const mine = moments.map((m) => (beaten.has(m.id) ? { ...m, beaten: true as const } : m));
+  const beaten = new Set(saved.filter((m) => m.beaten).map(boardOf));
+  const mine = moments.map((m) => (beaten.has(boardOf(m)) ? { ...m, beaten: true as const } : m));
   return saveMoments(storage, [...mine, ...others]);
 }
 

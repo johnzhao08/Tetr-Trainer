@@ -95,10 +95,10 @@ export function readCoachHistory(): CoachHistory {
   return s ? loadHistory(s) : emptyHistory();
 }
 
-/** Saves what the coach found in run `id`; null when the run does not count. */
-export function writeReview(id: string, entry: HistoryEntry | null) {
+/** Saves what the coach found in run `id`; null when the run does not count. True when it was written. */
+export function writeReview(id: string, entry: HistoryEntry | null): boolean {
   const s = storage();
-  if (s) keepReview(s, id, entry);
+  return s ? keepReview(s, id, entry) : false;
 }
 
 export function readMoments(): HardMoment[] {
@@ -106,10 +106,10 @@ export function readMoments(): HardMoment[] {
   return s ? loadMoments(s) : [];
 }
 
-/** Saves the hard moments of one match in place of those it had. */
-export function writeMoments(replayId: string, moments: readonly HardMoment[]) {
+/** Saves the hard moments of one match in place of those it had. True when they were written. */
+export function writeMoments(replayId: string, moments: readonly HardMoment[]): boolean {
   const s = storage();
-  if (s) keepMoments(s, replayId, moments);
+  return s ? keepMoments(s, replayId, moments) : false;
 }
 
 /** The stored puzzles and processed session ids, for backups. */

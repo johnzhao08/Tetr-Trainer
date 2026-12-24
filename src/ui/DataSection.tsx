@@ -77,12 +77,8 @@ export function DataSection({
     const { accepted, skipped, trimmed } = result.progress;
     const ok = apply(
       {
-        progress: result.progress.progress,
-        training: result.training ?? training,
-        puzzles: result.puzzles,
-        player: result.player ?? undefined,
-        coach: result.coach ?? undefined,
-        moments: result.moments ?? undefined,
+        progress: result.progress.progress, training: result.training ?? training, puzzles: result.puzzles,
+        player: result.player ?? undefined, coach: result.coach ?? undefined, moments: result.moments ?? undefined,
       },
       `Imported ${accepted} ${accepted === 1 ? "session" : "sessions"}, replacing your saved progress.` +
         (skipped > 0

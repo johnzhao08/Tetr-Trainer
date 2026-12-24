@@ -1,7 +1,10 @@
 // From a file the player picked to a review of their games.
+import { replayId, replayReview } from "../core/coachHistory";
+import { findMoments } from "../core/hardMoments";
 import type { MatchReview } from "../core/matchReview";
 import { MAX_SIZE, readReplay } from "../core/replayFile";
 import type { ReplayFile, ReplayPlayer } from "../core/replayFile";
+import { writeMoments, writeReview } from "./progressStorage";
 import { newSessionId } from "./sessionId";
 
 export type OpenReplay = {
@@ -31,6 +34,19 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
   } catch {
     return { error: NO_ENGINE };
   }
+}
+
+/**
+ * Saves the coach's findings in your leaks and the hard moments once all is
+ * read, or takes them out again. False when the browser refused.
+ */
+export function countReplay({ file, match, counted }: OpenReplay, now: number): boolean {
+  if (!match) return true;
+  const { done, total } = match.progress();
+  if (counted && done < total) return true;
+  const id = replayId(file);
+  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play()) : null);
+  return writeMoments(id, counted ? findMoments(match.rounds, file, now) : []) && review;
 }
 
 /** Only the last work taken counts, however long each takes, and none after `drop`. */

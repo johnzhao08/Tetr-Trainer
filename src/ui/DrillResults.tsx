@@ -94,14 +94,12 @@ export function DrillResults({
         <div className="headline">
           <span className="section-label">{primary.label.toUpperCase()}</span>
           <strong>{value === undefined ? "–" : primary.format(value)}</strong>
+          {!moment && outcome.newBest && <span className="new-best">New best</span>}
           {!moment && (
-            <>
-              {outcome.newBest && <span className="new-best">New best</span>}
-              <span className="step-note">
-                Best before:{" "}
-                {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
-              </span>
-            </>
+            <span className="step-note">
+              Best before:{" "}
+              {outcome.priorBest === null ? "none" : primary.format(outcome.priorBest)}
+            </span>
           )}
         </div>
         {rankLine(def, metrics, rank).map((line) => (

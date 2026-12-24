@@ -143,7 +143,7 @@ export function finishRun(
   if (storage && saved) addPuzzles(storage, [], [record.id]);
   const { assisted, peeked } = run;
   const beaten = beatMoment(run);
-  if (beaten && storage) markBeaten(storage, session.moment!.id);
+  const kept = !beaten || (!!storage && markBeaten(storage, session.moment!.id));
   const marks = { assisted, ...(peeked && { peeked: true as const }), ...(session.moment && { beaten }) };
-  return { progress, priorBest, newBest, ...marks, saved };
+  return { progress, priorBest, newBest, ...marks, saved: saved && kept };
 }

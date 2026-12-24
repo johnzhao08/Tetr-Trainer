@@ -27,7 +27,7 @@ import { DrillGoal, DrillHud, IncomingMeter } from "./DrillHud";
 import { Icon } from "./Icon";
 import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
-import { MomentSource } from "./HardMoments";
+import { momentSource } from "./HardMoments";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readMoments, readProgress, storage, whenLeft, writeReview } from "./progressStorage";
@@ -305,7 +305,7 @@ function DrillRun({
             </div>
             {coach.askBest && <BestMoveText best={hint.best} />}
             {session.start && <p className="step-note">{sourceText(session.start)}</p>}
-            {session.moment && <MomentSource moment={session.moment} />}
+            {session.moment && <p className="step-note">{momentSource(session.moment)}</p>}
             <div className="board-actions">
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
                 <Icon name="undo" />

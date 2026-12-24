@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { plural } from "../core/coachSummary";
 import type { Outcome } from "../core/drillRun";
 import type { DrillSession } from "../core/drillSession";
@@ -26,10 +27,8 @@ export function LeftToBeat({ moments }: { moments: readonly HardMoment[] }) {
 }
 
 /** Which board of which match is on screen. */
-export function MomentSource({ moment: { round, at } }: { moment: HardMoment }) {
-  const day = new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-  return <p className="step-note">From round {round} of your match on {day}.</p>;
-}
+export const momentSource = ({ round, at }: HardMoment) =>
+  `From round ${round} of your match on ${new Date(at).toLocaleDateString(undefined, { dateStyle: "long" })}.`;
 
 const Play = ({ onStart }: { onStart: (start: Start) => void }) => (
   <button className="button primary" onClick={() => onStart({ kind: "drill", id: HARD_MOMENTS.id })}>
@@ -38,18 +37,24 @@ const Play = ({ onStart }: { onStart: (start: Start) => void }) => (
   </button>
 );
 
+const Section = ({ about, children }: { about: string; children: ReactNode }) => (
+  <section className="level-section key-moments" aria-labelledby="moments-title">
+    <div className="level-heading">
+      <h2 id="moments-title">Your hard moments</h2>
+      <p>{about}</p>
+    </div>
+    {children}
+  </section>
+);
+
 /** What one replay gave, below its review. */
 export function FoundMoments({ moments, onStart }: { moments: readonly HardMoment[]; onStart: (start: Start) => void }) {
   return (
-    <section className="level-section key-moments" aria-labelledby="moments-title">
-      <div className="level-heading">
-        <h2 id="moments-title">Your hard moments</h2>
-        <p>
-          {moments.length
-            ? "These stretches cost you most. Play them again with the same pieces and as much garbage on its way."
-            : "The coach found no stretch that cost you much in this match."}
-        </p>
-      </div>
+    <Section
+      about={moments.length
+        ? "These stretches cost you most. Play them again with the same pieces and as much garbage on its way."
+        : "The coach found no stretch that cost you much in this match."}
+    >
       <ul>
         {moments.map((moment) => (
           <li key={moment.id} className="moment">
@@ -63,18 +68,14 @@ export function FoundMoments({ moments, onStart }: { moments: readonly HardMomen
         ))}
       </ul>
       {moments.length > 0 && <Play onStart={onStart} />}
-    </section>
+    </Section>
   );
 }
 
 /** Those of all your matches, on the Progress tab. */
 export function YourMoments({ moments, onStart }: { moments: readonly HardMoment[]; onStart: (start: Start) => void }) {
   return (
-    <section className="level-section" aria-labelledby="moments-title">
-      <div className="level-heading">
-        <h2 id="moments-title">Your hard moments</h2>
-        <p>The stretches of your matches that cost you most, to play again until you do better.</p>
-      </div>
+    <Section about="The stretches of your matches that cost you most, to play again until you do better.">
       {moments.length ? (
         <>
           <p><LeftToBeat moments={moments} /></p>
@@ -83,7 +84,7 @@ export function YourMoments({ moments, onStart }: { moments: readonly HardMoment
       ) : (
         <p className="step-note">{NO_MOMENTS}</p>
       )}
-    </section>
+    </Section>
   );
 }
 

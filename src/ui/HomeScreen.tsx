@@ -37,6 +37,7 @@ export function HomeScreen({
   freeplayActive,
   onFreeplay,
   onReplay,
+  onDataReplaced,
   onOpen,
   instantSoftDrop,
   onReviewOpener,
@@ -58,6 +59,8 @@ export function HomeScreen({
   freeplayActive: boolean;
   onFreeplay: () => void;
   onReplay: () => void;
+  /** After a reset or an import. */
+  onDataReplaced?: () => void;
   onOpen: (id: string) => void;
   instantSoftDrop: boolean;
   onReviewOpener: (item: string) => void;
@@ -185,6 +188,7 @@ export function HomeScreen({
                     setPuzzles(readPuzzles());
                     // An import may have brought a saved rank with it.
                     onPlayer(readPlayer());
+                    onDataReplaced?.();
                   }}
                 />
               </>

@@ -7,6 +7,7 @@ import { summarize } from "./coachSummary";
 import type { Totals } from "./coachSummary";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
+import type { PlayedGame } from "./replayTurns";
 import { addPlay, playTotals } from "./situations";
 import type { PlayTotals } from "./situations";
 import type { Fact } from "./verdict";
@@ -18,7 +19,7 @@ export type RoundReview = {
   won: boolean | null;
 } & (
   /** `facing`: for each piece, the lines on their way when it came. */
-  | { pps: number; apm: number; log: CoachLog; play: PlayTotals; facing: readonly number[] }
+  | ({ pps: number; apm: number; log: CoachLog; play: PlayTotals; facing: readonly number[] } & Pick<PlayedGame, "after">)
   /** Why the coach leaves it out. */
   | { error: string }
 );
@@ -38,7 +39,7 @@ function reviewRound(game: ReplayGame, file: ReplayFile): RoundReview {
   return {
     ...about,
     ...{ pps: played.turns.length / minutes / 60, apm: attack / minutes, log },
-    ...{ play: playTotals(played.turns), facing: played.turns.map((turn) => turn.facing) },
+    ...{ play: playTotals(played.turns), facing: played.turns.map((turn) => turn.facing), after: played.after },
   };
 }
 

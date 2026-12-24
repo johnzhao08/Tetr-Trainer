@@ -36,24 +36,29 @@ const PER_MATCH = 5;
 /** With fewer pieces left there is nothing to do differently. */
 const LEAST = 3;
 
+type Round = Extract<RoundReview, { log: unknown }>;
+
 const costOf = ({ verdict }: CoachEntry) => Math.min(MOST, verdict?.loss ?? 0);
 const isMistake = ({ verdict }: CoachEntry) => !!verdict?.facts.length && verdict.loss > AS_GOOD;
 
-/** The pieces from `entries[0]` on as they were dealt, whatever was held. */
-function dealtFrom(entries: readonly CoachEntry[]): string {
+/** Pieces that can be seen during a stretch: its own, the 5 previews, one more for an empty hold. */
+const SEEN = SPAN + 6;
+
+/** The pieces from place `from` on as they were dealt, whatever was held, with those `after` the round. */
+function dealtFrom({ log: { entries }, after }: Round, from: number): string {
   const dealt: Tetromino[] = [];
   let at = 0;
-  for (const { view, placement } of entries) {
+  for (const { view, placement } of entries.slice(from, from + SEEN)) {
     [view.current, ...view.queue].forEach((type, i) => (dealt[at + i] = type));
     // The first hold of a round takes one piece more.
     at += placement.held && view.hold === null ? 2 : 1;
   }
-  return dealt.join("");
+  if (from + SEEN >= entries.length) after.forEach((type, i) => (dealt[at + i] = type));
+  return dealt.slice(0, SEEN).join("");
 }
 
-type Round = Extract<RoundReview, { log: unknown }>;
-
-function momentAt({ log: { entries }, round, won, facing }: Round, from: number, matchId: string, at: number): HardMoment {
+function momentAt(played: Round, from: number, matchId: string, at: number): HardMoment {
+  const { log: { entries }, round, won, facing } = played;
   const span = entries.slice(from, from + SPAN);
   const [{ view }] = span;
   const cameAt = entries[from - 1].placement.atMs;
@@ -66,8 +71,7 @@ function momentAt({ log: { entries }, round, won, facing }: Round, from: number,
     at,
     round,
     rows: rowsOf(view.board).join("/") || ".".repeat(10),
-    // One more, for who holds a piece where you did not.
-    queue: dealtFrom(entries.slice(from, from + SPAN + 1)),
+    queue: dealtFrom(played, from),
     hold: view.hold,
     b2b: view.b2b,
     combo: view.combo,
@@ -85,16 +89,17 @@ function momentAt({ log: { entries }, round, won, facing }: Round, from: number,
 /**
  * The stretches of a match that cost the most, each from its first mistake on,
  * once the coach has read them. The opener is left out, since it follows a plan
- * and not the board, and so is what came before a won round ended.
+ * and not the board, and so is what came just before a round ended that was not
+ * lost. A solo run has none.
  */
 export function findMoments(rounds: readonly RoundReview[], file: ReplayFile, now: number): HardMoment[] {
-  const found = rounds.flatMap((round) => {
-    if ("error" in round || round.won === null) return [];
+  const found = (file.solo ? [] : rounds).flatMap((round) => {
+    if ("error" in round) return [];
     const { entries } = round.log;
     return entries.flatMap((entry, from) => {
       const left = entries.length - from;
       if (from < Math.max(1, entry.view.openerPhase) || !isMistake(entry)) return [];
-      if (left < (round.won ? SPAN : LEAST)) return [];
+      if (left < (round.won === false ? LEAST : SPAN)) return [];
       const cost = entries.slice(from, from + SPAN).reduce((n, e) => n + costOf(e), 0);
       return cost >= HARD ? [{ round, from, cost }] : [];
     });

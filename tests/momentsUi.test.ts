@@ -4,13 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRun, finishRun } from "../src/core/drillRun";
 import { beats, HARD_MOMENTS } from "../src/core/hardMoments";
 import type { HardMoment } from "../src/core/hardMoments";
-import { loadMoments, saveMoments } from "../src/core/momentStore";
+import { loadMoments, MOMENTS_KEY, saveMoments } from "../src/core/momentStore";
 import { emptyProgress } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import { DrillIntro } from "../src/ui/DrillIntro";
 import { DrillResults } from "../src/ui/DrillResults";
 import { DrillScreen } from "../src/ui/DrillScreen";
 import { FoundMoments, YourMoments } from "../src/ui/HardMoments";
+import { memory } from "./support/memory";
 
 const noop = () => {};
 const html = (node: ReturnType<typeof createElement>) => renderToString(node).replace(/<!-- -->/g, "");
@@ -20,9 +21,8 @@ const hard = (id: string, over: Partial<HardMoment> = {}): HardMoment => ({
   incoming: [], later: [], then: { pieces: 14, attack: 9, dug: 4, lost: false }, ...over,
 });
 const LOST = { then: { pieces: 6, attack: 1, dug: 0, lost: true } };
-const memory = (...moments: HardMoment[]) => {
-  const m = new Map<string, string>();
-  const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+const browser = (...moments: HardMoment[]) => {
+  const s = memory();
   saveMoments(s, moments);
   vi.stubGlobal("localStorage", s);
   return s;
@@ -46,7 +46,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("a run on a hard moment", () => {
   it("marks it beaten, but not with help", () => {
-    const s = memory(hard("a", LOST), hard("b"));
+    const s = browser(hard("a", LOST), hard("b"));
     expect(finished(hard("a", LOST), s, (run) => run.markPeeked()).outcome.beaten).toBe(false);
     const undone = finished(hard("a", LOST), s, ({ session, controller }) => {
       session.keyDown("hardDrop");
@@ -62,8 +62,16 @@ describe("a run on a hard moment", () => {
     expect(beats(hard("b"), { survived: true, attack: 10, dug: 4 })).toBe(true);
   });
 
+  it("says so when the browser did not save that it is beaten", () => {
+    const s = browser(hard("a", LOST));
+    const setItem = (k: string, v: string) => { if (k === MOMENTS_KEY) throw new Error("quota"); return s.setItem(k, v); };
+    const run = finished(hard("a", LOST), { ...s, setItem });
+    expect(run.outcome).toMatchObject({ beaten: true, saved: false });
+    expect(results(run)).toContain("progress was not saved");
+  });
+
   it("shows you then and now, and what is left to beat", () => {
-    const s = memory(hard("a", LOST), hard("b"));
+    const s = browser(hard("a", LOST), hard("b"));
     const won = results(finished(hard("a", LOST), s));
     expect(won).toContain("You then and now");
     expect(won).toContain("Then: 1 line of attack and 0 garbage lines dug in 6 pieces, and you lost the round.");
@@ -93,20 +101,20 @@ describe("where hard moments are found", () => {
     for (const text of ["Gates for", "Personal best"]) expect(out).not.toContain(text);
   });
 
+  const screen = () =>
+    html(createElement(DrillScreen, { id: HARD_MOMENTS.id, player: { version: 1, rank: null }, settings: defaultSettings(), onHome: noop }));
+
   it("says where they come from when there are none", () => {
-    memory();
-    const screen = html(createElement(DrillScreen, { id: HARD_MOMENTS.id, player: { version: 1, rank: null }, settings: defaultSettings(), onHome: noop }));
-    for (const out of [intro([]), screen, html(createElement(YourMoments, { moments: [], onStart: noop }))]) {
+    browser();
+    for (const out of [intro([]), screen(), html(createElement(YourMoments, { moments: [], onStart: noop }))]) {
       expect(out).toContain("Review a replay");
       expect(out).not.toContain(">Start");
     }
   });
 
   it("opens the drill with those of this browser", () => {
-    memory(hard("a", { beaten: true }));
-    const out = html(createElement(DrillScreen, { id: HARD_MOMENTS.id, player: { version: 1, rank: null }, settings: defaultSettings(), onHome: noop }));
-    expect(out).toContain("All beaten.");
-    expect(out).toContain(">Start</button>");
+    browser(hard("a", { beaten: true }));
+    for (const text of ["All beaten.", ">Start</button>"]) expect(screen()).toContain(text);
   });
 
   it("lists what a replay gave, and counts all on the Progress tab", () => {
