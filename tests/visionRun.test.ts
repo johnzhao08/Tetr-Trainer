@@ -119,7 +119,7 @@ describe("vision metrics", () => {
   });
 });
 
-describe("VisionRun question ids", { timeout: 60_000 }, () => {
+describe("VisionRun question ids", () => {
   it("never repeats a question within a run", () => {
     // Run seed 3 used to give questions 4 and 5 the same accepted id.
     const run = new VisionRun("practice:whichPiece", 3, 0);
