@@ -12,6 +12,8 @@ export type OpenReplay = {
   match: MatchReview | null;
   /** Place of the round on screen. */
   picked: number;
+  /** Whether what the coach finds counts in your leaks. */
+  counted: boolean;
 };
 
 type Opened = Promise<OpenReplay | { error: string }>;
@@ -51,6 +53,6 @@ export async function openFile(picked: Pick<File, "size" | "text">): Opened {
   const source = await picked.text().catch(() => null);
   const file = source === null ? { error: UNREADABLE } : readReplay(source);
   if ("error" in file) return file;
-  const replay: OpenReplay = { id: "", file, match: null, picked: 0 };
+  const replay: OpenReplay = { id: "", file, match: null, picked: 0, counted: true };
   return file.players.length === 1 ? startReview(replay, file.players[0]) : replay;
 }

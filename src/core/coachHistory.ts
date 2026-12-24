@@ -1,10 +1,12 @@
 // What the coach found in each run, kept as numbers, so a leak can be followed over weeks.
 import type { CoachLog } from "./coachLog";
 import { summarize } from "./coachSummary";
+import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
 import type { Progress } from "./progress";
+import type { ReplayFile } from "./replayFile";
 import { skillsFor, skillStatus, startFor } from "./skills";
 import type { Skill, Start } from "./skills";
 import type { Fact } from "./verdict";
@@ -104,15 +106,31 @@ export function keepReview(
   return history.entries.every((e) => e.id !== id) || saveHistory(storage, removeEntry(history, id));
 }
 
+type Run = Pick<HistoryEntry, "id" | "at" | "source">;
+
+function toEntry({ judged, asGood, leaks, attackMissed }: Totals, run: Run): HistoryEntry | null {
+  if (judged < MIN_JUDGED) return null;
+  const counts = Object.fromEntries(leaks.map(({ kind, count }) => [kind, count]));
+  return { ...run, judged, asGood: Math.round(asGood * judged), leaks: counts, attackMissed };
+}
+
 /**
  * The pieces read so far as an entry; null when they are too few. Of a long
  * freeplay game that is the last 300, all that its log keeps.
  */
-export function reviewLog(log: CoachLog, run: Pick<HistoryEntry, "id" | "at" | "source">): HistoryEntry | null {
-  const { judged, asGood, leaks, attackMissed } = summarize(log.entries.map((e) => e.verdict ?? null));
-  if (judged < MIN_JUDGED) return null;
-  const counts = Object.fromEntries(leaks.map(({ kind, count }) => [kind, count]));
-  return { ...run, judged, asGood: Math.round(asGood * judged), leaks: counts, attackMissed };
+export const reviewLog = (log: CoachLog, run: Run) =>
+  toEntry(summarize(log.entries.map((e) => e.verdict ?? null)), run);
+
+/** The same for both players of a match, since only one of them is you. */
+export function replayId({ playedAt, players }: ReplayFile) {
+  const seeds = players.map(({ games: [first] }) => first.options.seed);
+  return `replay-${playedAt}-${Math.min(...seeds)}`;
+}
+
+/** A whole replay, on the day it was played; one without a date counts as played now. */
+export function replayReview(total: Totals, file: ReplayFile, now: number): HistoryEntry | null {
+  const played = Date.parse(file.playedAt);
+  return toEntry(total, { id: replayId(file), at: played < now ? played : now, source: { kind: "replay" } });
 }
 
 /** Null when the run does not count: read only in part, too short, or played with the best move shown. */

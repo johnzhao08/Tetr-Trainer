@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
+import { replayId, replayReview } from "../core/coachHistory";
 import { saveCoachMoment } from "../core/coachMoment";
 import { headline, plural } from "../core/coachSummary";
 import type { MomentResult } from "../core/harvest";
@@ -9,7 +10,7 @@ import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
 import { newest, openFile, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
-import { storage } from "./progressStorage";
+import { storage, writeReview } from "./progressStorage";
 import { reportOf } from "./useCoach";
 
 function speed(round: RoundReview) {
@@ -27,6 +28,16 @@ function useJudges(match: MatchReview, picked: number) {
   const first = useRef(picked);
   useEffect(() => void (first.current = picked), [picked]);
   useEffect(() => judgeAll(match, () => first.current, () => setJudged((n) => n + 1)), [match]);
+}
+
+/** Saves the coach's findings in your leaks once all is read, or takes them out again. */
+function useCounted({ file, counted }: OpenReplay, match: MatchReview) {
+  const { done, total } = match.progress();
+  const read = done === total;
+  useEffect(() => {
+    if (!counted) writeReview(replayId(file), null);
+    else if (read) writeReview(replayId(file), replayReview(match.total(), file, Date.now()));
+  }, [file, match, counted, read]);
 }
 
 type Picking = { match: MatchReview; picked: number; onPick: (at: number) => void };
@@ -74,19 +85,24 @@ function PickedRound({ round, name, id }: { round: RoundReview; name: string; id
   );
 }
 
-function MatchView({ id, ...picking }: Picking & { id: string }) {
+function MatchView({ replay, onCount, ...picking }: Picking & { replay: OpenReplay; onCount: (counted: boolean) => void }) {
   const { match, picked } = picking;
   useJudges(match, picked);
+  useCounted(replay, match);
   const round = match.rounds[picked];
   const solo = round.won === null && match.rounds.length === 1;
   const name = solo ? "your replay" : `your replay, round ${round.round}`;
   return (
     <>
+      <label className="checkbox-row">
+        <input type="checkbox" checked={replay.counted} onChange={(e) => onCount(e.target.checked)} />
+        These are my games. Count them in Your leaks, on the day I played them.
+      </label>
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}
-        <PickedRound key={picked} round={round} name={name} id={id} />
+        <PickedRound key={picked} round={round} name={name} id={replay.id} />
       </section>
     </>
   );
@@ -167,10 +183,11 @@ export function ReplayScreen({ replay, onReplay, onHome, onSettings }: {
         {replay?.match && (
           <MatchView
             key={replay.id}
-            id={replay.id}
+            replay={replay}
             match={replay.match}
             picked={replay.picked}
             onPick={(picked) => onReplay({ ...replay, picked })}
+            onCount={(counted) => onReplay({ ...replay, counted })}
           />
         )}
       </main>
