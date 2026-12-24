@@ -35,14 +35,14 @@ export type CoachNumbers = { rank: Rank; asGood: number; buriedHole: number };
 // The coach's own verdicts on 1,520 pieces per rank from the same matches, to be
 // measured again when its verdicts change: `asGood` is the share played as well
 // as the best move, `buriedHole` how often that leak comes up per 100 pieces,
-// counted as in `summarize`. The other leaks do not tell ranks apart.
+// counted as in `summarize`. The other leaks are too rare, or alike at every rank.
 export const COACH_NUMBERS: readonly CoachNumbers[] = [
-  { rank: "B", asGood: 0.56, buriedHole: 3.6 },
+  { rank: "B", asGood: 0.56, buriedHole: 3.7 },
   { rank: "A", asGood: 0.57, buriedHole: 2.9 },
-  { rank: "S", asGood: 0.6, buriedHole: 3 },
-  { rank: "SS", asGood: 0.63, buriedHole: 3 },
-  { rank: "U", asGood: 0.68, buriedHole: 2.2 },
-  { rank: "X", asGood: 0.71, buriedHole: 2.1 },
+  { rank: "S", asGood: 0.6, buriedHole: 3.2 },
+  { rank: "SS", asGood: 0.63, buriedHole: 3.2 },
+  { rank: "U", asGood: 0.68, buriedHole: 2.3 },
+  { rank: "X", asGood: 0.72, buriedHole: 2.2 },
   { rank: "X+", asGood: 0.74, buriedHole: 1.2 },
 ];
 
