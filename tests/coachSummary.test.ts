@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { emptyBoard, spawn } from "../src/core/board";
-import { headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
+import { besideRank, headline, lineBoards, summarize, coachable } from "../src/core/coachSummary";
 import { findDrill } from "../src/core/drillLookup";
 import { Game } from "../src/core/game";
 import { defaultOptions } from "../src/core/incoming";
@@ -15,6 +15,8 @@ const FACTS: Partial<Record<Fact["kind"], Fact>> = {
   payoff: { kind: "payoff", at: 1, attack: 6, mine: 1 },
   moreAttack: { kind: "moreAttack", attack: 5, mine: 2 },
   topOut: { kind: "topOut", pieces: 2, alive: 2 },
+  buriedHole: { kind: "buriedHole", rows: 2, before: 1, best: 1, cleared: 0 },
+  smallClear: { kind: "smallClear", lines: 1, attack: 0, at: 1 },
 };
 const v = (index: number, loss: number, ...kinds: (keyof typeof FACTS)[]) =>
   ({ index, loss, facts: kinds.map((k) => FACTS[k]!), missed: 9,
@@ -96,6 +98,27 @@ it("words the headline for one, none, and pieces not checked", () => {
   expect(headline(summarize([]), 0)).toEqual(["No pieces to review."]);
   expect(headline(summarize([null, null]), 2)).toEqual(["None of the 2 pieces could be checked."]);
   expect(headline(summarize([null]), 1)).toEqual(["The 1 piece could not be checked."]);
+});
+
+it("sets the run beside the next rank's matches", () => {
+  // 50 pieces: 30 as good as the best, 5 covered garbage holes far apart.
+  const list = Array.from({ length: 50 }, (_, i) =>
+    i % 10 === 0 ? v(i, 2, "buriedHole") : v(i, i < 34 ? 0 : 1));
+  const beside = besideRank(summarize(list), "A");
+  expect(beside.asGood).toBe(
+    "In real matches, S rank players do that on about 60 of 100 pieces. You: 60 of 100.");
+  expect(beside.leaks).toEqual({
+    buriedHole: "S rank players: about 3 per 100 pieces. You: 10." });
+});
+
+it("compares only leaks that tell ranks apart, and only after enough pieces", () => {
+  const list = Array.from({ length: 40 }, (_, i) => (i ? v(i, 0) : v(i, 2, "hole")));
+  expect(besideRank(summarize(list), "S").leaks).toEqual({});
+  // The coach finds about one of these per 100 pieces at every rank.
+  const rare = [v(0, 2, "wastedT"), v(10, 2, "smallClear"), ...list.slice(1)];
+  expect(besideRank(summarize(rare), "S").leaks).toEqual({});
+  const short = besideRank(summarize(list.slice(0, 39)), "S");
+  expect(short).toEqual({ asGood: null, leaks: {} });
 });
 
 it("steps through a line exactly as the game plays it", () => {

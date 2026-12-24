@@ -218,7 +218,7 @@ export function DrillResults({
         </section>
       )}
       {report ? (
-        <CoachSummary coach={report} onRetryFrom={onRetryFrom} onPractise={onPractise} />
+        <CoachSummary coach={report} rank={rank} onRetryFrom={onRetryFrom} onPractise={onPractise} />
       ) : (
       <section className="key-moments" aria-labelledby="moments-title">
         <h3 id="moments-title">Key moments</h3>

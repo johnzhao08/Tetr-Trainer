@@ -17,6 +17,7 @@ import type { CoachLog } from "../core/coachLog";
 import { calibrateBot } from "../core/calibrate";
 import { Game } from "../core/game";
 import { defaultOptions, LEAGUE_PRESSURE, SLOW_ROOM_PPS } from "../core/incoming";
+import { chosenRank } from "../core/player";
 import { keyLabel } from "../core/settings";
 import { BestMoveText } from "./BestMoveText";
 import { BoardCanvas } from "./BoardCanvas";
@@ -27,7 +28,7 @@ import type { Pressure } from "./FreeplayStats";
 import { CoachSummary } from "./CoachSummary";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readProgress, writeReview } from "./progressStorage";
+import { readPlayer, readProgress, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -143,6 +144,7 @@ export function FreeplayScreen({
     fn();
     focus();
   };
+  const [rank] = useState(() => chosenRank(readPlayer(), readProgress()));
   // "What did I miss?" stays answered until play goes on.
   const [asked, setAsked] = useState(false);
   if (asked && state.status === "playing") setAsked(false);
@@ -416,7 +418,7 @@ export function FreeplayScreen({
             )}
           </aside>
         </div>
-        {reviewing && <CoachSummary coach={coach.report} />}
+        {reviewing && <CoachSummary coach={coach.report} rank={rank} />}
         <div className="notice" role="status">
           {notice}
         </div>
