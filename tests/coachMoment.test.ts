@@ -106,6 +106,20 @@ describe("a saved coach moment", () => {
     expect(plain.length).toBeLessThan(equal.length);
   });
 
+  it("accepts a move that would be good in a run, whatever plan a wider search found", () => {
+    const entry = entries.find((e) => e.placement.index === 1)!;
+    const def = puzzleFromMoment(entry, "c-1", "t")!;
+    const L = (x: number, y: number): Move =>
+      ({ piece: { type: "L", x, y, rotation: 1 }, held: true, spin: null });
+    const loss = (move: Move) => judge(entry.view, put(move), entry.msPerPiece)!.loss;
+    expect([L(8, 15), L(2, 14)].map(loss).every((n) => n < 0.5)).toBe(true);
+    const { landing, held, spin } = entry.placement;
+    const mistake = { piece: landing, held, spin };
+    expect(loss(mistake)).toBeGreaterThan(0.5);
+    expect([L(8, 15), L(2, 14), mistake].map((m) => after(def, m).status))
+      .toEqual(["solved", "solved", "failed"]);
+  });
+
   it("goes by the score of the drill, as the coach does", () => {
     // Two positions from a run of clean-100, which is scored on new gaps.
     const T: Move = { piece: { type: "T", x: 3, y: 6, rotation: 3 }, held: false, spin: null };
@@ -359,6 +373,29 @@ describe("a saved coach moment", () => {
         keepResult(store, p, "solved");
       }
     expect(seen.size).toBe(26);
+  });
+
+  it("stays solved when the same moment is saved again", () => {
+    const store = memory();
+    saveCoachMoment(store, entries[0], "c-1", "t");
+    keepResult(store, loadPuzzles(store)[0], "solved");
+    saveCoachMoment(store, entries[0], "c-2", "t");
+    saveCoachMoment(store, entries[1], "c-3", "t");
+    expect(loadPuzzles(store).map((p) => [p.id, p.solved])).toEqual([["c-3", undefined], ["c-2", true]]);
+  });
+
+  it("loses only the puzzle that is damaged", () => {
+    const store = memory();
+    for (const i of [0, 1]) saveCoachMoment(store, entries[i], `c-${i}`, "t");
+    const saved = JSON.parse(store.getItem(PUZZLES_KEY)!);
+    const { goal } = saved.puzzles[0];
+    const odd = { toString: null }; // Turning this into a number or a text throws.
+    const ids = (puzzle: object) => {
+      store.setItem(PUZZLES_KEY, JSON.stringify({ ...saved, puzzles: [{ ...saved.puzzles[0], ...puzzle }, saved.puzzles[1]] }));
+      return loadPuzzles(store).map((p) => p.id);
+    };
+    expect(ids({ goal: { ...goal, coach: { ...goal.coach, msPerPiece: odd } } })).toEqual(["c-1", "c-0"]);
+    expect(ids({ position: { ...saved.puzzles[0].position, queue: [odd] } })).toEqual(["c-0"]);
   });
 
   it("still works when what the coach saw is damaged", () => {

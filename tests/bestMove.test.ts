@@ -209,6 +209,11 @@ it("leaves assisted runs out of gates, bests, averages, ranks and trends", () =>
   expect(recentAverage(p, "d", "app", 2)).toBe(0.2);
 });
 
+it("takes no average from a run that is only kept as the best", () => {
+  const p = importProgress(JSON.stringify({ version: 1, sessions: [{ ...record("1"), old: true }, record("2", { metrics: { app: 0.4 } })] }))!;
+  expect(recentAverage(p, "d", "app", 2)).toBe(0.4);
+});
+
 const def: DrillDef = {
   id: "t", title: "t", summary: "t", why: "t", how: [],
   end: { pieces: 2 }, primary: "pieces", metrics: ["pieces"],
