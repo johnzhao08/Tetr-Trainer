@@ -1,14 +1,17 @@
-import { againstDiggers } from "../core/coachHistory";
+import { againstDiggers, againstEarly } from "../core/coachHistory";
 import type { CoachHistory } from "../core/coachHistory";
 import type { Rank } from "../core/curriculum";
 import { findDrill } from "../core/drillLookup";
-import { digsALot } from "../core/foes";
+import { digsALot, EARLY_PIECES, SOON_OVER, strikesEarly } from "../core/foes";
 import type { Foe } from "../core/foes";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 
-const { drill } = findDrill("versus-digger")!;
-/** Rounds against downstackers before a losing record says something. */
+const KINDS = {
+  dig: { title: "Against downstackers", drill: findDrill("versus-digger")!.drill },
+  early: { title: "Against players who strike early", drill: findDrill("survive-opener")!.drill },
+};
+/** Rounds against such players before a losing record says something. */
 const ROUNDS = 5;
 
 type Asked = { rank: Rank; onStart: (start: Start) => void };
@@ -16,12 +19,25 @@ type Rounds = { won: number; lost: number };
 const record = ({ won, lost }: Rounds) => `${won} of ${won + lost}`;
 /** Whether the files said who won. */
 const known = ({ won, lost }: Rounds) => won + lost > 0;
+const losing = ({ won, lost }: Rounds) => lost > won;
+/** Rounds that were over early, as part of all. */
+function soonOver(soon: Rounds & { unsure: number }) {
+  const ended = `ended by piece ${SOON_OVER}`;
+  if (known(soon)) return `${soon.won} of the ${soon.won + soon.lost} ${soon.unsure ? "known to have" : "that"} ${ended}`;
+  return `none ${soon.unsure ? "is known to have " : ""}${ended}`;
+}
 
-function Section({ text, rounds, drills, onStart }: Pick<Asked, "onStart"> & { text: string; rounds: string; drills: boolean }) {
+function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart"> & {
+  kind: keyof typeof KINDS;
+  text: string;
+  rounds: string;
+  drills: boolean;
+}) {
+  const { title, drill } = KINDS[kind];
   return (
-    <section className="level-section" aria-labelledby="foe-title">
+    <section className="level-section" aria-labelledby={`foe-${kind}`}>
       <div className="level-heading">
-        <h2 id="foe-title">Against downstackers</h2>
+        <h2 id={`foe-${kind}`}>{title}</h2>
         <p>{text}</p>
       </div>
       {rounds && <p>{rounds}</p>}
@@ -35,30 +51,65 @@ function Section({ text, rounds, drills, onStart }: Pick<Asked, "onStart"> & { t
   );
 }
 
-/** After a match against somebody who dug far more than most do. */
+/** After a match against somebody who dug or attacked early far more than most do. */
 export function FoeSection({ foe, rank, onStart }: Asked & { foe: Foe }) {
-  if (!digsALot(foe, rank)) return null;
-  const text =
-    `Your opponent cleared ${foe.dug} garbage rows for ${foe.attack} lines of attack. ` +
-    `About 85 of 100 players at your level clear fewer for theirs, so they lived off digging.`;
-  return <Section text={text} rounds={known(foe) ? `You won ${record(foe)} rounds.` : ""} drills={foe.lost > foe.won} onStart={onStart} />;
+  const { early } = foe;
+  return (
+    <>
+      {early && strikesEarly(foe, rank) && (
+        <Section
+          kind="early"
+          text={`Your opponent made ${Number((early.attack / early.rounds).toFixed(1))} lines of attack in their first ${EARLY_PIECES} pieces of a round on average. ` +
+            "About 85 of 100 players at your level make fewer, so their opener is what to get past."}
+          rounds={known(foe) ? `You won ${record(foe)} rounds, and ${soonOver(early)}.` : ""}
+          drills={losing(foe) || losing(early)}
+          onStart={onStart}
+        />
+      )}
+      {digsALot(foe, rank) && (
+        <Section
+          kind="dig"
+          text={`Your opponent cleared ${foe.dug} garbage rows for ${foe.attack} lines of attack. ` +
+            "About 85 of 100 players at your level clear fewer for theirs, so they lived off digging."}
+          rounds={known(foe) ? `You won ${record(foe)} rounds.` : ""}
+          drills={losing(foe)}
+          onStart={onStart}
+        />
+      )}
+    </>
+  );
 }
 
-/** The matches of the last weeks; nothing until one was against a downstacker. */
+const share = (matches: number, them: number) =>
+  `${matches === 1 ? "In your match" : `In ${them} of your ${matches} matches`} of the last 4 weeks the opponent`;
+const rest = (others: Rounds) => (known(others) ? `, and ${record(others)} against the others` : "");
+
+/** The matches of the last weeks; nothing until one was against such a player. */
 export function RecentFoes({ history, now, rank, onStart }: Asked & { history: CoachHistory; now: number }) {
+  const early = againstEarly(history, now, rank);
   const { matches, diggers, others } = againstDiggers(history, now, rank);
-  if (!diggers.matches) return null;
-  const which = matches === 1 ? "In your match" : `In ${diggers.matches} of your ${matches} matches`;
-  const text =
-    `${which} of the last 4 weeks the opponent lived off digging: ` +
-    `more garbage rows cleared for their attack than about 85 of 100 players at your level.`;
-  const rest = known(others) ? `, and ${record(others)} against the others` : "";
   return (
-    <Section
-      text={text}
-      rounds={known(diggers) ? `You won ${record(diggers)} rounds against them${rest}.` : ""}
-      drills={diggers.won + diggers.lost >= ROUNDS && diggers.lost > diggers.won}
-      onStart={onStart}
-    />
+    <>
+      {early.them.matches > 0 && (
+        <Section
+          kind="early"
+          text={`${share(early.matches, early.them.matches)} struck early: ` +
+            `more lines of attack in their first ${EARLY_PIECES} pieces than about 85 of 100 players at your level.`}
+          rounds={known(early.them) ? `You won ${record(early.them)} rounds against them, ${soonOver(early.soon)}${rest(early.others)}.` : ""}
+          drills={early.them.won + early.them.lost >= ROUNDS && (losing(early.them) || losing(early.soon))}
+          onStart={onStart}
+        />
+      )}
+      {diggers.matches > 0 && (
+        <Section
+          kind="dig"
+          text={`${share(matches, diggers.matches)} lived off digging: ` +
+            "more garbage rows cleared for their attack than about 85 of 100 players at your level."}
+          rounds={known(diggers) ? `You won ${record(diggers)} rounds against them${rest(others)}.` : ""}
+          drills={diggers.won + diggers.lost >= ROUNDS && losing(diggers)}
+          onStart={onStart}
+        />
+      )}
+    </>
   );
 }

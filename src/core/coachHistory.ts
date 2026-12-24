@@ -5,7 +5,7 @@ import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
-import { digsALot, isKnown, parseFoe } from "./foes";
+import { digsALot, isKnown, isStartKnown, parseFoe, strikesEarly } from "./foes";
 import type { Foe } from "./foes";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
@@ -193,20 +193,37 @@ export function recentPlay(history: CoachHistory, now: number): { matches: numbe
 
 type Rounds = { won: number; lost: number };
 export type FoeReport = { matches: number; diggers: Rounds & { matches: number }; others: Rounds };
+/** `soon` are those rounds against them that were over by piece 35, and how many may have been. */
+export type EarlyReport = {
+  matches: number;
+  them: Rounds & { matches: number };
+  soon: Rounds & { unsure: number };
+  others: Rounds;
+};
 
-/** Your rounds of the last 4 weeks, those against players who dig a lot for this rank apart. Matches too short to tell are left out. */
+const sum = (list: readonly Rounds[]): Rounds => ({
+  won: list.reduce((n, r) => n + r.won, 0),
+  lost: list.reduce((n, r) => n + r.lost, 0),
+});
+
+/** The opponents of the last 4 weeks who pass `is` apart from the others, without those whose match was too short to tell. */
+function apart(history: CoachHistory, now: number, known: (foe: Foe) => boolean, is: (foe: Foe) => boolean) {
+  const foes = since(history, now, 28).flatMap(({ foe }) => (foe && known(foe) ? [foe] : []));
+  return { matches: foes.length, them: foes.filter(is), others: sum(foes.filter((f) => !is(f))) };
+}
+
+/** Your rounds against players who dig a lot for this rank, and against the others. */
 export function againstDiggers(history: CoachHistory, now: number, rank: Rank): FoeReport {
-  const foes = since(history, now, 28).flatMap(({ foe }) => (foe && isKnown(foe) ? [foe] : []));
-  const sum = (list: Foe[]): Rounds => ({
-    won: list.reduce((n, f) => n + f.won, 0),
-    lost: list.reduce((n, f) => n + f.lost, 0),
-  });
-  const diggers = foes.filter((f) => digsALot(f, rank));
-  return {
-    matches: foes.length,
-    diggers: { matches: diggers.length, ...sum(diggers) },
-    others: sum(foes.filter((f) => !digsALot(f, rank))),
-  };
+  const { matches, them, others } = apart(history, now, isKnown, (f) => digsALot(f, rank));
+  return { matches, diggers: { matches: them.length, ...sum(them) }, others };
+}
+
+/** The same for players who strike early for this rank. */
+export function againstEarly(history: CoachHistory, now: number, rank: Rank): EarlyReport {
+  const { matches, them, others } = apart(history, now, isStartKnown, (f) => strikesEarly(f, rank));
+  const starts = them.map((f) => f.early!);
+  const unsure = starts.reduce((n, s) => n + s.unsure, 0);
+  return { matches, them: { matches: them.length, ...sum(them) }, soon: { ...sum(starts), unsure }, others };
 }
 
 export function leakReport(history: CoachHistory, now: number): LeakReport {

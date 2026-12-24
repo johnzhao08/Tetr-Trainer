@@ -5,8 +5,8 @@ import { CoachLog } from "./coachLog";
 import type { CoachEntry } from "./coachLog";
 import { summarize } from "./coachSummary";
 import type { Totals } from "./coachSummary";
-import { foeOf } from "./foes";
-import type { Foe } from "./foes";
+import { EARLY_PIECES, foeOf, SOON_OVER } from "./foes";
+import type { Early, Foe } from "./foes";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
 import type { PlayedGame } from "./replayTurns";
@@ -45,6 +45,27 @@ function reviewRound(game: ReplayGame, file: ReplayFile): RoundReview {
   };
 }
 
+/** Plays the opponent's rounds again to see how each started; null when there is nothing to see. */
+function earlyOf(rounds: readonly RoundReview[], file: ReplayFile, player: ReplayPlayer): Early | null {
+  const early: Early = { attack: 0, rounds: 0, won: 0, lost: 0, unsure: 0 };
+  const { games } = file.players.find((p) => p !== player)!;
+  for (const mine of rounds) {
+    const game = games.find((g) => g.round + 1 === mine.round);
+    const played = game && playGame(game, file);
+    const theirs = played && "turns" in played ? played.turns : null;
+    // A round that was over sooner says nothing of how they start.
+    if (theirs && theirs.length >= EARLY_PIECES / 2) {
+      early.rounds++;
+      early.attack += theirs.slice(0, EARLY_PIECES).reduce((sum, { placement }) => sum + placement.attack, 0);
+    }
+    if (mine.won === null) continue;
+    const pieces = [...("facing" in mine ? [mine.facing.length] : []), ...(theirs ? [theirs.length] : [])];
+    if (pieces.some((n) => n <= SOON_OVER)) early[mine.won ? "won" : "lost"]++;
+    else if (pieces.length < 2) early.unsure++;
+  }
+  return early.rounds ? early : null;
+}
+
 /** Several rounds as one; a round counts by how many of its pieces were judged. */
 export function addUp(summaries: readonly Totals[]): Totals {
   const judged = summaries.reduce((sum, s) => sum + s.judged, 0);
@@ -69,8 +90,10 @@ export class MatchReview {
   readonly foe: Foe | null;
   constructor(file: ReplayFile, player: ReplayPlayer) {
     this.solo = file.solo;
-    this.foe = foeOf(file, player);
     this.rounds = player.games.map((game) => reviewRound(game, file));
+    const foe = foeOf(file, player);
+    const early = foe && earlyOf(this.rounds, file, player);
+    this.foe = early ? { ...foe, early } : foe;
   }
   private logs = (rounds = this.rounds) => rounds.flatMap((r) => ("log" in r ? [r.log] : []));
 
