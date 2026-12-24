@@ -143,7 +143,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
       const then = `the best plan found with your move makes ${count(fact.mine, "line")}`;
-      const pieces = Math.min(fact.at + 2, mine.length);
+      const pieces = Math.min(fact.within ?? fact.at + 2, mine.length);
       const over = `over the first ${pieces === 1 ? "piece" : `${pieces} pieces`}`;
       return [put, `${reach(best, fact.at, lead, more)}, while ${then} ${over}.`];
     }
