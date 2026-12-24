@@ -18,7 +18,7 @@ import {
   METRIC_INFO,
 } from "../src/core/progress";
 import type { MetricId } from "../src/core/progress";
-import { forPlayer, nextRank, playerRank, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
+import { COACH_NUMBERS, forPlayer, nextRank, playerRank, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
 import { DrillResults } from "../src/ui/DrillResults";
 import { playGreedy } from "./support/greedy";
@@ -38,6 +38,13 @@ describe("rank numbers", () => {
       for (const k of higher)
         expect(RANK_NUMBERS[i][k], k).toBeGreaterThanOrEqual(RANK_NUMBERS[i - 1][k]);
     }
+  });
+  it("has what the coach finds in each rank's matches", () => {
+    expect(COACH_NUMBERS.map((r) => r.rank)).toEqual(RANK_NUMBERS.map((r) => r.rank));
+    const [low, high] = [COACH_NUMBERS[0], COACH_NUMBERS[COACH_NUMBERS.length - 1]];
+    expect(high.buriedHole).toBeLessThan(low.buriedHole);
+    for (let i = 1; i < COACH_NUMBERS.length; i++)
+      expect(COACH_NUMBERS[i].asGood).toBeGreaterThan(COACH_NUMBERS[i - 1].asGood);
   });
   it("match the numbers the metric help gives for B and X+", () => {
     const text = {
