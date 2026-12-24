@@ -1,4 +1,6 @@
 import { Icon } from "./Icon";
+import { SoundSection } from "./SoundSection";
+import { sounds as player } from "./sounds";
 import { useEffect, useRef, useState } from "react";
 import {
   ACTIONS,
@@ -342,6 +344,13 @@ export function SettingsDialog({
               </span>
             </label>
           </section>
+          <SoundSection
+            sounds={draft.sounds}
+            onChange={(sounds) => {
+              setDraft({ ...draft, sounds });
+              player.sample(sounds);
+            }}
+          />
           <section className="session-settings" aria-labelledby="session-title">
             <h3 id="session-title">Session</h3>
             <div className="seed-tools">

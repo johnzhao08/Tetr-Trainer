@@ -21,6 +21,13 @@ export type Settings = {
   instantSoftDrop: boolean;
   bindings: Record<Action, string>;
   metronome: Metronome;
+  sounds: Sounds;
+};
+/** Game sounds; the metronome has its own volume. */
+export type Sounds = {
+  muted: boolean;
+  /** 0 to 100. */
+  volume: number;
 };
 export type Metronome = {
   enabled: boolean;
@@ -66,6 +73,7 @@ export const DEFAULTS: Settings = {
     bestMove: "KeyB",
   },
   metronome: { enabled: false, pps: 1.5, volume: 0.5, accent: true },
+  sounds: { muted: false, volume: 40 },
 };
 export const LIMITS = {
   das: [0, 500],
@@ -74,11 +82,13 @@ export const LIMITS = {
   softDropSpeed: [1, 200],
 } as const;
 export const METRONOME_LIMITS = { pps: [0.5, 5], volume: [0, 1] } as const;
+export const SOUND_LIMITS = { volume: [0, 100] } as const;
 export function defaultSettings(): Settings {
   return {
     ...DEFAULTS,
     bindings: { ...DEFAULTS.bindings },
     metronome: { ...DEFAULTS.metronome },
+    sounds: { ...DEFAULTS.sounds },
   };
 }
 function normalizeMetronome(value: unknown): Metronome {
@@ -96,6 +106,17 @@ function normalizeMetronome(value: unknown): Metronome {
       const [lo, hi] = METRONOME_LIMITS[key];
       result[key] = Math.min(hi, Math.max(lo, Math.round(n * step) / step));
     }
+  }
+  return result;
+}
+function normalizeSounds(value: unknown): Sounds {
+  const result = { ...DEFAULTS.sounds };
+  if (!value || typeof value !== "object") return result;
+  const { muted, volume } = value as Record<string, unknown>;
+  if (typeof muted === "boolean") result.muted = muted;
+  if (typeof volume === "number" && Number.isFinite(volume)) {
+    const [lo, hi] = SOUND_LIMITS.volume;
+    result.volume = Math.min(hi, Math.max(lo, Math.round(volume)));
   }
   return result;
 }
@@ -124,6 +145,7 @@ export function normalizeSettings(value: unknown): Settings {
   if (typeof source.instantSoftDrop === "boolean")
     result.instantSoftDrop = source.instantSoftDrop;
   result.metronome = normalizeMetronome(source.metronome);
+  result.sounds = normalizeSounds(source.sounds);
   if (source.bindings && typeof source.bindings === "object") {
     const bindings = { ...(source.bindings as Record<string, unknown>) };
     // Upgrade saved controls without overwriting an existing assignment.
