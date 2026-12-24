@@ -15,12 +15,12 @@ import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
 import { isAsGood } from "./verdict";
+import type { Mark } from "./verdict";
 
-/** What the coach knew besides the board, and what its best line scored. */
-export type CoachView = {
+/** What the coach knew besides the board, and what a move has to match. */
+export type CoachView = Mark & {
   view: Omit<PlayerView, "board">;
   msPerPiece: number;
-  best: number;
 };
 
 export type Goal =
@@ -383,10 +383,10 @@ export class PuzzleSession {
     const { goal } = this;
     const move = this.game.log[0];
     if (goal.kind !== "place" || !goal.coach || !move || this.progress.solved) return;
-    const { view, msPerPiece, best } = goal.coach;
+    const { view, msPerPiece } = goal.coach;
     const board = boardFromRows(this.def.position.rows);
     try {
-      if (!isAsGood({ ...view, board }, move, msPerPiece, best)) return;
+      if (!isAsGood({ ...view, board }, move, msPerPiece, goal.coach)) return;
     } catch {
       return; // Damaged data only costs the landings that are not listed.
     }
