@@ -30,6 +30,22 @@ export const RANK_NUMBERS: readonly RankNumbers[] = [
   { rank: "X+", wastedT: 0.41, plainClears: 0.38, lastingHoles: 0.4, app: 0.88, digPerPiece: 0.18, best7: 20, answer7: 8.5, digAttack14: 16.8 },
 ];
 
+export type CoachNumbers = { rank: Rank; asGood: number; buriedHole: number };
+
+// The coach's own verdicts on 1,520 pieces per rank from the same matches, to be
+// measured again when its verdicts change: `asGood` is the share played as well
+// as the best move, `buriedHole` how often that leak comes up per 100 pieces,
+// counted as in `summarize`. The other leaks are too rare, or alike at every rank.
+export const COACH_NUMBERS: readonly CoachNumbers[] = [
+  { rank: "B", asGood: 0.56, buriedHole: 3.7 },
+  { rank: "A", asGood: 0.57, buriedHole: 2.9 },
+  { rank: "S", asGood: 0.6, buriedHole: 3.2 },
+  { rank: "SS", asGood: 0.63, buriedHole: 3.2 },
+  { rank: "U", asGood: 0.68, buriedHole: 2.5 },
+  { rank: "X", asGood: 0.72, buriedHole: 2.2 },
+  { rank: "X+", asGood: 0.74, buriedHole: 1.2 },
+];
+
 /** The rank to aim at: the one above, at least B and at most X+. */
 export function nextRank(rank: Rank): Rank {
   const above = RANK_BENCHMARKS.findIndex((b) => b.rank === rank) + 1;

@@ -31,7 +31,7 @@ const verdict: Verdict = {
   facts: [{ kind: "wastedT", at: 1, kept: false }],
 };
 const report = (done: number, total: number, list: Verdict[]): CoachReport =>
-  ({ done, total, summary: summarize(list), views: [view] });
+  ({ done, total, summary: summarize(list), views: list.map(() => view) });
 const coach = (r: CoachReport) => html(createElement(CoachSummary, {
   coach: r, onRetryFrom: noop, onPractise: () => "saved" as const,
 }));
@@ -49,6 +49,15 @@ it("says so when there is nothing to fix", () => {
   expect(out).toContain("No clear mistakes in this run.");
   expect(out).not.toContain("Reading piece");
   expect(out).not.toContain("What you missed");
+});
+
+it("puts the next rank's numbers beside the run", () => {
+  const facts: Verdict["facts"] = [{ kind: "buriedHole", rows: 2, before: 1, best: 1, cleared: 0 }];
+  const list = Array.from({ length: 40 }, (_, index) => ({ ...verdict, facts, index }));
+  const out = html(createElement(CoachSummary, { coach: report(40, 40, list), rank: "B" }));
+  expect(out).toContain("In real matches, A rank players do that on about");
+  expect(out).toContain("A rank players: about 3 per 100 pieces. You: 25.");
+  expect(coach(report(40, 40, list))).not.toContain("rank players");
 });
 
 it("shows leaks and moments with both boards and the three sentences", () => {
