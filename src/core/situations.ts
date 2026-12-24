@@ -1,6 +1,6 @@
 // How fast, how cleanly and how hard a player attacks in calm play, while
 // digging and under attack, next to what players of each rank do there.
-import { RANK_BENCHMARKS } from "./curriculum";
+import { estimateRank, RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import { findDrill } from "./drillLookup";
 import { hasGarbage } from "./garbage";
@@ -58,6 +58,21 @@ export function playTotals(turns: readonly ReplayTurn[]): PlayTotals {
 export function addPlay(list: readonly PlayTotals[]): PlayTotals {
   const totals = noPlay();
   for (const one of list) for (const situation of SITUATIONS) add(totals[situation], one[situation]);
+  return totals;
+}
+
+/** Null when these are no such totals, as in a damaged store. */
+export function parsePlay(value: unknown): PlayTotals | null {
+  const totals = noPlay();
+  for (const situation of SITUATIONS) {
+    const part = (value as Partial<PlayTotals> | null | undefined)?.[situation];
+    for (const key of Object.keys(totals[situation]) as (keyof Part)[]) {
+      const n = part?.[key];
+      if (!Number.isSafeInteger(n) || n! < 0) return null;
+      totals[situation][key] = n!;
+    }
+    if (totals[situation].clean > totals[situation].pieces) return null;
+  }
   return totals;
 }
 
@@ -133,6 +148,13 @@ export type Compared = { id: string; you: number; next: number };
 /** As it is shown, so that two numbers that look alike count as the same. */
 const shown = (n: number) => Math.round(n * 100) / 100;
 
+/** The rank whose average speed and attack are closest to this. */
+export function rankOf(totals: PlayTotals): Rank {
+  const all = emptyPart();
+  for (const situation of SITUATIONS) add(all, totals[situation]);
+  const { pieces, ms, attack } = all;
+  return estimateRank({ pps: (pieces * 1000) / ms, app: attack / pieces });
+}
 const numbersOf = (rank: Rank) => SITUATION_NUMBERS.find((n) => n.rank === rank)!;
 
 /** Each number with enough pieces behind it, next to that of the rank above. */

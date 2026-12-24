@@ -4,8 +4,6 @@
 import { CoachLog } from "./coachLog";
 import type { CoachEntry } from "./coachLog";
 import { summarize } from "./coachSummary";
-import { estimateRank } from "./curriculum";
-import type { Rank } from "./curriculum";
 import type { Totals } from "./coachSummary";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
@@ -16,7 +14,7 @@ import type { Fact } from "./verdict";
 export type RoundReview = {
   /** From 1. */
   round: number;
-  /** Null when nobody could win, as in a solo run. */
+  /** Null when nobody could win, as in a solo run, or when the file does not say. */
   won: boolean | null;
 } & (
   | { pps: number; apm: number; log: CoachLog; play: PlayTotals }
@@ -58,7 +56,9 @@ export function addUp(summaries: readonly Totals[]): Totals {
 
 export class MatchReview {
   readonly rounds: readonly RoundReview[];
+  readonly solo: boolean;
   constructor(file: ReplayFile, player: ReplayPlayer) {
+    this.solo = file.solo;
     this.rounds = player.games.map((game) => reviewRound(game, file));
   }
   private logs = (rounds = this.rounds) => rounds.flatMap((r) => ("log" in r ? [r.log] : []));
@@ -80,26 +80,13 @@ export class MatchReview {
     return { done: entries.filter((e) => e.verdict !== undefined).length, total: entries.length };
   }
 
-  /** How fast and how cleanly it was played, over all rounds that could be read. */
-  play = () => addPlay(this.rounds.flatMap((r) => ("play" in r ? [r.play] : [])));
-
-  /** The rank whose average speed and attack are closest to this match. */
-  rank(): Rank {
-    let [pieces, minutes, attack] = [0, 0, 0];
-    for (const round of this.rounds) {
-      if ("error" in round || !round.pps) continue;
-      const took = round.log.entries.length / round.pps / 60;
-      pieces += round.log.entries.length;
-      minutes += took;
-      attack += round.apm * took;
-    }
-    return estimateRank({ pps: pieces / minutes / 60, app: attack / pieces });
-  }
+  /** How fast and how cleanly it was played, over all rounds that could be read; nothing for a solo run. */
+  play = () => addPlay(this.solo ? [] : this.rounds.flatMap((r) => ("play" in r ? [r.play] : [])));
 
   /** A finished solo run of 40 lines: its time, and its share of pieces without an extra key. */
   sprint(): { ms: number; clean: number } | null {
     const [round] = this.rounds;
-    if (!round || "error" in round || round.won !== null) return null;
+    if (!this.solo || !round || "error" in round) return null;
     const { entries } = round.log;
     const last = entries.at(-1);
     if (!last || entries[0].view.ends?.lines !== 40) return null;

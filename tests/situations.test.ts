@@ -7,7 +7,7 @@ import type { ReplayTurn } from "../src/core/replayTurns";
 import { playGame } from "../src/core/replayTurns";
 import { emptyProgress } from "../src/core/progress";
 import { findDrill } from "../src/core/drillLookup";
-import { addPlay, compare, MEASURES, noPlay, playTotals, SITUATION_NUMBERS, sprintGoal, trainFor, weakest } from "../src/core/situations";
+import { addPlay, compare, MEASURES, noPlay, playTotals, rankOf, SITUATION_NUMBERS, sprintGoal, trainFor, weakest } from "../src/core/situations";
 import type { PlayTotals } from "../src/core/situations";
 import { MATCH } from "./support/replays";
 
@@ -75,6 +75,16 @@ const like = (pieces: number): PlayTotals => {
   return { calm: of(S.calm), dig: of(S.dig), attack: of(S.attack) };
 };
 const ids = (total: PlayTotals) => compare(total, "A").map((r) => r.id);
+
+describe("the rank a match looks like", () => {
+  it("goes by speed and attack over all pieces", () => {
+    for (const { rank, calm, dig } of SITUATION_NUMBERS) {
+      const of = ({ pps, app }: { pps: number; app: number }) => part(500, 500_000 / pps, 0, app * 500);
+      expect(rankOf({ ...noPlay(), calm: of(calm), dig: of(dig) })).toBe(rank);
+    }
+    expect(rankOf(noPlay())).toBe("D");
+  });
+});
 
 describe("next to the rank above", () => {
   it("compares each kind of play with it", () => {

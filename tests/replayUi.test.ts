@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import App from "../src/App";
 import type { Rank } from "../src/core/curriculum";
 import { MatchReview } from "../src/core/matchReview";
-import { MAX_SIZE } from "../src/core/replayFile";
+import { MAX_SIZE, readReplay } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
 import { noPlay } from "../src/core/situations";
 import type { PlayTotals } from "../src/core/situations";
@@ -128,6 +128,26 @@ describe("the review", () => {
     expect([box(true).includes("checked"), box(false).includes("checked")]).toEqual([true, false]);
   });
 
+  it("treats a match that does not say who won as a match", () => {
+    const raw = JSON.parse(replayText("league-round.ttrm.json"));
+    for (const side of raw.replay.rounds[0]) delete side.alive;
+    const from = readReplay(JSON.stringify(raw)) as ReplayFile;
+    const match = new MatchReview(from, from.players[0]);
+    expect(match.rounds[0].won).toBeNull();
+    expect(match.play()).toEqual(new MatchReview(file, file.players[0]).play());
+    const out = screen(open(from, match));
+    for (const text of ["Round 1</h2>", "attack per minute", "Speed and finesse</h2>"]) expect(out).toContain(text);
+    expect(out).not.toMatch(/Won|Lost|Your run/);
+  });
+
+  it("promises to count a solo run only where it does", () => {
+    const box = (from: ReplayFile) => /<label.*?<\/label>/.exec(screen(open(from, new MatchReview(from, from.players[0]))))![0];
+    expect(box(file)).toContain("Speed and finesse");
+    expect(box(SOLO)).toContain("Your leaks");
+    expect(box(SOLO)).toContain("last 4 weeks");
+    expect(box(SOLO)).not.toContain("Speed and finesse");
+  });
+
   it("shows a solo run without a match around it", () => {
     const out = screen(open(SOLO, new MatchReview(SOLO, SOLO.players[0])));
     expect(out).toContain("Your run");
@@ -137,8 +157,8 @@ describe("the review", () => {
 });
 
 describe("speed and finesse", () => {
-  const speed = (play: PlayTotals, rank: Rank | null = null, estimate: Rank = "A") =>
-    html(createElement(SpeedSection, { play, rank, estimate, onStart: noop }));
+  const speed = (play: PlayTotals, rank: Rank | null = null) =>
+    html(createElement(SpeedSection, { play, rank, onStart: noop }));
   const part = (pieces: number, ms: number, clean: number) => ({ pieces, ms: pieces * ms, clean, attack: 0, dug: 0 });
   const play = { ...noPlay(), calm: part(100, 500, 90), dig: part(60, 1000, 48) };
 
@@ -153,7 +173,7 @@ describe("speed and finesse", () => {
   });
 
   it("goes by the match when no rank was picked, and says so", () => {
-    expect(speed(play)).toContain("looks like A rank");
+    expect(speed({ ...play, calm: { ...part(100, 500, 90), attack: 50 } })).toContain("looks like A rank");
     expect(speed(play, "SS")).not.toContain("looks like");
     expect(speed(play, "SS")).toContain("U rank");
   });

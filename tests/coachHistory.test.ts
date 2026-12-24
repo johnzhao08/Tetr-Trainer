@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyData, exportBackup, importBackup, restoreBoth } from "../src/core/backup";
 import {
   addEntry, COACH_KEY, drillReview, emptyHistory, keepReview, leakReport, leakText, loadHistory, parseHistory,
-  replayId, replayReview, reviewLog, SKILL_FOR, suggestion,
+  recentPlay, replayId, replayReview, reviewLog, SKILL_FOR, suggestion,
 } from "../src/core/coachHistory";
 import type { HistoryEntry } from "../src/core/coachHistory";
 import { CoachLog } from "../src/core/coachLog";
@@ -12,6 +12,7 @@ import { findDrill } from "../src/core/drillLookup";
 import { createRun } from "../src/core/drillRun";
 import { emptyProgress } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
+import { addPlay, noPlay } from "../src/core/situations";
 import { skillsFor } from "../src/core/skills";
 import type { Fact, Verdict } from "../src/core/verdict";
 import { MATCH, SOLO } from "./support/replays";
@@ -132,6 +133,43 @@ describe("what a review saves", () => {
       expect(replayReview(total, { ...file, playedAt }, today)!.at).toBe(today);
     expect(replayReview({ ...total, judged: 9 }, file, today)).toBeNull();
     expect(parseHistory({ version: 1, entries: [entry] })!.entries).toEqual([entry]);
+  });
+});
+
+describe("how matches were played", () => {
+  const part = (pieces: number) => ({ pieces, ms: pieces * 500, clean: pieces - 1, attack: 2, dug: 1 });
+  const play = { calm: part(60), dig: part(40), attack: part(5) };
+  const total: Totals = { judged: 70, asGood: 0.5, leaks: [], attackMissed: 0 };
+
+  it("is saved with the match, in whole milliseconds, and read back", () => {
+    const saved = replayReview(total, MATCH, NOW, { ...play, calm: { ...part(60), ms: 1000.4 } })!;
+    expect(saved.play).toEqual({ ...play, calm: { ...part(60), ms: 1000 } });
+    expect(parseHistory({ version: 1, entries: [saved] })!.entries).toEqual([saved]);
+    // A run nobody attacks in is another game.
+    expect(replayReview(total, SOLO, NOW)).not.toHaveProperty("play");
+  });
+
+  it("costs only itself when it is damaged", () => {
+    const odd = [7, null, {}, { calm: part(3) }, { ...play, dig: { ...part(4), clean: 5 } }, { ...play, dig: { ...part(4), ms: -1 } },
+      { ...play, dig: { ...part(4), pieces: 1.5 } }, { ...play, attack: { ...part(4), dug: "1" } }, { ...play, attack: { ...part(4), attack: Infinity } }];
+    for (const bad of odd) {
+      const { entries } = parseHistory({ version: 1, entries: [entry("a", { play: bad as never })] })!;
+      expect(entries, JSON.stringify(bad)).toEqual([entry("a")]);
+    }
+  });
+
+  it("belongs to a match, not to a drill or freeplay", () => {
+    for (const source of [{ kind: "drill", id: "spar" }, { kind: "freeplay" }] as const) {
+      const { entries } = parseHistory({ version: 1, entries: [entry("a", { source, play })] })!;
+      expect(entries).toEqual([entry("a", { source })]);
+    }
+  });
+
+  it("adds up over the last 4 weeks", () => {
+    const on = (days: number) => entry(`${days}`, { at: NOW - days * DAY, play });
+    const report = recentPlay(history(on(0), on(27), on(28), on(-9), entry("drill")), NOW);
+    expect(report).toEqual({ matches: 2, play: addPlay([play, play]) });
+    expect(recentPlay(emptyHistory(), NOW)).toEqual({ matches: 0, play: noPlay() });
   });
 });
 

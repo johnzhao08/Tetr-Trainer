@@ -6,6 +6,7 @@ import type { HistoryEntry } from "../src/core/coachHistory";
 import { emptyProgress } from "../src/core/progress";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import { LeaksSection } from "../src/ui/LeaksSection";
+import { MatchSpeed } from "../src/ui/SpeedSection";
 
 const DAY = 86_400_000;
 const noop = () => {};
@@ -56,4 +57,23 @@ it("is on the progress tab, from the saved history", () => {
   })).replace(/<!-- -->/g, "");
   expect(out).toContain("Your leaks</h2>");
   expect(out).toContain("Gaps buried under blocks: 7 per 100 pieces");
+  expect(out).toContain("Speed and finesse</h2>");
+});
+
+it("adds up the speed of your matches, and says how to get there", () => {
+  const part = (pieces: number, ms: number) => ({ pieces, ms: pieces * ms, clean: pieces, attack: 0, dug: 0 });
+  const play = { calm: part(30, 500), dig: part(30, 2000), attack: part(0, 0) };
+  const speed = (...entries: HistoryEntry[]) =>
+    renderToString(createElement(MatchSpeed, { history: entries.reduce(addEntry, emptyHistory()), rank: "B", now: 100 * DAY, onStart: noop }))
+      .replace(/<!-- -->/g, "");
+  const one = { ...entry(1, 60, {}), play };
+  // 30 pieces of a kind say nothing yet, 60 do.
+  expect(speed(one)).toContain("Too few pieces");
+  const out = speed(one, { ...one, id: "other" });
+  expect(out).toContain("your 2 matches of the last 4 weeks");
+  expect(out).toContain("Furthest from A rank: speed while digging.");
+  expect(out).toContain("Start Dig and send back");
+  const none = speed(entry(1, 100, {}));
+  expect(none).toContain("Review a replay");
+  expect(none).not.toMatch(/<button|<table/);
 });

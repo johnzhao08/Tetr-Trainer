@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { recentPlay } from "../core/coachHistory";
+import type { CoachHistory } from "../core/coachHistory";
 import type { Rank } from "../core/curriculum";
 import { METRIC_INFO } from "../core/progress";
 import { nextRank } from "../core/rankGoals";
-import { ATTACK_LINES, compare, DIG_ROWS, MEASURES, sprintGoal, sprintRank, trainFor, weakest } from "../core/situations";
+import { ATTACK_LINES, compare, DIG_ROWS, MEASURES, rankOf, sprintGoal, sprintRank, trainFor, weakest } from "../core/situations";
 import type { PlayTotals, Situation } from "../core/situations";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
@@ -39,17 +41,20 @@ function SpeedTable({ groups, next }: { groups: Group[]; next: Rank }) {
   );
 }
 
-/** A match by situation, next to the rank above, and a drill for what is furthest off. */
-export function SpeedSection({ play, rank, estimate, onStart }: {
-  play: PlayTotals;
+type Asked = {
   /** The rank the player picked, if any. */
   rank: Rank | null;
-  /** The rank the match looks like, for when none was picked. */
-  estimate: Rank;
   onStart: (start: Start) => void;
+};
+
+/** Play by situation, next to the rank above, and a drill for what is furthest off. */
+export function SpeedSection({ play, rank, of = "this match", onStart }: Asked & {
+  play: PlayTotals;
+  /** Whose numbers these are, inside a sentence. */
+  of?: string;
 }) {
   const [progress] = useState(readProgress);
-  const own = rank ?? estimate;
+  const own = rank ?? rankOf(play);
   const next = nextRank(own);
   const compared = compare(play, own);
   const worst = weakest(play, own);
@@ -64,8 +69,8 @@ export function SpeedSection({ play, rank, estimate, onStart }: {
       <div className="level-heading">
         <h2 id="speed-title">Speed and finesse</h2>
         <p>
-          {rank || !groups.length ? "" : `This match looks like ${estimate} rank. `}
-          Your numbers are next to the average {next} rank player in real matches.
+          {rank || !groups.length ? "" : `It looks like ${own} rank. `}
+          The numbers of {of} are next to the average {next} rank player in real matches.
         </p>
       </div>
       {groups.length === 0 ? (
@@ -74,7 +79,7 @@ export function SpeedSection({ play, rank, estimate, onStart }: {
         <>
           <SpeedTable groups={groups} next={next} />
           {compared.length < MEASURES.length && (
-            <p className="step-note">Numbers that need more pieces than this match has are left out.</p>
+            <p className="step-note">Numbers that need more pieces than there are so far are left out.</p>
           )}
           <p>
             {worst ? (
@@ -89,6 +94,25 @@ export function SpeedSection({ play, rank, estimate, onStart }: {
           <Icon name="arrow" />
         </button>
       )}
+    </section>
+  );
+}
+
+/** The matches of the last weeks together, since one alone says little about some numbers. */
+export function MatchSpeed({ history, now, ...asked }: Asked & { history: CoachHistory; now: number }) {
+  const { matches, play } = recentPlay(history, now);
+  if (matches)
+    return <SpeedSection {...asked} play={play} of={`your ${matches === 1 ? "match" : `${matches} matches`} of the last 4 weeks`} />;
+  return (
+    <section className="level-section" aria-labelledby="speed-title">
+      <div className="level-heading">
+        <h2 id="speed-title">Speed and finesse</h2>
+        <p>How fast, how cleanly and how hard you attack in calm play, while digging and under attack.</p>
+      </div>
+      <p className="step-note">
+        Open your matches with Review a replay, at the top of this page, and stay there until the coach has read
+        them. Those of the last 4 weeks add up here.
+      </p>
     </section>
   );
 }

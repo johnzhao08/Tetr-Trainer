@@ -30,6 +30,8 @@ export type ReplayFile = {
   mode: string;
   /** When it was played; some rules changed over time. */
   playedAt: string;
+  /** A run on your own, so not a match. */
+  solo: boolean;
   /** Only players with a round that could be read. */
   players: ReplayPlayer[];
 };
@@ -190,7 +192,8 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   const inner = raw(root.replay);
   const players = new Players(root.users);
   const { rounds } = inner;
-  if (Array.isArray(rounds)) {
+  const solo = !Array.isArray(rounds);
+  if (!solo) {
     if (rounds.length > MAX_ROUNDS || rounds.some((sides) => list(sides).length > MAX_SIDES))
       return { error: TOO_LONG };
     readRounds(rounds, players);
@@ -205,5 +208,5 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   const mode = text(root.gamemode, "custom");
   const date = new Date(text(root.ts, ""));
   const playedAt = Number.isNaN(date.getTime()) ? "" : date.toISOString();
-  return { mode, playedAt, players: played };
+  return { mode, playedAt, solo, players: played };
 }
