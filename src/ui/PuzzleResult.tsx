@@ -14,6 +14,7 @@ export function PuzzleResult({
   onRetry,
   onUndo,
   onNext,
+  comeBack,
 }: {
   session: PuzzleSession;
   def: PuzzleDef;
@@ -21,6 +22,8 @@ export function PuzzleResult({
   onRetry: () => void;
   onUndo: () => void;
   onNext: (() => void) | null;
+  /** When a puzzle from your own games is asked again. */
+  comeBack?: string | null;
 }) {
   const solved = session.status === "solved";
   // Match puzzles are for quick repetition: move on whether or not you solved it.
@@ -50,6 +53,7 @@ export function PuzzleResult({
           label={match ? "The pro's first piece, outlined" : "Better placement, outlined"}
         />
       )}
+      {comeBack && <p>{comeBack}</p>}
       {def.credit && <p className="puzzle-origin">{def.credit}</p>}
       <div className="board-actions">
         <button

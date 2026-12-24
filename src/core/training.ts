@@ -64,9 +64,17 @@ function parseRatings(value: unknown, cap: number): Record<string, Glicko> {
 
 function parseReviewItem(value: unknown): ReviewItem | null {
   if (!isRecord(value)) return null;
-  const { id, kind, box, dueAt, lastResult, lapses } = value;
+  const { id, kind } = value;
   if (typeof id !== "string" || !goodKey(id)) return null;
   if (!REVIEW_KINDS.includes(kind as ReviewItem["kind"])) return null;
+  const schedule = parseSchedule(value);
+  return schedule && { id, kind: kind as ReviewItem["kind"], ...schedule };
+}
+
+/** The part of a review item that says when it is due; null when damaged. */
+export function parseSchedule(value: unknown): Omit<ReviewItem, "id" | "kind"> | null {
+  if (!isRecord(value)) return null;
+  const { box, dueAt, lastResult, lapses } = value;
   if (!Number.isInteger(box) || (box as number) < 0 || (box as number) > MAX_BOX)
     return null;
   if (!isNum(dueAt) || dueAt < 0) return null;
@@ -74,8 +82,6 @@ function parseReviewItem(value: unknown): ReviewItem | null {
     return null;
   if (!Number.isInteger(lapses) || (lapses as number) < 0) return null;
   return {
-    id,
-    kind: kind as ReviewItem["kind"],
     box: box as number,
     dueAt,
     lastResult,
