@@ -33,6 +33,8 @@ describe("the opponent in a replay", () => {
       stats({ attack: "9", cleared: 2 }), stats(null), { ...other.games[0], stats: null }];
     const file = { ...MATCH, players: [{ ...me, games: [me.games[0], { ...me.games[0], won: false }] }, { ...other, games }] };
     expect(foeOf(file, file.players[0])).toEqual({ attack: 35, dug: 12, won: 1, lost: 1 });
+    // Without any count, nothing is known of how they play.
+    expect(foeOf({ ...MATCH, players: [me, { ...other, games: games.slice(2) }] }, me)).toBeNull();
   });
 
   it("digs a lot when 85 of 100 players of the rank dig less, once there is enough to go by", () => {
@@ -63,6 +65,8 @@ describe("saved with the match", () => {
     const list = history(
       entry("a", 1, { foe: foe(100, 50, 2, 5) }), entry("b", 20, { foe: foe(100, 60, 1, 3) }),
       entry("c", 2, { foe: foe(100, 20, 6, 2) }), entry("old", 28, { foe: foe(100, 50, 0, 9) }), entry("drill", 1),
+      // Too little to say how they play, so on neither side.
+      entry("short", 1, { foe: foe(12, 9, 0, 1) }),
     );
     expect(againstDiggers(list, NOW, "S")).toEqual({ matches: 3, diggers: { matches: 2, won: 3, lost: 8 }, others: { won: 6, lost: 2 } });
     expect(againstDiggers(emptyHistory(), NOW, "S").diggers.matches).toBe(0);

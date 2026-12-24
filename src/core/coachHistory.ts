@@ -5,7 +5,7 @@ import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
-import { digsALot, parseFoe } from "./foes";
+import { digsALot, isKnown, parseFoe } from "./foes";
 import type { Foe } from "./foes";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
@@ -194,9 +194,9 @@ export function recentPlay(history: CoachHistory, now: number): { matches: numbe
 type Rounds = { won: number; lost: number };
 export type FoeReport = { matches: number; diggers: Rounds & { matches: number }; others: Rounds };
 
-/** Your rounds of the last 4 weeks, those against players who dig a lot for this rank apart. */
+/** Your rounds of the last 4 weeks, those against players who dig a lot for this rank apart. Matches too short to tell are left out. */
 export function againstDiggers(history: CoachHistory, now: number, rank: Rank): FoeReport {
-  const foes = since(history, now, 28).flatMap(({ foe }) => (foe ? [foe] : []));
+  const foes = since(history, now, 28).flatMap(({ foe }) => (foe && isKnown(foe) ? [foe] : []));
   const sum = (list: Foe[]): Rounds => ({
     won: list.reduce((n, f) => n + f.won, 0),
     lost: list.reduce((n, f) => n + f.lost, 0),

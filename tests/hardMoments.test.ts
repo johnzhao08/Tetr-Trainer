@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { exportBackup, emptyData, importBackup, restoreBoth } from "../src/core/backup";
 import { DrillSession } from "../src/core/drillSession";
@@ -11,6 +13,7 @@ import { encodeReplay } from "../src/core/replayFormat";
 import { defaultSettings } from "../src/core/settings";
 import type { Verdict } from "../src/core/verdict";
 import { countReplay } from "../src/ui/openReplay";
+import { ReplayScreen } from "../src/ui/ReplayScreen";
 import { memory } from "./support/memory";
 import { MATCH as file } from "./support/replays";
 
@@ -22,10 +25,11 @@ function judged(losses: Record<number, number>[], over: Partial<ReplayGame> = {}
   for (const [at, round] of review.rounds.entries()) {
     if ("error" in round) throw new Error(round.error);
     for (const entry of round.log.entries) {
-      const { index } = entry.placement;
+      const { index, landing } = entry.placement;
       const loss = losses[at][index] ?? 0;
       const facts = loss ? [{ kind: "hole", cells: 1 }] : [];
-      round.log.settle(entry, { index, loss, facts, best: { score: 0, moves: [] } } as unknown as Verdict);
+      const line = { score: 0, moves: [{ piece: landing }] };
+      round.log.settle(entry, { index, loss, facts, yours: {}, mine: line, best: line } as unknown as Verdict);
     }
   }
   return review;
@@ -224,6 +228,17 @@ describe("the saved ones", () => {
       vi.stubGlobal("localStorage", { ...s, setItem });
       expect(countReplay(replay, NOW)).toBe(false);
     }
+  });
+
+  it("are not offered when the browser refused them, however often the replay is opened again", () => {
+    const [noop, match] = [() => {}, judged([{ 16: 9, 17: 9 }], LOST)];
+    const screen = (refused: boolean) => renderToString(createElement(ReplayScreen, {
+      replay: { id: "x", file, match, picked: 0, counted: true, refused }, rank: null, onReplay: noop, onStart: noop, onHome: noop, onSettings: noop,
+    }));
+    expect(screen(false)).toContain("Play your hard moments");
+    expect(screen(false)).not.toContain("was not saved");
+    expect(screen(true)).toContain("was not saved");
+    expect(screen(true)).not.toContain("Play your hard moments");
   });
 
   it("keeps the newest 40", () => {

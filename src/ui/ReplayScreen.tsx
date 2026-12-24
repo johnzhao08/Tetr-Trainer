@@ -91,18 +91,21 @@ function PickedRound({ round, solo, name, id }: { round: RoundReview; solo: bool
   );
 }
 
-function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Speeding & {
+function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Speeding & {
   replay: OpenReplay;
-  onCount: (counted: boolean) => void;
+  onSaved: (saved: Pick<OpenReplay, "counted" | "refused">) => void;
 }) {
   const { match, picked } = picking;
   const [openedAt] = useState(Date.now);
-  const [refused, setRefused] = useState(false);
   // Here and not in an effect, so that coming back to this screen saves nothing again.
-  const save = (counted: boolean) => setRefused(!countReplay({ ...replay, counted }, openedAt));
+  const save = (counted: boolean) => {
+    const refused = !countReplay({ ...replay, counted }, openedAt);
+    // Not for each piece read, as that would draw the whole page again.
+    if (counted !== replay.counted || refused !== !!replay.refused) onSaved({ counted, refused });
+  };
   useJudges(match, picked, () => save(replay.counted));
   const { done, total } = match.progress();
-  const saved = replay.counted && done === total && !refused;
+  const saved = replay.counted && done === total && !replay.refused;
   const { file } = replay;
   const moments = useMemo(() => saved && findMoments(match.rounds, file, openedAt), [match, file, saved, openedAt]);
   const round = match.rounds[picked];
@@ -112,15 +115,12 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
   return (
     <>
       <label className="checkbox-row">
-        <input type="checkbox" checked={replay.counted} onChange={(e) => {
-          onCount(e.target.checked);
-          save(e.target.checked);
-        }} />
+        <input type="checkbox" checked={replay.counted} onChange={(e) => save(e.target.checked)} />
         These are my games. Count them in {solo ? "Your leaks" : "Your leaks and in Speed and finesse"}, on the
         day I played them{solo ? ". It is" : ", and save my hard moments. All three are"} on the Progress tab,
         {solo ? " for" : " and the first two look at"} the last 4 weeks.
       </label>
-      {refused && (
+      {replay.refused && (
         <p className="data-message error" role="alert">Browser storage is unavailable or full, so this was not saved.</p>
       )}
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
@@ -218,7 +218,7 @@ export function ReplayScreen({ replay, rank, onReplay, onStart, onHome, onSettin
             onPick={(picked) => onReplay({ ...replay, picked })}
             rank={rank}
             onStart={onStart}
-            onCount={(counted) => onReplay({ ...replay, counted })}
+            onSaved={(saved) => onReplay({ ...replay, ...saved })}
           />
         )}
       </main>

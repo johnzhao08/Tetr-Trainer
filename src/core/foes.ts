@@ -24,23 +24,27 @@ const LIMITS: Record<Rank, number> = {
 /** Lines of attack below which the share says nothing. */
 const ENOUGH = 30;
 
-export const digsALot = ({ attack, dug }: Foe, rank: Rank) => attack >= ENOUGH && dug / attack >= LIMITS[rank];
+/** Whether the match was long enough to say how they play. */
+export const isKnown = ({ attack }: Foe) => attack >= ENOUGH;
+export const digsALot = (foe: Foe, rank: Rank) => isKnown(foe) && foe.dug / foe.attack >= LIMITS[rank];
 
 const isCount = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 
-/** Null unless the file is a match of two. */
+/** Null unless the file is a match of two and has the opponent's counts. */
 export function foeOf({ players }: ReplayFile, player: ReplayPlayer): Foe | null {
   const [other, more] = players.filter((p) => p !== player);
   if (!other || more) return null;
   const foe: Foe = { attack: 0, dug: 0, won: 0, lost: 0 };
   for (const { won } of player.games) if (won !== null) foe[won ? "won" : "lost"]++;
+  let counted = false;
   for (const { stats } of other.games) {
     const { attack, cleared } = (stats?.garbage ?? {}) as Record<string, unknown>;
     if (!isCount(attack) || !isCount(cleared)) continue;
     foe.attack += attack;
     foe.dug += cleared;
+    counted = true;
   }
-  return foe;
+  return counted ? foe : null;
 }
 
 /** Null when this is no such count, as in a damaged store. */
