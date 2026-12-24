@@ -9,6 +9,7 @@ import type { HardMoment } from "./hardMoments";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import { pickOpening } from "./matchOpenings";
 import { SCORED_FIRST } from "./playerView";
 import type { RunEnd } from "./playerView";
 import { playStats } from "./playStats";
@@ -66,6 +67,8 @@ export class DrillSession {
   start?: MatchStart;
   /** The stretch of the player's own match it started from, for the drill that has them. */
   moment?: HardMoment;
+  /** The recorded opening the opponent repeats, for the drill that has them. */
+  opening?: ReturnType<typeof pickOpening>;
   status: DrillStatus = "playing";
   endReason: EndReason | null = null;
   /** The holes each placement made; always as long as game.log. */
@@ -136,9 +139,11 @@ export class DrillSession {
     this.start = this.def.start && pickStart(this.def.start, seed);
     this.moment = this.def.moments && pickMoment(this.def.moments, seed);
     const start = this.start ?? this.moment;
+    this.opening = this.def.opener && pickOpening(this.def.opener, seed);
+    const recorded = this.opening && { script: this.opening.clears, apm: this.opening.apm, pps: this.opening.pps };
     return {
       ...(start && { start }),
-      ...(opponent && { opponent: { ...opponent, seed: seed ^ 0x5bd1e995 } }),
+      ...(opponent && { opponent: { ...opponent, ...recorded, seed: seed ^ 0x5bd1e995 } }),
       ...(bot && { bot: { ...bot, seed: seed ^ 0x2f6b9d1b } }),
     };
   }
