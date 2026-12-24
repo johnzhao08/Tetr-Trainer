@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { emptyData, exportBackup, importBackup, restoreBoth } from "../src/core/backup";
+import {
+  addEntry, COACH_KEY, drillReview, emptyHistory, keepReview, leakReport, leakText, loadHistory, parseHistory,
+  reviewLog, SKILL_FOR, suggestion,
+} from "../src/core/coachHistory";
+import type { HistoryEntry } from "../src/core/coachHistory";
+import { CoachLog } from "../src/core/coachLog";
+import { FACT_LABELS } from "../src/core/coachText";
+import { findDrill } from "../src/core/drillLookup";
+import { createRun } from "../src/core/drillRun";
+import { emptyProgress } from "../src/core/progress";
+import { defaultSettings } from "../src/core/settings";
+import { skillsFor } from "../src/core/skills";
+import type { Fact, Verdict } from "../src/core/verdict";
+
+const DAY = 86_400_000;
+const NOW = 100 * DAY;
+const memory = (failKey = "") => {
+  const m = new Map<string, string>();
+  return {
+    m,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => { if (k === failKey) throw new Error("quota"); m.set(k, v); },
+    removeItem: (k: string) => void m.delete(k),
+  };
+};
+const entry = (id: string, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
+  id, at: NOW, source: { kind: "freeplay" }, judged: 100, asGood: 60, leaks: { hole: 3 }, attackMissed: 4, ...over,
+});
+const history = (...entries: HistoryEntry[]) => entries.reduce(addEntry, emptyHistory());
+
+/** `read` of the `total` pieces have a verdict, and every 5th read one buries a gap. */
+const fill = (log: CoachLog, total: number, read = total) => {
+  for (let index = 0; index < total; index++) {
+    const leaky = index % 5 === 0;
+    const facts = leaky ? [{ kind: "hole", cells: 1 } as Fact] : [];
+    const verdict = { index, loss: leaky ? 2 : 0, missed: 0, facts, best: { moves: [] } } as unknown as Verdict;
+    log.entries.push({ placement: { index }, verdict: index < read ? verdict : undefined } as CoachLog["entries"][0]);
+  }
+  return log;
+};
+const freeplay = { id: "f", at: NOW, source: { kind: "freeplay" } } as const;
+
+describe("coach history store", () => {
+  it("replaces an entry with the same id, and drops the oldest past 300", () => {
+    const twice = history(entry("a"), entry("b"), entry("a", { judged: 50 }));
+    expect(twice.entries.map((e) => [e.id, e.judged])).toEqual([["b", 100], ["a", 50]]);
+    const many = history(...Array.from({ length: 305 }, (_, i) => entry(`${i}`, { at: 1000 - i })));
+    expect(many.entries).toHaveLength(300);
+    expect([many.entries[0].at, many.entries[299].at]).toEqual([701, 1000]);
+  });
+
+  it("keeps the good entries of a damaged store", () => {
+    const good = [entry("a", { source: { kind: "drill", id: "flat-stack" } }), entry("b", { source: { kind: "replay" } })];
+    const bad = [null, 7, {}, entry("", {}), entry("c", { judged: -1 }), entry("d", { at: NaN }), entry("e", { asGood: 101 }),
+      entry("f", { source: { kind: "drill" } as never }), entry("g", { leaks: { hole: "x" } as never }), entry("h", { leaks: null as never }),
+      // More mistakes than pieces.
+      entry("a", { leaks: { hole: 101 } }), entry("i", { leaks: { hole: 1e308 } }), entry("j", { judged: 1e308 })];
+    const raw = JSON.stringify({ version: 1, entries: [bad[0], good[0], ...bad.slice(1), good[1]] });
+    expect(loadHistory({ getItem: () => raw }).entries).toEqual(good);
+    // A kind of leak that no longer exists costs only itself.
+    const old = entry("a", { leaks: { hole: 1, gone: 2 } as never });
+    expect(parseHistory({ version: 1, entries: [old] })!.entries[0].leaks).toEqual({ hole: 1 });
+  });
+
+  it("starts empty when missing, corrupt or blocked", () => {
+    for (const raw of [null, "{", "7", "null", "[]", '{"version":1}', '{"version":2,"entries":[]}'])
+      expect(loadHistory({ getItem: () => raw }), String(raw)).toEqual(emptyHistory());
+    expect(loadHistory({ getItem: () => { throw new Error("blocked"); } })).toEqual(emptyHistory());
+    expect(keepReview(memory(COACH_KEY), "a", entry("a"))).toBe(false);
+  });
+
+  it("saves a run once, and takes it out when it no longer counts", () => {
+    const s = memory();
+    keepReview(s, "a", entry("a"));
+    keepReview(s, "a", entry("a", { judged: 120 }));
+    expect(loadHistory(s).entries.map((e) => e.judged)).toEqual([120]);
+    keepReview(s, "a", null);
+    expect(loadHistory(s).entries).toEqual([]);
+  });
+});
+
+describe("what a review saves", () => {
+  it("keeps numbers only, from the pieces read so far", () => {
+    expect(reviewLog(fill(new CoachLog(), 40, 20), freeplay)).toEqual(
+      { ...freeplay, judged: 20, asGood: 16, leaks: { hole: 4 }, attackMissed: 0 });
+    expect(reviewLog(fill(new CoachLog(), 9), freeplay)).toBeNull();
+    expect(reviewLog(fill(new CoachLog(), 10), freeplay)).not.toBeNull();
+  });
+
+  it("saves a drill run only when all of it was read, without the best move", () => {
+    const run = (total: number, read: number) => {
+      const made = createRun(findDrill("flat-stack")!.drill, 1, defaultSettings());
+      fill(made.coach, total, read);
+      return made;
+    };
+    expect(drillReview(run(20, 20), "r", NOW)).toMatchObject(
+      { id: "r", at: NOW, source: { kind: "drill", id: "flat-stack" }, judged: 20 });
+    expect(drillReview(run(20, 19), "r", NOW)).toBeNull();
+    const peeked = run(20, 20);
+    peeked.markPeeked();
+    expect(drillReview(peeked, "r", NOW)).toBeNull();
+  });
+});
+
+describe("leaks over time", () => {
+  const ago = (days: number, judged: number, leaks: HistoryEntry["leaks"]) =>
+    entry(`${days}-${judged}`, { at: NOW - days * DAY, judged, leaks });
+
+  it("compares the last 7 days with the 3 weeks before, per 100 pieces", () => {
+    const report = leakReport(history(
+      ago(1, 150, { buriedHole: 4, hole: 2 }), ago(6, 50, { buriedHole: 2 }),
+      ago(7, 100, { buriedHole: 5 }), ago(27, 100, { buriedHole: 5, wastedT: 3 }), ago(28, 900, { hole: 90 }),
+    ), NOW);
+    expect(report).toEqual({
+      judged: 200, earlier: 200,
+      leaks: [{ kind: "buriedHole", now: 3, before: 5 }, { kind: "hole", now: 1, before: 0 },
+        { kind: "wastedT", now: 0, before: 1.5 }],
+    });
+    expect(leakText(report.leaks[0])).toBe("Garbage holes covered: 3 per 100 pieces, 5 before");
+  });
+
+  it("leaves out runs dated in the future, as after a wrong clock", () => {
+    const soon = entry("soon", { at: NOW + 60_000 });
+    expect(leakReport(history(soon, entry("far", { at: NOW + 300 * DAY })), NOW).judged).toBe(100);
+  });
+
+  it("needs 100 pieces on a side before it speaks of it", () => {
+    const early = ago(10, 99, { hole: 9 });
+    expect(leakReport(history(ago(1, 99, { hole: 9 }), ago(10, 500, { hole: 9 })), NOW).leaks).toEqual([]);
+    const { leaks } = leakReport(history(ago(1, 100, { hole: 9 }), early), NOW);
+    expect(leaks).toEqual([{ kind: "hole", now: 9, before: null }]);
+    expect(leakText(leaks[0])).toBe("Gaps buried under blocks: 9 per 100 pieces");
+    expect(leakText({ kind: "hole", now: 0.04, before: 3.333 })).toContain("under 0.1 per 100 pieces, 3.3 before");
+  });
+
+  it("maps kinds to real skills and leaves out the one that none trains", () => {
+    const ids = skillsFor("B").map((s) => s.id);
+    for (const id of Object.values(SKILL_FOR)) expect(ids).toContain(id);
+    expect(Object.keys(FACT_LABELS).filter((k) => !(k in SKILL_FOR))).toEqual(["finish"]);
+    expect(leakReport(history(ago(1, 100, { finish: 9, hole: 1 })), NOW).leaks.map((l) => l.kind)).toEqual(["hole"]);
+  });
+
+  it("suggests a drill for the most common leak, never a whole match", () => {
+    const at = (leaks: HistoryEntry["leaks"]) => leakReport(history(ago(1, 100, leaks)), NOW);
+    const pick = suggestion(at({ hole: 1, buriedHole: 2 }), "B", emptyProgress())!;
+    expect(pick).toMatchObject({ kind: "buriedHole", skill: { id: "dig" }, start: { kind: "drill", id: "match-dig" } });
+    expect(suggestion(at({}), "B", emptyProgress())).toBeNull();
+    const passes = [0, 1].map((n) => ({ level: `dig ${n}`, rank: "B" as const, run: "r" }));
+    const later = suggestion(at({ buriedHole: 2 }), "B", { ...emptyProgress(), passes })!;
+    expect(later.start).toEqual({ kind: "drill", id: "match-dig" });
+  });
+});
+
+describe("coach history in backups", () => {
+  const { progress, training, puzzles, player } = emptyData();
+  const coach = history(entry("a"));
+  const text = exportBackup(progress, training, puzzles, player, coach);
+  it("round-trips, and old backups keep the current history", () => {
+    expect(importBackup(text)!.coach).toEqual(coach);
+    const old = JSON.parse(text);
+    delete old.coach;
+    expect(importBackup(JSON.stringify(old))!.coach).toBeNull();
+    expect(importBackup(JSON.stringify({ ...old, coach: 7 }))!.coach).toBeNull();
+    const s = memory();
+    keepReview(s, "a", entry("a"));
+    expect(restoreBoth(s, { progress, training, puzzles })).toBe(true);
+    expect(loadHistory(s)).toEqual(coach);
+  });
+  it("is cleared by a reset, and rolled back when a write fails", () => {
+    const s = memory();
+    keepReview(s, "a", entry("a"));
+    expect(restoreBoth(s, emptyData())).toBe(true);
+    expect(loadHistory(s)).toEqual(emptyHistory());
+    const full = memory(COACH_KEY);
+    expect(restoreBoth(full, { progress, training, puzzles, player, coach })).toBe(false);
+    expect([...full.m]).toEqual([]);
+  });
+});
