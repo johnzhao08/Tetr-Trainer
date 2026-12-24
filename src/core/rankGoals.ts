@@ -41,7 +41,7 @@ export const COACH_NUMBERS: readonly CoachNumbers[] = [
   { rank: "A", asGood: 0.57, buriedHole: 2.9 },
   { rank: "S", asGood: 0.6, buriedHole: 3.2 },
   { rank: "SS", asGood: 0.63, buriedHole: 3.2 },
-  { rank: "U", asGood: 0.68, buriedHole: 2.3 },
+  { rank: "U", asGood: 0.68, buriedHole: 2.5 },
   { rank: "X", asGood: 0.72, buriedHole: 2.2 },
   { rank: "X+", asGood: 0.74, buriedHole: 1.2 },
 ];
