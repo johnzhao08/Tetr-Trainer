@@ -9,8 +9,12 @@ import { playGame } from "../src/core/replayTurns";
 import type { PlayedGame } from "../src/core/replayTurns";
 import { judge } from "../src/core/verdict";
 
-const load = (name: string) => {
-  const read = readReplay(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"));
+/** A file, with one thing changed. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const load = (name: string, change: (raw: any) => void = () => {}) => {
+  const raw = JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"));
+  change(raw);
+  const read = readReplay(JSON.stringify(raw));
   if ("error" in read) throw new Error(read.error);
   return read;
 };
@@ -153,24 +157,18 @@ describe("playing a replay", () => {
   });
 
   it("plays a round the same after the opponent has left", () => {
-    const raw = JSON.parse(readFileSync(new URL("fixtures/league-round.ttrm.json", import.meta.url), "utf8"));
-    raw.replay.rounds[0][0].active = false;
-    const read = readReplay(JSON.stringify(raw));
-    if ("error" in read) throw new Error(read.error);
+    const read = load("league-round.ttrm.json", (raw) => (raw.replay.rounds[0][0].active = false));
     expect(play(read.players[0].games[0])).toEqual(rounds[1].played);
   });
 
   it("refuses a round that ends on another board or with other clears", () => {
     const [{ game }] = rounds;
-    const end = game.events.at(-1)!;
-    const board = structuredClone((end.data as { game: { board: (string | null)[][] } }).game.board);
     const refused = { error: expect.stringMatching(/replayed exactly/) };
-    const ending = (data: unknown) => playGame({ ...game, events: [...game.events.slice(0, -1), { ...end, data }] }, match);
-    expect(ending({ game: { board } })).toHaveProperty("turns");
-    board.at(-1)![0] = board.at(-1)![0] ? null : "gb";
-    expect(ending({ game: { board } })).toEqual(refused);
+    const ending = (change: (data: { game?: { board: (string | null)[][] } }) => void) =>
+      playGame(load("league-round.ttrm.json", (raw) => change(raw.replay.rounds[0][0].replay.events.at(-1).data)).players[0].games[0], match);
+    expect(ending(({ game }) => (game!.board.at(-1)![0] = game!.board.at(-1)![0] ? null : "gb"))).toEqual(refused);
     // Not every file has one.
-    expect(ending({})).toHaveProperty("turns");
+    expect(ending((data) => delete data.game)).toHaveProperty("turns");
     const clears = game.stats!.clears as Record<string, number>;
     const other = { ...game.stats, clears: { ...clears, quads: clears.quads + 1 } };
     expect(playGame({ ...game, stats: other }, match)).toEqual(refused);
@@ -180,6 +178,19 @@ describe("playing a replay", () => {
     // A run that went on after its goal.
     const [far] = solo.players[0].games;
     expect(playGame({ ...far, options: { ...far.options, objective_count: 20 } }, solo)).toEqual(refused);
+  });
+
+  it("does not count a hold that ends the round, as TETR.IO does not", () => {
+    const [{ game }] = rounds;
+    // Twelve pieces dropped where they start; the next one fits, but the one from hold does not.
+    const keys = [...Array<string>(12).fill("hardDrop"), "hold"];
+    const events = keys.map((key, i): ReplayGame["events"][number] => ({ frame: 10 * i, type: "keydown", data: { key, subframe: 0, hoisted: false } }));
+    const ended = (holds: number) => {
+      const stats = { piecesplaced: 12, lines: 0, holds, clears: {}, garbage: { attack: 0, cleared: 0 } };
+      return playGame({ ...game, options: { ...game.options, seed: 6 }, events, endsOn: null, stats }, match);
+    };
+    expect(ended(0)).toHaveProperty("turns.length", 12);
+    expect(ended(1)).toHaveProperty("error");
   });
 
   it("gives up on a round with more pieces or garbage than any real one", () => {
@@ -230,18 +241,19 @@ describe("playing a replay", () => {
   });
 
   it("takes no other confirmation for that of garbage", () => {
-    const { game, played } = rounds[1];
-    const sent = game.events.findIndex(({ type, data }) => type === "ige" && (data as { type: string }).type === "interaction");
-    const { data } = game.events[sent].data as { data: object };
-    const odd = { type: "ige", data: { type: "interaction_confirm", data: { ...data, type: "other" } } };
-    // After the real one, or it would be overwritten anyway.
-    const events = [...game.events, { ...odd, frame: game.events.at(-1)!.frame }];
-    expect(play({ ...game, events }).turns.map((t) => t.view.incoming)).toEqual(played.turns.map((t) => t.view.incoming));
+    const read = load("league-round.ttrm.json", (raw) => {
+      const { events } = raw.replay.rounds[0][1].replay;
+      const { data } = events.find((event: { data?: { type?: string } }) => event.data?.type === "interaction");
+      const odd = { type: "ige", data: { type: "interaction_confirm", data: { ...data.data, type: "other" } } };
+      // After the real one, or it would be overwritten anyway, but before the end with its board.
+      events.splice(-1, 0, { ...odd, frame: events.at(-1).frame });
+    });
+    expect(play(read.players[1].games[0])).toEqual(rounds[1].played);
   });
 
   it("does not throw on events that make no sense", () => {
     const [{ game }] = rounds;
-    const events = [{ frame: 0, type: "keydown" }, { frame: 4, type: "ige", data: null }];
+    const events = [{ frame: 0, type: "keydown" }, { frame: 4, type: "ige", data: null }] as unknown as ReplayGame["events"];
     expect(playGame({ ...game, events }, match)).toHaveProperty("error");
   });
 });

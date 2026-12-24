@@ -26,6 +26,9 @@ const changed = (text: string, change: (raw: any) => void) => {
   change(raw);
   return JSON.stringify(raw);
 };
+/** An attack on the left player by the right one. */
+const ATTACK = { type: "garbage", gameid: 2, iid: 1, ackiid: 0, amt: 4, size: 1 };
+const LIST = Array(1000).fill({});
 
 describe("reading a replay file", () => {
   it("lists the players of a match with their rounds", () => {
@@ -41,6 +44,13 @@ describe("reading a replay file", () => {
     const [left, right] = players.map((p) => p.games[0]);
     expect([left.won, right.won].sort()).toEqual([false, true]);
     expect([left.opponents, right.opponents]).toEqual([[2], [1]]);
+  });
+
+  it("writes the date itself, so that no other text comes along with it", () => {
+    const on = (ts: unknown) => file(changed(MATCH, (raw) => (raw.ts = ts))).playedAt;
+    // A browser takes this for a date.
+    expect(on("2026-12-20 (somebody)")).toMatch(/^2026-12-\d\dT\d\d:\d\d:00\.000Z$/);
+    expect([on("yesterday"), on(5), on(undefined)]).toEqual(["", "", ""]);
   });
 
   it("reads a solo run as one player with one game", () => {
@@ -81,18 +91,19 @@ describe("reading a replay file", () => {
       (g) => (g.events = [{ frame: 9, type: "start" }, { frame: 3, type: "end" }]),
       (g) => (g.events = [null]),
       // Times the engine would never finish with.
-      ...[1e-30, -1, 1e30, "0"].map((arr) => (g: Record<string, unknown>) =>
-        (g.options = { ...(g.options as object), handling: { arr, das: 0 } })),
+      ...[{ arr: 1e-30 }, { arr: -1 }, { arr: 1e30 }, { arr: "0" }, { sdf: 0 }, { das: LIST }, { irs: LIST }, { cancel: 1 }].map(
+        (handling) => (g: Record<string, unknown>) => (g.options = { ...(g.options as object), handling })),
       ...[-0.1, 1, 1e30, "0", undefined].map((subframe) => (g: Record<string, unknown>) =>
         (g.events = [{ frame: 0, type: "keydown", data: { key: "moveRight", subframe } }])),
-      ...[-1, 0.5, 1e30, "4"].map((amt) => (g: Record<string, unknown>) =>
-        (g.events = [{ frame: 0, type: "ige", data: { type: "interaction", data: { type: "garbage", amt } } }])),
-      ...[0, 2, "1"].map((size) => (g: Record<string, unknown>) =>
-        (g.events = [{ frame: 0, type: "ige", data: { type: "interaction", data: { type: "garbage", amt: 1, size } } }])),
-      ...[{ length: 1e12 }, "12", [null], Array(MAX_SIDES + 1).fill(1)].map((targets) => (g: Record<string, unknown>) =>
+      ...[
+        ...[-1, 0.5, 1e30, "4", LIST].map((amt) => ({ amt })), ...[0, 2, "1"].map((size) => ({ size })),
+        // The engine would turn a list into text for every piece. Player 7 is not in this round.
+        ...[LIST, "1", 0.5, null].flatMap((id) => [{ gameid: id }, { iid: id }, { ackiid: id }]), { gameid: 7 },
+      ].flatMap((odd) => ["interaction", "interaction_confirm"].map((type) => (g: Record<string, unknown>) =>
+        (g.events = [{ frame: 0, type: "ige", data: { type, data: { ...ATTACK, ...odd } } }]))),
+      ...[{ length: 1e12 }, "12", [null], [7], [2, 2], Array(MAX_SIDES + 1).fill(2)].map((targets) => (g: Record<string, unknown>) =>
         (g.events = [{ frame: 0, type: "ige", data: { type: "target", data: { targets } } }])),
-      (g) => (g.options = { seed: "1" }),
-      (g) => delete g.options,
+      (g) => (g.options = { ...(g.options as object), seed: "1" }),
     ];
     for (const [i, harm] of damage.entries()) {
       const text = changed(MATCH, (raw) => {
@@ -104,6 +115,36 @@ describe("reading a replay file", () => {
       expect(players[1].games.map((g) => g.round), `damage ${i}`).toEqual([0, 1]);
       expect(error(changed(SOLO, (raw) => harm(raw.replay))), `damage ${i}`).toMatch(/no rounds|not a TETR/);
     }
+  });
+
+  it("leaves out both sides of a round when the attacks of one cannot be told", () => {
+    // Without the id of the other player, attacks that cross on the way look as if they arrive in full.
+    const text = changed(MATCH, (raw) => {
+      raw.replay.rounds.push(structuredClone(raw.replay.rounds[0]));
+      delete raw.replay.rounds[0][0].replay.options;
+    });
+    expect(file(text).players.map((p) => p.games.map((g) => g.round))).toEqual([[1], [1]]);
+  });
+
+  it("copies only what it knows of an event, and of how the keys are set", () => {
+    const more = { more: LIST };
+    const ige = (type: string, data: object) => ({ type: "ige", data: { type, data: { ...data, ...more }, ...more } });
+    const events = [
+      { type: "start", data: more }, { type: "keydown", data: { key: "hold", subframe: 0.5, hoisted: true, ...more } },
+      { type: "keyup", data: { key: LIST, subframe: 0 } }, ige("interaction", ATTACK), ige("interaction_confirm", ATTACK),
+      ige("target", { targets: [2] }), ige("allow_targeting", {}), ige("interaction", { ...ATTACK, type: "other" }),
+    ].map((event, frame) => ({ frame, ...event, ...more }));
+    const handling = { arr: 1.5, irs: "off", ...more };
+    const text = changed(MATCH, ({ replay: { rounds: [[{ replay }]] } }) => Object.assign(replay, { events, options: { ...replay.options, handling } }));
+    const [game] = file(text).players[0].games;
+    expect(game.events).toEqual([
+      { type: "other" }, { type: "keydown", data: { key: "hold", subframe: 0.5, hoisted: true } },
+      { type: "keyup", data: { key: "other", subframe: 0, hoisted: false } },
+      { type: "ige", data: { type: "interaction", data: ATTACK } }, { type: "ige", data: { type: "interaction_confirm", data: ATTACK } },
+      { type: "ige", data: { type: "target", data: { targets: [2] } } }, { type: "other" }, { type: "other" },
+    ].map((event, frame) => ({ frame, ...event })));
+    const usual = { das: 6, dcd: 0, sdf: 41, safelock: false, cancel: false, may20g: true, ihs: "tap" };
+    expect(game.handling).toEqual({ ...usual, arr: 1.5, irs: "off" });
   });
 
   it("refuses a file that would take too long or too much memory", () => {
