@@ -16,12 +16,13 @@ import { storage, writeReview } from "./progressStorage";
 import { SpeedSection, SprintSection } from "./SpeedSection";
 import { reportOf } from "./useCoach";
 
-function speed(round: RoundReview) {
+function speed(round: RoundReview, solo: boolean) {
   if ("error" in round) return "Left out";
   const pieces = `${round.pps.toFixed(2)} pieces per second`;
   // A solo run has nobody to attack.
-  if (round.won === null) return pieces;
-  return `${round.won ? "Won" : "Lost"}: ${pieces}, ${Math.round(round.apm)} attack per minute`;
+  if (solo) return pieces;
+  const outcome = round.won === null ? "" : round.won ? "Won: " : "Lost: ";
+  return `${outcome}${pieces}, ${Math.round(round.apm)} attack per minute`;
 }
 
 /** Judges the match while it is on screen, the picked round first. */
@@ -71,7 +72,7 @@ function MatchOverview({ match, picked, onPick }: Picking) {
         {match.rounds.map((round, at) => (
           <button key={at} className="drill-card" aria-pressed={at === picked} onClick={() => onPick(at)}>
             <strong>Round {round.round}</strong>
-            <span>{speed(round)}</span>
+            <span>{speed(round, match.solo)}</span>
           </button>
         ))}
       </div>
@@ -79,7 +80,7 @@ function MatchOverview({ match, picked, onPick }: Picking) {
   );
 }
 
-function PickedRound({ round, name, id }: { round: RoundReview; name: string; id: string }) {
+function PickedRound({ round, solo, name, id }: { round: RoundReview; solo: boolean; name: string; id: string }) {
   if ("error" in round) return <p>{round.error}</p>;
   const practise = (index: number): MomentResult => {
     const s = storage();
@@ -88,7 +89,7 @@ function PickedRound({ round, name, id }: { round: RoundReview; name: string; id
   };
   return (
     <>
-      <p>{speed(round)}</p>
+      <p>{speed(round, solo)}</p>
       <CoachSummary coach={reportOf(round.log)} onPractise={practise} />
     </>
   );
@@ -102,15 +103,15 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
   useJudges(match, picked);
   useCounted(replay, match);
   const round = match.rounds[picked];
-  const solo = round.won === null && match.rounds.length === 1;
+  const { solo } = match;
   const sprint = match.sprint();
   const name = solo ? "your replay" : `your replay, round ${round.round}`;
   return (
     <>
       <label className="checkbox-row">
         <input type="checkbox" checked={replay.counted} onChange={(e) => onCount(e.target.checked)} />
-        These are my games. Count them in Your leaks and in Speed and finesse, on the day I played them.
-        Both are on the Progress tab and look at the last 4 weeks.
+        These are my games. Count them in {solo ? "Your leaks" : "Your leaks and in Speed and finesse"}, on the
+        day I played them. {solo ? "It is" : "Both are"} on the Progress tab, for the last 4 weeks.
       </label>
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       {sprint && <SprintSection {...sprint} rank={rank} />}
@@ -118,7 +119,7 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}
-        <PickedRound key={picked} round={round} name={name} id={replay.id} />
+        <PickedRound key={picked} round={round} solo={solo} name={name} id={replay.id} />
       </section>
     </>
   );

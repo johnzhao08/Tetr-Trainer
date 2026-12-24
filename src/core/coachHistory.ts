@@ -76,7 +76,7 @@ function parseEntry(value: unknown): HistoryEntry | null {
     if (!isCount(count) || count > judged) return null;
     leaks[kind] = count;
   }
-  const play = parsePlay(value.play);
+  const play = source.kind === "replay" ? parsePlay(value.play) : null;
   return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }) };
 }
 

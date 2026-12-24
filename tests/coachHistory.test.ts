@@ -158,6 +158,13 @@ describe("how matches were played", () => {
     }
   });
 
+  it("belongs to a match, not to a drill or freeplay", () => {
+    for (const source of [{ kind: "drill", id: "spar" }, { kind: "freeplay" }] as const) {
+      const { entries } = parseHistory({ version: 1, entries: [entry("a", { source, play })] })!;
+      expect(entries).toEqual([entry("a", { source })]);
+    }
+  });
+
   it("adds up over the last 4 weeks", () => {
     const on = (days: number) => entry(`${days}`, { at: NOW - days * DAY, play });
     const report = recentPlay(history(on(0), on(27), on(28), on(-9), entry("drill")), NOW);
