@@ -22,6 +22,15 @@ export function storage(): Storage | null {
   }
 }
 
+/** Calls `save` when the page closes or reloads, and once the returned function runs. */
+export function whenLeft(save: () => void): () => void {
+  window.addEventListener("pagehide", save);
+  return () => {
+    window.removeEventListener("pagehide", save);
+    save();
+  };
+}
+
 /** Your puzzles. New ones are due now. */
 export function readPuzzles(): PuzzleDef[] {
   const s = storage();

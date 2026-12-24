@@ -1,17 +1,18 @@
 // What the coach finds in a run becomes puzzles, without a click.
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { saveCoachMoment, saveMistakes } from "../src/core/coachMoment";
 import { summarize } from "../src/core/coachSummary";
 import { createRun, finishRun } from "../src/core/drillRun";
 import type { DrillRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
-import { addPuzzles, keepResult, loadPuzzles, MAX_HARVEST } from "../src/core/harvest";
+import { addPuzzles, keepResult, loadPuzzles, MAX_HARVEST, PUZZLES_KEY } from "../src/core/harvest";
 import { answered } from "../src/core/puzzleSchedule";
 import { defaultSettings } from "../src/core/settings";
 import { judge } from "../src/core/verdict";
 import { MomentActions } from "../src/ui/CoachSummary";
+import { whenLeft } from "../src/ui/progressStorage";
 
 const NOW = 1_800_000_000_000;
 const memory = () => {
@@ -86,6 +87,20 @@ describe("the mistakes of a run", () => {
     expect(ids(store)).toContain(`c-r0-${index}`);
   });
 
+  it("never replace it next to an older mistake that turned out alike", () => {
+    const store = memory();
+    const index = moments[0];
+    const entry = run.coach.entries[index];
+    saveCoachMoment(store, entry, `c-r0-${index}`, "t");
+    const [own] = loadPuzzles(store);
+    for (const order of [[own, { ...own, id: "h-old" }], [{ ...own, id: "h-old" }, own]]) {
+      store.setItem(PUZZLES_KEY, JSON.stringify({ version: 1, puzzles: order, processed: [] }));
+      expect(ids(store)).toHaveLength(2);
+      saveMistakes(store, run.coach, "r1", "t");
+      expect(ids(store)).toContain(own.id);
+    }
+  });
+
   it("become the player's own when saved by hand", () => {
     const store = memory();
     saveMistakes(store, run.coach, "r1", "t");
@@ -115,4 +130,19 @@ it("says when a moment is saved already", () => {
   expect(button(true)).toContain("Saved to Your puzzles");
   expect(button(true)).not.toContain("Practise this later");
   expect(button(false)).toContain("Practise this later");
+});
+
+it("are saved when the page is closed as well as when the screen is left", () => {
+  const page = new EventTarget();
+  vi.stubGlobal("window", page);
+  let saved = 0;
+  const left = whenLeft(() => void saved++);
+  expect(saved).toBe(0);
+  page.dispatchEvent(new Event("pagehide"));
+  expect(saved).toBe(1);
+  left();
+  expect(saved).toBe(2);
+  page.dispatchEvent(new Event("pagehide"));
+  expect(saved).toBe(2);
+  vi.unstubAllGlobals();
 });

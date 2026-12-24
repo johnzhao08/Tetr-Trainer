@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
 import { findDrill } from "../core/drillLookup";
@@ -27,7 +27,7 @@ import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readProgress, storage, writeReview } from "./progressStorage";
+import { readProgress, storage, whenLeft, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -215,9 +215,14 @@ function DrillRun({
     if (read) setKept(keepMistakes(run, runId.current));
   }, [read, run]);
   // Whoever leaves before all is read keeps what was found so far.
-  useEffect(() => () => {
+  const keepEarly = useCallback(() => {
     if (run.coach.next()) keepMistakes(run, runId.current);
   }, [run]);
+  useEffect(() => whenLeft(keepEarly), [keepEarly]);
+  const goHome = () => {
+    keepEarly(); // The home screen reads your puzzles before this one is gone.
+    onHome(settings);
+  };
 
   // Buttons ignore game keys, so hand focus back to the board.
   useEffect(() => {
@@ -228,7 +233,7 @@ function DrillRun({
     board.current?.focus();
   };
   const retryFrom = (index: number) => {
-    if (run.coach.next()) keepMistakes(run, runId.current);
+    keepEarly();
     setKept([]);
     run.retryFrom(index);
     retried.current = true;
@@ -248,7 +253,7 @@ function DrillRun({
   const garbageOn = !!(def.options?.opponent || def.options?.bot || state.incoming.length);
   return (
     <>
-      <ModuleHeader title={def.title} onHome={() => onHome(settings)} onSettings={openSettings} />
+      <ModuleHeader title={def.title} onHome={goHome} onSettings={openSettings} />
       {playing ? (
         <main className="drill-layout drill-run">
           <DrillGoal session={session} state={state} stage={stage} goal={goal} />
@@ -327,7 +332,7 @@ function DrillRun({
           onPractise={practise}
           onNext={onNext && ((id) => onNext(id, settings))}
           onStart={onStart && ((start) => onStart(start, settings))}
-          onHome={() => onHome(settings)}
+          onHome={goHome}
         />
       ) : null}
       {settingsOpen && (
