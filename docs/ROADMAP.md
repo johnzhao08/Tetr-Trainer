@@ -101,7 +101,7 @@ G = rows containing garbage; h = the hole column of the topmost garbage row.
 | 3 | T-spin vision core | `core/placements.ts`, seeded realistic stack generator, question types (findSlot, whichPiece, isDead, forecast) |
 | 4 | T-spin vision UI | `VisionScreen` with streak and 3-minute timed runs, saved and gated |
 | 5 | Donations | coach exemption for covered cells a reachable spin clears, lesson framework (guided build, recognition, drill), Kaidan/STMB/Shachiku |
-| 6 | Structure lessons | STSD, TST, TD/C-Spin, Fractal, Imperial Cross lessons with gated drills |
+| 6 | Structure lessons | STSD, TST, TD/C-Spin, Fractal, Imperial Cross lessons as reference, each pointing to Spin vision. Their random-bag runs were removed: they scored a count nobody plays for |
 | 7 | Dig coach | dig flags and metrics above, multi-hole and clean garbage |
 | 8 (done) | Season 2 tempo | opener phase, garbage multiplier ramp, reactive opponent, B2B-gap warning |
 | 9 (done) | Surge and all-mini drills | `core/decision.ts` break-or-keep scenario pairs scored by realized outcomes under several play styles, mini-spin puzzles, `mini-keeper` drill |
@@ -110,6 +110,18 @@ G = rows containing garbage; h = the hole column of the topmost garbage row.
 | 12 | Opener side track | mirror, fail-fast, continuation bags, spaced repetition |
 | 13 | Handling, glossary, trends | handling wizard, stat explanations, opt-in freeplay saving, weekly trend chart |
 | 14 (bot done) | Pacing and sparring | audio metronome, PPS cap (pending); calibrated greedy sparring bot (`core/bot.ts`, `core/calibrate.ts`, `spar` drill, freeplay option) done |
+
+## Coach rebuild
+
+Done:
+- Trained search engine
+- Coach verdicts
+- Results summary
+- Best move key
+- Spin vision
+- Match board drills
+- Rank goals and skills home
+- Rank bot
 
 ## Risks
 

@@ -248,8 +248,8 @@ it("still counts what the drill is scored on at the very end", () => {
     drop();
     return seen[0].view.ends!.scores;
   };
-  expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send", "td-run"].map(scores))
-    .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel", "other"]);
+  expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send"].map(scores))
+    .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel"]);
   expect(scores("match-survive")).toBe("first");
 });
 

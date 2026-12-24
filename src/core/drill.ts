@@ -2,7 +2,6 @@ import type { Rank } from "./curriculum";
 import type { GameOptions } from "./incoming";
 import type { StartKind } from "./matchStarts";
 import type { MetricId } from "./progress";
-import type { StructureKind } from "./structureCount";
 
 /** One short stretch of random-bag play toward a narrow objective. */
 export type DrillDef = {
@@ -24,8 +23,6 @@ export type DrillDef = {
   quadsOnly?: boolean;
   /** Replace `options.bot` with a bot calibrated to the player (see `calibrateBot`). */
   calibrated?: true;
-  /** Counts uses of a structure in the run, for the `structureCount` metric. */
-  structure?: StructureKind;
   /** Shows a pacer; sessions below it do not count for gates with minPps. */
   targetPps?: number;
   /** The rank whose average speed `targetPps` is, when it is one. */

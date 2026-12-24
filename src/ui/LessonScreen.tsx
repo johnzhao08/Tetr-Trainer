@@ -9,6 +9,7 @@ import { LessonDrillStep } from "./LessonDrillStep";
 import { LessonOverview } from "./LessonOverview";
 import { LessonPuzzle } from "./LessonPuzzle";
 import { LessonRecognize } from "./LessonRecognize";
+import { LessonSpinLink } from "./LessonSpinLink";
 import { commitStep } from "./lessonProgress";
 import type { StepMark } from "./lessonProgress";
 import { LessonSteps } from "./LessonSteps";
@@ -21,18 +22,20 @@ export function LessonScreen({
   id,
   settings,
   onDrill,
+  onSpin,
   onHome,
 }: {
   id: string;
   settings: Settings;
   onDrill: (id: string, settings: Settings) => void;
+  onSpin: (tier: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const lesson = findLesson(id);
   if (!lesson) return null;
   return (
     <div className="app-shell">
-      <LessonRun lesson={lesson} settings={settings} onDrill={onDrill} onHome={onHome} />
+      <LessonRun lesson={lesson} settings={settings} onDrill={onDrill} onSpin={onSpin} onHome={onHome} />
     </div>
   );
 }
@@ -41,11 +44,13 @@ function LessonRun({
   lesson,
   settings: initial,
   onDrill,
+  onSpin,
   onHome,
 }: {
   lesson: Lesson;
   settings: Settings;
   onDrill: (id: string, settings: Settings) => void;
+  onSpin: (tier: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -107,6 +112,11 @@ function LessonRun({
         guides={step.kind === "guided" ? step.guides : undefined}
         title={lesson.title}
         side={side}
+        after={
+          current === lesson.steps.length - 1 && status.done[current] ? (
+            <LessonSpinLink lesson={lesson} progress={progress} onSpin={(tier) => onSpin(tier, settings)} />
+          ) : null
+        }
         settings={settings}
         onSettingsChange={apply}
         onSolved={() => last && complete(step)}

@@ -26,6 +26,7 @@ export function LessonPuzzle({
   guides,
   title,
   side,
+  after,
   settings: initial,
   onSettingsChange,
   onSolved,
@@ -36,6 +37,8 @@ export function LessonPuzzle({
   guides?: readonly Piece[];
   title: string;
   side: ReactNode;
+  /** Shown under the board controls. */
+  after?: ReactNode;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onSolved: () => void;
@@ -158,6 +161,7 @@ export function LessonPuzzle({
               onNext={onNext}
             />
           )}
+          {after}
         </section>
       </main>
       {settingsOpen && (

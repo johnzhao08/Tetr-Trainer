@@ -17,7 +17,6 @@ import type { Action, Settings } from "./settings";
 import { encodeReplay } from "./replayFormat";
 import { competitiveMetrics, paceDelta } from "./stats";
 import { rivalOf } from "./versus";
-import { countStructure } from "./structureCount";
 
 export type Violation = {
   /** Placement it belongs to (the piece in play, for a hold). */
@@ -81,7 +80,6 @@ const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
   attack7: "first",
   digEfficiency: "other",
   finesse: "other",
-  structureCount: "other",
 };
 
 export const scoredOn = ({ quadsOnly, primary }: DrillDef): RunEnd["scores"] =>
@@ -101,7 +99,7 @@ export class DrillSession {
   // and `lockedAt[i]` is placement i's drill time when it locked.
   private discarded = 0;
   private lockedAt: number[] = [];
-  // The boards around each lock, for structure cues and play stats.
+  // The boards around each lock, for play stats.
   private befores: Board[] = [];
   private afters: Board[] = [];
 
@@ -380,11 +378,6 @@ export class DrillSession {
       out.holesPer100 = (holes * 100) / pieces;
       out.tsdRate = tsds / (pieces / 7);
     }
-    if (this.def.structure)
-      out.structureCount = countStructure(
-        log.map((p) => ({ ...p, before: this.befores[p.index] })),
-        this.def.structure,
-      );
     if (c.piecesPerGarbage !== null) out.piecesPerGarbage = c.piecesPerGarbage;
     if (this.def.options?.cheese && pieces > 0) {
       out.earlyDoubles = log.filter(

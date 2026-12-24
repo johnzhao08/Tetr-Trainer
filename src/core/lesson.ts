@@ -4,6 +4,7 @@ import type { Goal, PuzzleDef } from "./puzzle";
 import { mirrorPosition } from "./position";
 import { sessionsFor } from "./progress";
 import type { Progress, SessionRecord } from "./progress";
+import { tierStatus } from "./spinVision";
 
 /** Four boards, exactly one of which holds the structure. */
 export type RecognizeRound = {
@@ -45,6 +46,8 @@ export type Lesson = {
   whenToUse: string;
   mistakes: string[];
   steps: LessonStep[];
+  /** Spin vision tiers that practise this lesson's spin, easiest first. */
+  spinTiers?: readonly string[];
 };
 
 /** Left-right mirror of a puzzle; the id gets an `-m` suffix and the guide is dropped. */
@@ -149,4 +152,10 @@ export function lessonStatus(progress: Progress, lesson: Lesson): LessonStatus {
   const done = lesson.steps.map((s) => stepDone(progress, lesson, s));
   const count = done.filter(Boolean).length;
   return { done, count, complete: count === done.length };
+}
+
+/** The first of the lesson's Spin vision tiers not passed yet, or the last one. */
+export function lessonSpinTier(progress: Progress, lesson: Lesson): string | null {
+  const tiers = lesson.spinTiers ?? [];
+  return tiers.find((id) => !tierStatus(progress, id).passed) ?? tiers.at(-1) ?? null;
 }
