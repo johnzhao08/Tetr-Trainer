@@ -93,7 +93,8 @@ it("plans no further than the last piece", () => {
   const judged = (ends?: PlayerView["ends"]) =>
     judge(view(READY, { ends }), put(piece("O", 8, 4)), 500)!;
   const kinds = (v: ReturnType<typeof judged>) => v.facts.map((f) => f.kind);
-  expect(kinds(judged())[0]).toBe("payoff");
+  // With all six pieces my own T-spin double makes up for it, which leaves the gaps.
+  expect(kinds(judged())).toEqual(["hole"]);
   expect(judged().best.moves).toHaveLength(6);
   const two = judged({ pieces: 2 });
   expect([two.best.moves.length, two.mine.moves.length, kinds(two)[0]]).toEqual([2, 2, "payoff"]);
@@ -497,7 +498,7 @@ it("counts the attack of the first seven pieces where only that is the score", (
   }
   expect([0, 6, 7].map((i) => seen[i].view.ends)).toEqual([
     { pieces: 14, scores: "first", first: 7 }, { pieces: 8, scores: "first", first: 1 },
-    { pieces: 7, scores: "other" }]);
+    { pieces: 7, scores: "first", first: 0 }]);
   // The last of the seven. My double lets the Surge go in time, the plan does not.
   const rows = ["L.........", "L....OO...", "LL...OO.JJ", "IZZ..LSSJJ", "IZZZ.SSLLL",
     ...Array<string>(11).fill("XX.XXXXXXX")];
@@ -512,6 +513,27 @@ it("counts the attack of the first seven pieces where only that is the score", (
   const late = (first: number) => facts(line(0, move(FLAT), move(FLAT)), line(3, move(FLAT), quad),
     [], { ends: { pieces: 14, scores: "first", first } });
   expect([late(2), late(1)]).toEqual([["payoff"], []]);
+  // Nor one that comes after them, whatever else it sends in time.
+  const single = move(FLAT, { lines: 1, attack: 1 });
+  const both = (first: number) => facts(line(0, move(FLAT), move(FLAT)), line(3, single, quad),
+    [], { ends: { pieces: 14, scores: "first", first } });
+  expect([both(2), both(1)]).toEqual([["payoff"], []]);
+});
+
+it("asks for no attack once the first seven pieces are down", () => {
+  const { session, seen } = watch("match-survive", undefined, 3);
+  for (const taps of [-5, 5, 0, -3, 3, -5, 5, 0]) {
+    const key = taps < 0 ? "left" : "right";
+    for (let i = 0; i < Math.abs(taps); i++) { session.game.keyDown(key); session.game.keyUp(key); }
+    session.game.keyDown("hardDrop");
+    session.game.keyUp("hardDrop");
+  }
+  const { view: before, placement } = seen[7];
+  expect(before.ends).toEqual({ pieces: 7, scores: "first", first: 0 });
+  // Freely played on, there would be 3 lines to gain.
+  expect(judge({ ...before, ends: undefined }, placement, 500)!.facts).toMatchObject([{ kind: "moreAttack" }]);
+  const { facts: said, missed } = judge(before, placement, 500)!;
+  expect([said, missed]).toEqual([[], 0]);
 });
 
 it("finds nothing to lose in the move that ends the run", () => {
