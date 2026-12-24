@@ -86,4 +86,19 @@ describe("a mistake from the older coach", () => {
     expect(untouched).toEqual(other);
     expect(keepAnswer(store, { ...def, id: "gone" })).toBe(false);
   });
+
+  it("does not push out one with the same position and answer", () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const twins = ["Holes", "Spikes"].map((theme, i) =>
+      quad({ id: `h-r${i}-0`, themes: [theme], review: answered(quad(), i === 0, NOW + i) }));
+    addPuzzles(store, twins);
+    for (const twin of twins) expect(keepAnswer(store, solve(twin).def)).toBe(true);
+    const kept = loadPuzzles(store);
+    expect(kept.map(({ id, goal, review }) => [id, goal.kind, review])).toEqual(
+      twins.map(({ id, review }) => [id, "place", review]));
+    // Nor does saving something else.
+    addPuzzles(store, [oldMistakes(2)[1]]);
+    expect(loadPuzzles(store).slice(1)).toEqual(kept);
+  });
 });

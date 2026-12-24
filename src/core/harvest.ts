@@ -67,10 +67,12 @@ function goOn(def: PuzzleDef, old?: PuzzleDef): PuzzleDef {
 }
 
 /**
- * Newest first; duplicates by id or by look keep the newest, but one the player
- * saved is not replaced by one saved on its own. At most `max` of
- * the mistakes that runs add, and as many of the moments the player saved.
- * Learned ones make room first, and of the saved moments then the solved ones.
+ * Newest first. A fresh one replaces those that have its id or look like it,
+ * but one the player saved is not replaced by one saved on its own. Two that
+ * are stored already both stay, since each has a schedule: older mistakes can
+ * turn out alike once they have an answer. At most `max` of the mistakes that
+ * runs add, and as many of the moments the player saved. Learned ones make room
+ * first, and of the saved moments then the solved ones.
  */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
@@ -81,9 +83,11 @@ export function mergePuzzles(
   const looks = new Set<string>();
   // Two older mistakes can look alike and still differ below the surface; the coach's moments cannot.
   const key = (def: PuzzleDef) => (def.goal.kind === "place" ? signature(def) : def.id);
-  const known = new Map(existing.map((p) => [key(p), p]));
+  // Of several alike the last one counts: one the player saved, or else the newest.
+  const byRank = [...existing].reverse().sort((a, b) => Number(isSaved(a)) - Number(isSaved(b)));
+  const known = new Map(byRank.map((p) => [key(p), p]));
   const out: PuzzleDef[] = [];
-  for (const def of [...fresh, ...existing]) {
+  for (const def of fresh) {
     const look = signature(def);
     if (ids.has(def.id) || looks.has(look)) continue;
     const old = known.get(key(def));
@@ -91,6 +95,11 @@ export function mergePuzzles(
     ids.add(def.id);
     looks.add(look);
     out.push(goOn(def, old));
+  }
+  for (const def of existing) {
+    if (ids.has(def.id) || looks.has(signature(def))) continue;
+    ids.add(def.id);
+    out.push(def);
   }
   const over = [
     ...overflow(out.filter((def) => !isSaved(def)), max),
@@ -235,10 +244,7 @@ export function parsePuzzleStore(value: unknown): PuzzleStore | null {
   if (!data || typeof data !== "object" || data.version !== 1 || !Array.isArray(data.puzzles))
     return null;
   return {
-    puzzles: mergePuzzles(
-      data.puzzles.flatMap((v) => parsePuzzle(v) ?? []),
-      [],
-    ),
+    puzzles: mergePuzzles([], data.puzzles.flatMap((v) => parsePuzzle(v) ?? [])),
     processed: Array.isArray(data.processed) ? data.processed.filter(isStr) : [],
   };
 }
