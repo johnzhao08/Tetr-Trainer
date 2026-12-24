@@ -166,9 +166,10 @@ function metBy(l: SkillLevel, progress: Progress) {
 
 const levelKey = (skill: Skill, index: number) => `${skill.id} ${index}`;
 
-/** At this rank, or at any when none is given. */
+/** At this rank, or at any that exists when none is given. */
 const hasPass = ({ passes = [] }: Progress, level: string, rank?: Rank) =>
-  passes.some((p) => p.level === level && (!rank || p.rank === rank));
+  passes.some((p) => p.level === level &&
+    (rank ? p.rank === rank : RANK_BENCHMARKS.some((known) => known.rank === p.rank)));
 
 /**
  * `progress` with every level that its runs pass written down, for each rank

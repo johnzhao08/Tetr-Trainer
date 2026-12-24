@@ -92,6 +92,8 @@ it("explains a missed payoff, later or right away", () => {
       "attack, while the best plan found with your move makes 1 line over " +
       "the first piece.",
   });
+  // Only the attack of the pieces that still count is compared.
+  expect(say({ ...fact, at: 1, within: 2 }, [S, O, O, O], [O, tsd]).why).toMatch(/over the first 2 pieces\.$/);
 });
 
 it("says exactly where the player's own piece went", () => {
