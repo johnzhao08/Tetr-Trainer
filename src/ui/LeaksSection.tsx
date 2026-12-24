@@ -58,12 +58,12 @@ export function LeaksSection({ history, progress, rank, now, onStart }: {
     <section className="level-section" aria-labelledby="leaks-title">
       <div className="level-heading">
         <h2 id="leaks-title">Your leaks</h2>
-        <p>What the coach finds most often in your drills and freeplay games.</p>
+        <p>What the coach finds most often in your drills, freeplay games and replays.</p>
       </div>
       {judged < ENOUGH ? (
         <p className="step-note">
           The coach needs {ENOUGH} checked pieces from the last 7 days. It has {judged} so far.
-          Play a drill and stay on the results until the coach has read it.
+          Play a drill or open a replay of this week, and stay there until the coach has read it.
         </p>
       ) : leaks.length === 0 ? (
         <p>No clear leaks in the last {judged} pieces checked.</p>

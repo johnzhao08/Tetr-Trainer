@@ -1,5 +1,6 @@
 import { cells, TYPES } from "./board";
 import type { Piece, Tetromino } from "./board";
+import { hash } from "./hash";
 import data from "./matchPuzzles.json";
 import { proMoves, sourceText } from "./matchStarts";
 import type { ProMove } from "./matchStarts";
@@ -24,13 +25,6 @@ function columns(pose: Piece): string {
   return lo === hi ? `column ${lo}` : `columns ${lo} to ${hi}`;
 }
 
-// FNV-1a over everything that makes the position, so ids survive reordering.
-function hash(text: string): string {
-  let h = 0x811c9dc5;
-  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
-  return h.toString(16).padStart(8, "0");
-}
-
 function target(raw: Raw): { name: string; goal: Goal } {
   const lines = raw.lines ?? 0;
   if (raw.kind === "allClear") return { name: "all clear", goal: { kind: "allClear" } };
@@ -53,6 +47,7 @@ function toPuzzle(raw: Raw): MatchPuzzle {
   const content = [raw.kind, raw.rows, raw.queue, raw.hold, raw.b2b, raw.combo, raw.piece, raw.lines];
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   return {
+    // Of everything that makes the position, so ids survive reordering.
     id: `match-${hash(content.join("|"))}`,
     kind: raw.kind as MatchKind,
     pieces,

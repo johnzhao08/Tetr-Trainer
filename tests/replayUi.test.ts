@@ -18,7 +18,7 @@ const [{ games: [game] }] = file.players;
 const screen = (replay: OpenReplay | null) =>
   html(createElement(ReplayScreen, { replay, onReplay: noop, onHome: noop, onSettings: noop }));
 const open = (from: ReplayFile, match: MatchReview | null, picked = 0): OpenReplay =>
-  ({ id: "r", file: from, match, picked });
+  ({ id: "r", file: from, match, picked, counted: true });
 
 describe("opening a file", () => {
   it("asks for one, says that it is never uploaded and keeps Settings last in the header", () => {
@@ -46,6 +46,8 @@ describe("opening a file", () => {
     // Each player's puzzles have names of their own.
     const [a, b] = await Promise.all(file.players.map((who) => startReview(two, who)));
     expect((a as OpenReplay).id).not.toBe((b as OpenReplay).id);
+    // Leaving out the games of one says nothing about those of the other.
+    expect(await startReview({ ...two, counted: false }, file.players[0])).toMatchObject({ counted: true });
   });
 });
 
@@ -112,6 +114,14 @@ describe("the review", () => {
     }
     // First the round on screen, and the match with its very last piece.
     expect([seen[33], seen[34], seen[68], seen[69]]).toEqual([0, 1, 1, 2]);
+  });
+
+  it("lets you leave a replay out of your leaks", () => {
+    expect(screen(open(file, null))).not.toContain("Your leaks");
+    const box = (counted: boolean) =>
+      /<input type="checkbox"[^>]*>/.exec(screen({ ...open(file, threeRounds()), counted }))![0];
+    expect(screen(open(file, threeRounds()))).toContain("last 4 weeks");
+    expect([box(true).includes("checked"), box(false).includes("checked")]).toEqual([true, false]);
   });
 
   it("shows a solo run without a match around it", () => {

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { emptyData, exportBackup, importBackup, restoreBoth } from "../src/core/backup";
 import {
   addEntry, COACH_KEY, drillReview, emptyHistory, keepReview, leakReport, leakText, loadHistory, parseHistory,
-  reviewLog, SKILL_FOR, suggestion,
+  replayId, replayReview, reviewLog, SKILL_FOR, suggestion,
 } from "../src/core/coachHistory";
 import type { HistoryEntry } from "../src/core/coachHistory";
 import { CoachLog } from "../src/core/coachLog";
+import type { Totals } from "../src/core/coachSummary";
 import { FACT_LABELS } from "../src/core/coachText";
 import { findDrill } from "../src/core/drillLookup";
 import { createRun } from "../src/core/drillRun";
@@ -13,6 +14,7 @@ import { emptyProgress } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import { skillsFor } from "../src/core/skills";
 import type { Fact, Verdict } from "../src/core/verdict";
+import { MATCH, SOLO } from "./support/replays";
 
 const DAY = 86_400_000;
 const NOW = 100 * DAY;
@@ -101,6 +103,35 @@ describe("what a review saves", () => {
     const peeked = run(20, 20);
     peeked.markPeeked();
     expect(drillReview(peeked, "r", NOW)).toBeNull();
+  });
+
+  it("counts a replay on the day it was played, and once however often it is opened", () => {
+    const today = Date.parse("2026-12-24T12:00:00.000Z");
+    const file = { ...MATCH, playedAt: "2026-12-20T10:00:00.000Z" };
+    const total: Totals = { judged: 70, asGood: 0.5, leaks: [{ kind: "wastedT", count: 3 }], attackMissed: 4 };
+    const entry = replayReview(total, file, today)!;
+    expect(entry).toEqual({
+      id: replayId(file), at: Date.parse(file.playedAt), source: { kind: "replay" },
+      judged: 70, asGood: 35, leaks: { wastedT: 3 }, attackMissed: 4,
+    });
+    expect(replayReview(total, file, today + 5)).toEqual(entry);
+    // The other player of the same match takes its place, since you are only one of them.
+    expect(replayId({ ...file, players: [...file.players].reverse() })).toBe(entry.id);
+    expect(replayId({ ...file, playedAt: "2026-12-21T10:00:00.000Z" })).not.toBe(entry.id);
+    expect(entry.id).not.toContain(file.players[0].name);
+    // Two runs on the same pieces, by files that do not say when, are still two.
+    const [undated, other] = [{ ...SOLO, playedAt: "" }, structuredClone({ ...SOLO, playedAt: "" })];
+    expect(replayId(other)).toBe(replayId(undated));
+    // One key pressed instead of another.
+    const { events } = other.players[0].games[0];
+    const at = events.findIndex(({ type, data }) => type === "keydown" && data.key === "moveRight");
+    events[at] = { ...events[at], type: "keydown", data: { key: "moveLeft", subframe: 0, hoisted: false } };
+    expect(replayId(other)).not.toBe(replayId(undated));
+    // Without a date, or with one still to come, it is as if played now.
+    for (const playedAt of ["", "2999-01-01T00:00:00.000Z"])
+      expect(replayReview(total, { ...file, playedAt }, today)!.at).toBe(today);
+    expect(replayReview({ ...total, judged: 9 }, file, today)).toBeNull();
+    expect(parseHistory({ version: 1, entries: [entry] })!.entries).toEqual([entry]);
   });
 });
 
