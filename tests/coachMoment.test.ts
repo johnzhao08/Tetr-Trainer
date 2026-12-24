@@ -343,6 +343,20 @@ describe("a saved coach moment", () => {
     expect(sets()).toEqual([["c-1", "c-2"], 10, "h-0"]);
   });
 
+  it("keeps the solved mark of a saved moment only", () => {
+    const store = memory();
+    saveCoachMoment(store, entries[0], "c-0", "t");
+    const [def] = loadPuzzles(store);
+    // Mistakes from two runs that look alike: the gaps below the surface may differ.
+    const auto = (id: string, row: string): PuzzleDef => ({ ...def, id, themes: ["x"],
+      goal: { kind: "band", atLeast: "good" }, position: { rows: ["JJJ.......", row], queue: ["T"] } });
+    addPuzzles(store, [auto("h-0", "JJ........")]);
+    for (const p of loadPuzzles(store)) keepResult(store, p, "solved");
+    saveCoachMoment(store, entries[0], "c-1", "t");
+    addPuzzles(store, [auto("h-1", ".JJ.......")]);
+    expect(loadPuzzles(store).map((p) => [p.id, p.solved])).toEqual([["h-1", undefined], ["c-1", true]]);
+  });
+
   it("lets a solved moment go before one that is still open", () => {
     const store = memory();
     saveCoachMoment(store, entries[0], "c-0", "t");
