@@ -362,6 +362,24 @@ const versusDigger: DrillDef = {
   primary: "win",
   metrics: ["win", "app", "pps", "digPerPiece", "plainClears", "cancelled", "lastingHoles"],
 };
+const versusTspinner: DrillDef = {
+  id: "versus-tspinner",
+  title: "Against a T-spin player",
+  summary: "One game against a bot that knows its opener and keeps making T-spins.",
+  why: "Some players send most of their lines with T-spins. In 300 real matches, the 15% who make the most for their rank get about half their attack from them, and below U rank they also send more than most in their first 28 pieces. This bot plays like that at your rank.",
+  how: [
+    "Send early and keep sending. In the rounds they lost, such players had 5 or more garbage rows on their board half of the time, against 4 in 10 when they won.",
+    "Make every line count. Below U rank, those who beat them made 0.47 lines of attack per piece, those who lost 0.36, at the same speed.",
+    "Clear with spins and quads. Winners used fewer plain singles, doubles and triples at every rank.",
+    "Win by topping it out within six minutes; a timeout is not a win.",
+  ],
+  // Placeholder like in `spar`, but for the style.
+  options: { ...LEAGUE_PRESSURE, bot: { seed: 1, pps: 1, rank: "B", style: "tspin" } },
+  calibrated: true,
+  end: { opponentKO: true, timeMs: 360000 },
+  primary: "win",
+  metrics: ["win", "app", "pps", "plainClears", "cancelled", "wastedT", "lastingHoles"],
+};
 const surviveOpener: DrillDef = {
   id: "survive-opener",
   title: "Survive the opener",
@@ -495,7 +513,7 @@ export const STAGES: readonly Stage[] = [
     title: "Pressure",
     rankBand: "SS-U",
     focus: "Keep efficiency while under attack and at speed.",
-    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, versusDigger, surviveOpener, cancelOrSend, appPace20],
+    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, versusDigger, versusTspinner, surviveOpener, cancelOrSend, appPace20],
     gates: [
       // Report: surviving two minutes at APP 0.5 against a 30 APM attacker.
       { drillId: "under-fire", metric: "app", target: 0.5, over: "best" },

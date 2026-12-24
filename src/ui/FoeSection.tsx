@@ -8,8 +8,8 @@ import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 
 const KINDS = {
-  dig: { title: "Against downstackers", drill: findDrill("versus-digger")!.drill },
-  early: { title: "Against players who strike early", drill: findDrill("survive-opener")!.drill },
+  dig: { title: "Against downstackers", ids: ["versus-digger"] },
+  early: { title: "Against players who strike early", ids: ["survive-opener", "versus-tspinner"] },
 };
 /** Rounds against such players before a losing record says something. */
 const ROUNDS = 5;
@@ -33,7 +33,7 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
   rounds: string;
   drills: boolean;
 }) {
-  const { title, drill } = KINDS[kind];
+  const { title, ids } = KINDS[kind];
   return (
     <section className="level-section" aria-labelledby={`foe-${kind}`}>
       <div className="level-heading">
@@ -42,10 +42,14 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
       </div>
       {rounds && <p>{rounds}</p>}
       {drills && (
-        <button className="button primary" onClick={() => onStart({ kind: "drill", id: drill.id })}>
-          Start {drill.title}
-          <Icon name="arrow" />
-        </button>
+        <div className="data-actions">
+          {ids.map((id, i) => (
+            <button key={id} className={i ? "button" : "button primary"} onClick={() => onStart({ kind: "drill", id })}>
+              Start {findDrill(id)!.drill.title}
+              <Icon name="arrow" />
+            </button>
+          ))}
+        </div>
       )}
     </section>
   );

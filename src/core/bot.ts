@@ -27,8 +27,11 @@ export type BotConfig = {
   /** Left out for the usual play. */
   style?: BotStyle;
 };
-/** "dig" lives off garbage: low, always clearing it, with small attacks. */
-export type BotStyle = "dig";
+/**
+ * "dig" lives off garbage: low, always clearing it, with small attacks. "tspin"
+ * lives off T-spins, and plays its opener cleaner than the rest.
+ */
+export type BotStyle = "dig" | "tspin";
 
 /** Search size, and the scale of the Gumbel noise added to each line's score. */
 export type BotLevel = { depth: number; width: number; moves: number; noise: number };
@@ -72,17 +75,30 @@ function moved(by: Partial<Weights["base"]>): Weights {
  * low ranks in 9 of 10 games. Over 340 games of B to X rank it clears 28 to 49%
  * more garbage per piece than the usual bot and wins 5 to 8 of 10. In 300 real
  * matches the 15% of each rank who dig most clear 25 to 60% more than the middle.
+ *
+ * For T-spins, a slot and the double in it count for more, a quad for less and a
+ * wasted T is worse. `opener` is the noise of its first four bags, which such
+ * players know by heart; without it their early attacks are missing below SS.
+ * Over 324 games of B to X rank it makes 7 to 11 T-spin clears per 100 pieces,
+ * 12 to 18 lines of attack in the first 28, and wins 3 to 5 of 10 against the
+ * usual bot. The 15% of real players who make the most have 5 to 9, and 10 to 19.
  */
-export const STYLES: Record<BotStyle, { weights: Weights; noise: number }> = {
+export const STYLES: Record<BotStyle, { weights: Weights; noise: number; opener?: number }> = {
   dig: {
     weights: moved({ garbageRows: 4, overHole: -0.5, b2bBreak: 1.3, tSlot: -2, quad: -2, ownRows: -1.2, height: -0.8 }),
     noise: 1.5,
   },
+  tspin: {
+    weights: moved({ tSlot: 2, tDouble: 1.5, quad: -1.5, wastedT: -2 }),
+    noise: 1.2,
+    opener: 0.4,
+  },
 };
+const OPENER_PIECES = 28;
 
 export function botLabel({ rank, pps, style }: Pick<BotConfig, "rank" | "pps" | "style">) {
   const speed = `${pps.toFixed(1)} pieces per second.`;
-  if (style === "dig") return `Bot: a downstacker at the level of ${rank} rank, ${speed}`;
+  if (style) return `Bot: a ${style === "dig" ? "downstacker" : "T-spin player"} at the level of ${rank} rank, ${speed}`;
   return `Bot: plays like ${/^[ASX]/.test(rank) ? "an" : "a"} ${rank} rank player at ${speed}`;
 }
 
@@ -165,8 +181,8 @@ function refill(bag: Tetromino[], holder: { rng: number }) {
 /** The move for an open plan; the same in a worker and on the main thread. */
 export function planMove({ state }: BotAsk): FirstMove | null {
   const { noise: own, ...size } = BOT_LEVELS[state.level];
-  const { weights, noise: more } = state.style ? STYLES[state.style] : { weights: DEFAULT_WEIGHTS, noise: 1 };
-  const noise = own * more;
+  const { weights, noise: later, opener = later } = state.style ? STYLES[state.style] : { weights: DEFAULT_WEIGHTS, noise: 1 };
+  const noise = own * (state.search.pieces < OPENER_PIECES ? opener : later);
   const rng = { rng: state.noiseSeed };
   let best: FirstMove | null = null;
   let bestScore = -Infinity;
