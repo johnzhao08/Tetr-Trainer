@@ -293,7 +293,7 @@ const lessons: Lesson[] = [
     structureId: "kaidan",
     title: "Kaidan (donation)",
     summary: "Cover a side well with a stair, spin the cover away, and the well reopens for a quad.",
-    why: "four.lol: donations have become essential for stacking efficiency, and Kaidan fixes stack parity. winterNebs: a T-slot cannot form above a side well, so side wells need donations. The coach credits the cover when a reachable T-spin clears it.",
+    why: "four.lol: donations have become essential for stacking efficiency, and Kaidan fixes stack parity. winterNebs: a T-slot cannot form above a side well, so side wells need donations.",
     whenToUse: "A two-step stair beside a well, with a T coming and an I to follow. Kaidan is a subset of the SZ prop.",
     mistakes: [
       "Donating with no I coming, which wastes the reopened well.",

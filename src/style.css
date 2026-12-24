@@ -1239,11 +1239,6 @@ kbd {
   font-size: 13px;
   color: var(--muted);
 }
-.puzzle-chip {
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .puzzle-result {
   margin-top: 12px;
   font-size: 13px;

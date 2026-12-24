@@ -97,8 +97,6 @@ export function PuzzleRun({
   const status = session.status;
   const playing = status === "playing";
   const hinted = useRef(false);
-  // Match puzzles and the coach's moments have an answer of their own.
-  const oldCoach = !def.credit && def.goal.kind !== "place";
   const finished = useRef(false);
   // A new puzzle starts at the top, where its goal is.
   useEffect(() => {
@@ -154,8 +152,6 @@ export function PuzzleRun({
           progress={session.progress}
           pieces={state.pieces}
           seconds={Math.floor(state.elapsedMs / 1000)}
-          // The coach grades stacking, which would mislead on a spin setup.
-          review={oldCoach ? session.reviews.at(-1) : undefined}
           hintShown={hintShown}
           onHint={() =>
             act(() => {
