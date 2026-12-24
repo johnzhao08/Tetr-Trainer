@@ -213,7 +213,8 @@ export function mergePuzzles(
 ): PuzzleDef[] {
   const ids = new Set<string>();
   const looks = new Set<string>();
-  const solved = new Set(existing.filter((p) => p.solved).map(signature));
+  // Two mistakes can look alike and still differ below the surface; saved moments cannot.
+  const solved = new Set(existing.filter((p) => p.solved && isSaved(p)).map(signature));
   const out: PuzzleDef[] = [];
   for (const def of [...fresh, ...existing]) {
     const look = signature(def);
