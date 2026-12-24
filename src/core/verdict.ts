@@ -354,8 +354,13 @@ function depths(board: FastBoard, moves: readonly LineMove[]) {
 const endsChain = (b2b: number, moves: readonly LineMove[]) =>
   moves.some((move, i) => broke(move) && (i ? moves[i - 1].b2b : b2b) >= 1);
 
+/** The moves whose attack counts: all, unless that of the first pieces is the score. */
+const inTime = ({ ends }: Seen, moves: readonly LineMove[]) =>
+  ends?.scores === "first" ? moves.slice(0, ends.first) : moves;
+
 /** What a line adds to the score of the drill, higher is better; 0 when it cannot be said. */
-function scored({ ends, board }: Seen, { moves }: Line) {
+function scored(state: Seen, { moves }: Line) {
+  const { ends, board } = state;
   const holes = (after: After) => feature(after.board, "holes");
   const left = () => [{ board, risen: 0 }, ...boardsAfter(board, moves)].map(holes);
   switch (ends?.scores) {
@@ -372,7 +377,7 @@ function scored({ ends, board }: Seen, { moves }: Line) {
     case "tsd":
       return tsds(moves);
     case "first":
-      return total(moves.slice(0, ends.first));
+      return total(inTime(state, moves));
     case undefined: // Then it is the pieces it takes to reach the goal, if any.
       return ends?.garbage ? total(moves, "garbage") : ends?.clean ? -left().at(-1)! : 0;
   }
@@ -431,15 +436,18 @@ export function factsFor(
     if (!done || plan.count < mineSure) facts.push({ kind: "finish", at: plan.count - 1 });
     return facts;
   }
-  // Whether the better plan sends as much as mine in all.
-  const atLeast = total(best.moves) >= total(mine.moves);
+  // How much more the better plan sends in all.
+  const gain = (moves: readonly LineMove[]) =>
+    total(inTime(state, best.moves)) - total(inTime(state, moves));
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
     const attack = total(sure.slice(0, at + 2));
     const without = (moves: readonly LineMove[]) =>
       moves.every((move) => move.attack < PAYOFF_ATTACK) && attack - total(moves) >= ATTACK_GAP;
-    if (atLeast && !loaded(sure[at]) && always(at + 2, without))
+    // What comes a few pieces later is late, not missed.
+    const missed = always(mine.moves.length, (moves) => gain(moves) >= ATTACK_GAP);
+    if (missed && !loaded(sure[at]) && always(at + 2, without))
       facts.push({ kind: "payoff", at, attack, mine: total(soon) });
   }
 
@@ -457,7 +465,7 @@ export function factsFor(
     // Keeping it is worth something unless the plan ends it for no more, or I
     // cashed in its Surge, send more in all and do not play for the chain.
     const used = at < 0 || !broke(sure[at]) || (!!sure[at].surge && ahead(sure, always, at));
-    if (used && (!my.surge || atLeast || state.keepChain))
+    if (used && (!my.surge || gain(mine.moves) >= 0 || state.keepChain))
       facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
   }
   if (wasted(my) && !wasted(their)) {
@@ -515,8 +523,12 @@ export function factsFor(
   // A plan that does worse than mine on the score is not better in such a drill.
   const worse = scored(state, best) < scored(state, mine);
   const attacks = pays(state, mine, best);
+  // An attack has to come while it counts, and a sum of them to stop there.
+  const { length: timely } = inTime(state, best.moves);
+  const inside = (fact: Fact) => timely === best.moves.length ||
+    ("at" in fact && fact.at !== null && fact.at < timely);
   const matters = (fact: Fact) => fact.kind === "topOut" ||
-    (!worse && (attacks || !ATTACK.includes(fact.kind)) &&
+    (!worse && (!ATTACK.includes(fact.kind) || (attacks && inside(fact))) &&
       (!last || counts(fact, ends, sure, mine.moves)));
   const left = facts.filter(matters);
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
@@ -592,7 +604,7 @@ function compare(
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
-  const missed = total(best.moves) - total(mine.moves);
+  const missed = total(inTime(state, best.moves)) - total(inTime(state, mine.moves));
   return { ...theirs, yours, index, best: shown, more, mine, loss, missed, facts };
 }
 
