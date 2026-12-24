@@ -26,6 +26,7 @@ describe("module catalog", () => {
       "dt-cannon",
       "tst-entry",
       "pc-opener",
+      "opener-cards",
     ]);
     expect(REFERENCE.map((m) => m.id)).toEqual([
       "t-spin-basics",
