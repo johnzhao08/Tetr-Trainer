@@ -109,7 +109,7 @@ export function playerView(
   };
 }
 
-/** What the search needs, plus what only the verdict on a move looks at. */
+/** What the search needs, plus the rows a dig drill still pushes in. */
 export type Seen = SearchState & Pick<PlayerView, "cheese">;
 
 /** A search from this view whose first lock lands at the real lock time. */

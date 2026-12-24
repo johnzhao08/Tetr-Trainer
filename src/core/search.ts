@@ -67,6 +67,8 @@ export type LineMove = {
   b2b: number;
   combo: number;
   tanked: number;
+  /** It leaves the board empty, and part of the attack is for that. */
+  allClear?: boolean;
 };
 
 export type Line = { score: number; moves: LineMove[] };
@@ -160,14 +162,17 @@ type Choice = FirstMove & { hold: Tetromino | null; next: number };
 export const searchLines = (
   state: SearchState,
   opts: Partial<SearchOptions> = {},
-) => beam(state, opts);
+) => {
+  const { groups, nodes } = beam(state, opts);
+  return { lines: groups.map(([leaf]) => lineTo(leaf)), nodes };
+};
 
-/** The best line that starts with `move`, or null if it cannot be played. */
-export const scoreMove = (
+/** Every line kept to the end that starts with `move`, best first. */
+export const linesAfter = (
   state: SearchState,
   move: FirstMove,
   opts: Partial<SearchOptions> = {},
-): Line | null => {
+): Line[] => {
   const { x, y } = move.piece;
   const legal =
     Number.isInteger(x) &&
@@ -175,14 +180,18 @@ export const scoreMove = (
     cells(move.piece).every(
       ([cx, cy]) => cx >= 0 && cx < WIDTH && cy >= 0 && cy < HEIGHT,
     );
-  return (legal && beam(state, opts, move).lines[0]) || null;
+  return legal ? beam(state, opts, move).groups.flat().map(lineTo) : [];
 };
+
+/** The best line that starts with `move`, or null if it cannot be played. */
+export const scoreMove = (...args: Parameters<typeof linesAfter>): Line | null =>
+  linesAfter(...args)[0] ?? null;
 
 function beam(
   state: SearchState,
   options: Partial<SearchOptions>,
   forced?: FirstMove,
-): { lines: Line[]; nodes: number } {
+): { groups: Node[][]; nodes: number } {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const root: Node = {
     ...state,
@@ -211,7 +220,7 @@ function beam(
     groups.sort((a, b) => b[0].score - a[0].score);
     groups = groups.slice(0, room);
   }
-  return { lines: groups.map(([leaf]) => lineTo(leaf)), nodes };
+  return { groups, nodes };
 }
 
 /** The best node for each distinct position, best first. */
@@ -355,6 +364,7 @@ function place(
     b2b: result.b2b,
     combo: result.combo,
     tanked,
+    allClear,
   };
   const reward =
     node.reward +
