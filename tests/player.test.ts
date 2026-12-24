@@ -70,7 +70,7 @@ describe("player in backups", () => {
     savePlayer(s, picked);
     expect(restoreBoth(s, emptyData())).toBe(true);
     expect(loadPlayer(s)).toEqual(none);
-    expect(emptyData()).toEqual({ ...data, player: none });
+    expect(emptyData()).toEqual({ ...data, player: none, coach: { version: 1, entries: [] } });
   });
   it("rolls everything back when the player write fails", () => {
     const s = memory(PLAYER_KEY);

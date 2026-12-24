@@ -1,0 +1,172 @@
+// What the coach found in each run, kept as numbers, so a leak can be followed over weeks.
+import type { CoachLog } from "./coachLog";
+import { summarize } from "./coachSummary";
+import { FACT_LABELS } from "./coachText";
+import type { Rank } from "./curriculum";
+import type { DrillRun } from "./drillRun";
+import type { Progress } from "./progress";
+import { skillsFor, skillStatus, startFor } from "./skills";
+import type { Skill, Start } from "./skills";
+import type { Fact } from "./verdict";
+
+export const COACH_KEY = "tetr-trainer.coach.v1";
+const KEPT = 300;
+/** Too few pieces to say anything about a run. */
+const MIN_JUDGED = 10;
+/** Pieces a period needs before its leaks are shown. */
+export const ENOUGH = 100;
+const DAY = 86_400_000;
+
+type Kind = Fact["kind"];
+const KINDS = Object.keys(FACT_LABELS) as Kind[];
+
+export type Source = { kind: "drill"; id: string } | { kind: "freeplay" } | { kind: "replay" };
+export type HistoryEntry = {
+  id: string;
+  /** When the run was reviewed or last played, in ms. */
+  at: number;
+  source: Source;
+  judged: number;
+  /** Pieces played as well as the best move. */
+  asGood: number;
+  leaks: Partial<Record<Kind, number>>;
+  attackMissed: number;
+};
+export type CoachHistory = { version: 1; entries: HistoryEntry[] };
+
+export const emptyHistory = (): CoachHistory => ({ version: 1, entries: [] });
+
+const removeEntry = ({ entries }: CoachHistory, id: string): CoachHistory =>
+  ({ version: 1, entries: entries.filter((e) => e.id !== id) });
+
+/** Replaces an entry with the same id; past the limit the oldest go. */
+export function addEntry(history: CoachHistory, entry: HistoryEntry): CoachHistory {
+  const entries = [...removeEntry(history, entry.id).entries, entry].sort((a, b) => a.at - b.at);
+  return { version: 1, entries: entries.slice(-KEPT) };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const isCount = (v: unknown): v is number => isAmount(v) && Number.isInteger(v);
+
+function parseSource(value: unknown): Source | null {
+  if (!isObject(value)) return null;
+  const { kind, id } = value;
+  if (kind === "freeplay" || kind === "replay") return { kind };
+  return kind === "drill" && typeof id === "string" && id ? { kind, id } : null;
+}
+
+function parseEntry(value: unknown): HistoryEntry | null {
+  if (!isObject(value) || !isObject(value.leaks)) return null;
+  const { id, at, judged, asGood, attackMissed } = value;
+  const source = parseSource(value.source);
+  if (typeof id !== "string" || !id || !source || !isAmount(at)) return null;
+  if (!isCount(judged) || !isCount(asGood) || asGood > judged || !isAmount(attackMissed)) return null;
+  const leaks: HistoryEntry["leaks"] = {};
+  for (const kind of KINDS) {
+    const count = value.leaks[kind];
+    if (count === undefined) continue;
+    if (!isCount(count)) return null;
+    leaks[kind] = count;
+  }
+  return { id, at, source, judged, asGood, leaks, attackMissed };
+}
+
+/** Null when this is no coach history. Damaged entries are left out. */
+export function parseHistory(value: unknown): CoachHistory | null {
+  if (!isObject(value) || value.version !== 1 || !Array.isArray(value.entries)) return null;
+  return value.entries.map(parseEntry).filter((e) => e !== null).reduce(addEntry, emptyHistory());
+}
+
+export function loadHistory(storage: Pick<Storage, "getItem">): CoachHistory {
+  try {
+    return parseHistory(JSON.parse(storage.getItem(COACH_KEY) ?? "null")) ?? emptyHistory();
+  } catch {
+    return emptyHistory();
+  }
+}
+
+export function saveHistory(storage: Pick<Storage, "setItem">, history: CoachHistory): boolean {
+  try {
+    storage.setItem(COACH_KEY, JSON.stringify(history));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the review of run `id`, or with null takes out the one saved before. */
+export function keepReview(
+  storage: Pick<Storage, "getItem" | "setItem">, id: string, entry: HistoryEntry | null,
+): boolean {
+  const history = loadHistory(storage);
+  if (entry) return saveHistory(storage, addEntry(history, entry));
+  return history.entries.every((e) => e.id !== id) || saveHistory(storage, removeEntry(history, id));
+}
+
+/** The pieces read so far as an entry; null when they are too few. */
+export function reviewLog(log: CoachLog, run: Pick<HistoryEntry, "id" | "at" | "source">): HistoryEntry | null {
+  const { judged, asGood, leaks, attackMissed } = summarize(log.entries.map((e) => e.verdict ?? null));
+  if (judged < MIN_JUDGED) return null;
+  const counts = Object.fromEntries(leaks.map(({ kind, count }) => [kind, count]));
+  return { ...run, judged, asGood: Math.round(asGood * judged), leaks: counts, attackMissed };
+}
+
+/** Null when the run does not count: read only in part, too short, or played with the best move shown. */
+export function drillReview(run: DrillRun, id: string, at: number): HistoryEntry | null {
+  if (run.peeked || run.coach.next()) return null;
+  return reviewLog(run.coach, { id, at, source: { kind: "drill", id: run.session.def.id } });
+}
+
+/** The skill that trains each kind. No skill is about finishing a run quicker. */
+export const SKILL_FOR: Partial<Record<Kind, string>> = {
+  topOut: "survive", tanked: "survive",
+  payoff: "spike", moreAttack: "spike", smallClear: "spike", brokeB2b: "spike",
+  wastedT: "flat", hole: "flat", noFit: "flat",
+  buriedHole: "dig",
+};
+
+/** Times per 100 pieces; `before` is null when too few were checked then. */
+export type LeakTrend = { kind: Kind; now: number; before: number | null };
+export type LeakReport = {
+  /** Pieces checked in the last 7 days, and in the 3 weeks before. */
+  judged: number;
+  earlier: number;
+  /** Most common first; empty until enough pieces were checked. */
+  leaks: LeakTrend[];
+};
+
+export function leakReport({ entries }: CoachHistory, now: number): LeakReport {
+  const recent = entries.filter((e) => e.at > now - 7 * DAY);
+  const older = entries.filter((e) => e.at > now - 28 * DAY && e.at <= now - 7 * DAY);
+  const pieces = (list: HistoryEntry[]) => list.reduce((sum, e) => sum + e.judged, 0);
+  const [judged, earlier] = [pieces(recent), pieces(older)];
+  if (judged < ENOUGH) return { judged, earlier, leaks: [] };
+  const rate = (list: HistoryEntry[], kind: Kind) =>
+    (list.reduce((sum, e) => sum + (e.leaks[kind] ?? 0), 0) * 100) / pieces(list);
+  const leaks = KINDS.filter((kind) => kind in SKILL_FOR)
+    .map((kind) => ({ kind, now: rate(recent, kind), before: earlier < ENOUGH ? null : rate(older, kind) }))
+    .filter((l) => l.now > 0 || l.before)
+    .sort((a, b) => b.now - a.now || (b.before ?? 0) - (a.before ?? 0));
+  return { judged, earlier, leaks };
+}
+
+const rateText = (n: number) => (n > 0 && n < 0.05 ? "under 0.1" : `${Math.round(n * 10) / 10}`);
+
+export const leakText = ({ kind, now, before }: LeakTrend) =>
+  `${FACT_LABELS[kind]}: ${rateText(now)} per 100 pieces${before === null ? "" : `, ${rateText(before)} before`}`;
+
+/**
+ * The most common leak now and where to train it: the skill's current level, or
+ * its last drill once only the match is left, since a match trains everything.
+ */
+export function suggestion(
+  { leaks: [worst] }: LeakReport, rank: Rank, progress: Progress,
+): { kind: Kind; skill: Skill; start: Start } | null {
+  if (!worst?.now) return null;
+  const skill = skillsFor(rank).find((s) => s.id === SKILL_FOR[worst.kind]);
+  if (!skill) return null;
+  const drills = skill.levels.filter(({ start }) => start.kind !== "drill" || start.id !== "spar");
+  const level = drills[Math.min(skillStatus(skill, progress).current, drills.length - 1)];
+  return { kind: worst.kind, skill, start: startFor(level, progress) };
+}
