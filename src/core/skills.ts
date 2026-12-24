@@ -290,3 +290,15 @@ export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Ra
   }
   return worst;
 }
+
+/**
+ * Where to train a skill: its current level, or its last drill once only the
+ * match is left, since a match trains everything.
+ */
+export function trainSkill(id: string, rank: Rank, progress: Progress): { skill: Skill; start: Start } | null {
+  const skill = skillsFor(rank).find((s) => s.id === id);
+  if (!skill) return null;
+  const drills = skill.levels.filter(({ start }) => start.kind !== "drill" || start.id !== "spar");
+  const level = drills[Math.min(skillStatus(skill, progress).current, drills.length - 1)];
+  return { skill, start: startFor(level, progress) };
+}
