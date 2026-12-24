@@ -182,10 +182,10 @@ describe("reading a replay file", () => {
 });
 
 describe("which games the coach can judge", () => {
-  const options = (text: string, more: Record<string, unknown>) => {
+  const options = (text: string, more: Record<string, unknown>, playedAt = "") => {
     const { mode, players } = file(text);
     const [game] = players[0].games;
-    return playable({ ...game, options: { ...game.options, ...more } }, mode);
+    return playable({ ...game, options: { ...game.options, ...more } }, { mode, playedAt });
   };
 
   it("takes TETRA LEAGUE and 40 lines", () => {
@@ -234,6 +234,13 @@ describe("which games the coach can judge", () => {
       "gincrease", "gmargin", "garbageincrease", "garbagemargin", "spinbonuses", "allow180", "hasgarbage", "nolockout",
     ];
     for (const rule of said) expect(options(MATCH, { [rule]: undefined }), rule).toMatch(/other rules/);
+  });
+
+  it("turns down a match from before garbage worked as it does now", () => {
+    expect(options(MATCH, {}, "2025-05-06T18:59:59.000Z")).toMatch(/older rules/);
+    expect(options(MATCH, {}, "2025-05-06T19:00:00.000Z")).toBeNull();
+    // Nobody attacks in a solo run.
+    expect(options(SOLO, {}, "2025-01-01T00:00:00.000Z")).toBeNull();
   });
 
   it("takes a solo run only when it ends at a number of lines", () => {
