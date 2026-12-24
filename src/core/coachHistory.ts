@@ -193,8 +193,13 @@ export function recentPlay(history: CoachHistory, now: number): { matches: numbe
 
 type Rounds = { won: number; lost: number };
 export type FoeReport = { matches: number; diggers: Rounds & { matches: number }; others: Rounds };
-/** `soon` are those rounds against them that were over by piece 35. */
-export type EarlyReport = { matches: number; them: Rounds & { matches: number }; soon: Rounds; others: Rounds };
+/** `soon` are those rounds against them that were over by piece 35, and how many may have been. */
+export type EarlyReport = {
+  matches: number;
+  them: Rounds & { matches: number };
+  soon: Rounds & { unsure: number };
+  others: Rounds;
+};
 
 const sum = (list: readonly Rounds[]): Rounds => ({
   won: list.reduce((n, r) => n + r.won, 0),
@@ -216,7 +221,9 @@ export function againstDiggers(history: CoachHistory, now: number, rank: Rank): 
 /** The same for players who strike early for this rank. */
 export function againstEarly(history: CoachHistory, now: number, rank: Rank): EarlyReport {
   const { matches, them, others } = apart(history, now, isStartKnown, (f) => strikesEarly(f, rank));
-  return { matches, them: { matches: them.length, ...sum(them) }, soon: sum(them.map((f) => f.early!)), others };
+  const starts = them.map((f) => f.early!);
+  const unsure = starts.reduce((n, s) => n + s.unsure, 0);
+  return { matches, them: { matches: them.length, ...sum(them) }, soon: { ...sum(starts), unsure }, others };
 }
 
 export function leakReport(history: CoachHistory, now: number): LeakReport {

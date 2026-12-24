@@ -21,8 +21,11 @@ const record = ({ won, lost }: Rounds) => `${won} of ${won + lost}`;
 const known = ({ won, lost }: Rounds) => won + lost > 0;
 const losing = ({ won, lost }: Rounds) => lost > won;
 /** Rounds that were over early, as part of all. */
-const soonOver = (soon: Rounds) =>
-  known(soon) ? `${soon.won} of the ${soon.won + soon.lost} that ended by piece ${SOON_OVER}` : `none ended by piece ${SOON_OVER}`;
+function soonOver(soon: Rounds & { unsure: number }) {
+  const ended = `ended by piece ${SOON_OVER}`;
+  if (known(soon)) return `${soon.won} of the ${soon.won + soon.lost} ${soon.unsure ? "known to have" : "that"} ${ended}`;
+  return `none ${soon.unsure ? "is known to have " : ""}${ended}`;
+}
 
 function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart"> & {
   kind: keyof typeof KINDS;

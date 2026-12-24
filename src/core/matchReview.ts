@@ -47,18 +47,21 @@ function reviewRound(game: ReplayGame, file: ReplayFile): RoundReview {
 
 /** Plays the opponent's rounds again to see how each started; null when there is nothing to see. */
 function earlyOf(rounds: readonly RoundReview[], file: ReplayFile, player: ReplayPlayer): Early | null {
-  const early: Early = { attack: 0, rounds: 0, won: 0, lost: 0 };
-  for (const game of file.players.find((p) => p !== player)!.games) {
-    const mine = rounds.find((r) => r.round === game.round + 1);
-    const theirs = playGame(game, file);
-    if (!mine || "error" in mine || "error" in theirs) continue;
-    const { turns } = theirs;
+  const early: Early = { attack: 0, rounds: 0, won: 0, lost: 0, unsure: 0 };
+  const { games } = file.players.find((p) => p !== player)!;
+  for (const mine of rounds) {
+    const game = games.find((g) => g.round + 1 === mine.round);
+    const played = game && playGame(game, file);
+    const theirs = played && "turns" in played ? played.turns : null;
     // A round that was over sooner says nothing of how they start.
-    if (turns.length >= EARLY_PIECES / 2) {
+    if (theirs && theirs.length >= EARLY_PIECES / 2) {
       early.rounds++;
-      early.attack += turns.slice(0, EARLY_PIECES).reduce((sum, { placement }) => sum + placement.attack, 0);
+      early.attack += theirs.slice(0, EARLY_PIECES).reduce((sum, { placement }) => sum + placement.attack, 0);
     }
-    if (mine.won !== null && Math.min(turns.length, mine.facing.length) <= SOON_OVER) early[mine.won ? "won" : "lost"]++;
+    if (mine.won === null) continue;
+    const pieces = [...("facing" in mine ? [mine.facing.length] : []), ...(theirs ? [theirs.length] : [])];
+    if (pieces.some((n) => n <= SOON_OVER)) early[mine.won ? "won" : "lost"]++;
+    else if (pieces.length < 2) early.unsure++;
   }
   return early.rounds ? early : null;
 }

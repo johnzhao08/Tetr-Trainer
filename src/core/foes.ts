@@ -2,14 +2,14 @@
 import type { Rank } from "./curriculum";
 import type { ReplayFile, ReplayPlayer } from "./replayFile";
 
-/** The start of the rounds, from those that could be played again. */
 export type Early = {
   /** Lines of attack they made in their first `EARLY_PIECES` pieces, over so many rounds. */
   attack: number;
   rounds: number;
-  /** Your rounds in which one of you placed no more than `SOON_OVER`. */
+  /** Your rounds in which one of you placed no more than `SOON_OVER`, and those where that is not known. */
   won: number;
   lost: number;
+  unsure: number;
 };
 export const EARLY_PIECES = 28;
 export const SOON_OVER = 35;
@@ -79,10 +79,11 @@ export function parseFoe(value: unknown): Foe | null {
   const { attack, dug, won, lost, early } = (value ?? {}) as Record<string, unknown>;
   if (!isCount(attack) || !isCount(dug) || !isCount(won) || !isCount(lost)) return null;
   const start = parseEarly(early);
-  return { attack, dug, won, lost, ...(start && { early: start }) };
+  return { attack, dug, won, lost, ...(start && start.won <= won && start.lost <= lost && { early: start }) };
 }
 
 function parseEarly(value: unknown): Early | null {
-  const { attack, rounds, won, lost } = (value ?? {}) as Record<string, unknown>;
-  return isCount(attack) && isCount(rounds) && isCount(won) && isCount(lost) ? { attack, rounds, won, lost } : null;
+  const { attack, rounds, won, lost, unsure } = (value ?? {}) as Record<string, unknown>;
+  if (!isCount(attack) || !isCount(rounds) || !isCount(won) || !isCount(lost) || !isCount(unsure)) return null;
+  return { attack, rounds, won, lost, unsure };
 }
