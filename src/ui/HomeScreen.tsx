@@ -152,7 +152,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="side-track"
                   title="Side track: openers"
-                  blurb="Openers are optional and matter less than midgame play. Learn them after your skills feel comfortable."
+                  blurb="Openers of your own are optional and matter less than midgame play. Learn them after your skills feel comfortable. To recognize somebody else's, see Openers to expect."
                   modules={SIDE_TRACK}
                   onOpen={onOpen}
                 />

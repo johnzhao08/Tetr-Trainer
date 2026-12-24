@@ -166,6 +166,7 @@ export default function App() {
         item={view.item}
         settings={settings}
         onHome={goHome}
+        onStart={start}
       />
     );
   const settingsDialog = settingsOpen && (

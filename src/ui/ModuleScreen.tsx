@@ -1,8 +1,10 @@
 import type { ReactElement } from "react";
 import type { Settings } from "../core/settings";
+import type { Start } from "../core/skills";
 import { FinesseScreen } from "./FinesseScreen";
 import { OPENERS } from "../core/openers";
 import { SCENARIO_MODULES } from "../core/scenarios";
+import { OpenerCardsScreen } from "./OpenerCardsScreen";
 import { OpenerScreen } from "./OpenerScreen";
 import { ScenarioScreen } from "./ScenarioScreen";
 import { TSpinDrillScreen } from "./TSpinDrillScreen";
@@ -10,6 +12,8 @@ import { TSpinDrillScreen } from "./TSpinDrillScreen";
 export type ModuleScreenProps = {
   settings: Settings;
   onHome: (settings?: Settings) => void;
+  /** Leaves for a drill (opener cards). */
+  onStart: (start: Start, settings?: Settings) => void;
   /** A due review item to start right away (opener modules). */
   item?: string;
 };
@@ -27,6 +31,7 @@ export const READY_SCREENS: Record<
       {...props}
     />
   ),
+  "opener-cards": (props) => <OpenerCardsScreen {...props} />,
   ...Object.fromEntries(
     Object.entries(SCENARIO_MODULES).map(([id, module]) => [
       id,
@@ -45,7 +50,8 @@ export function ModuleScreen({
   id,
   settings,
   onHome,
+  onStart,
   item,
 }: ModuleScreenProps & { id: string }) {
-  return READY_SCREENS[id]?.({ settings, onHome, item }) ?? null;
+  return READY_SCREENS[id]?.({ settings, onHome, onStart, item }) ?? null;
 }

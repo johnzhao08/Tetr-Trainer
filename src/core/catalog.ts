@@ -1,6 +1,7 @@
 // Optional modules that sit beside the staged drills. The openers are a side
 // track; the T-spin and finesse modules are reference and warm-up material.
 
+import { OPENER_CARDS } from "./openerCards";
 import { DT_GUIDE, TKI_GUIDE } from "./scenarios";
 
 // Previews of the Hard Drop opener guides are the guides themselves (grey
@@ -47,6 +48,13 @@ export const SIDE_TRACK: readonly ModuleInfo[] = [
     skills: ["Openers", "Perfect clears"],
     note: "All clears send 5 lines in Season 2, so this is low priority.",
     preview: ["LLL*****SS", "LOO****SST", "JOO***ZZTT", "JJJ****ZZT"],
+  },
+  {
+    id: "opener-cards",
+    title: "Openers to expect",
+    summary: "What T-spin openers look like on the other board, and when each attack comes.",
+    skills: ["Openers", "Defense"],
+    preview: OPENER_CARDS[0].steps[0].rows,
   },
 ];
 
