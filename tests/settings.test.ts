@@ -192,3 +192,24 @@ describe("metronome settings", () => {
     expect(defaultSettings().metronome.pps).toBe(1.5);
   });
 });
+
+describe("sound settings", () => {
+  it("defaults to a quiet volume for settings saved before there were sounds", () => {
+    const { sounds, ...legacy } = defaultSettings();
+    expect(sounds).toEqual({ muted: false, volume: 40 });
+    const loaded = loadSettings(storage(JSON.stringify({ ...legacy, das: 90 })));
+    expect(loaded).toEqual({ ...defaultSettings(), das: 90 });
+  });
+
+  it("clamps, rounds and rejects invalid values, and round-trips", () => {
+    const sounds = (value: unknown) => normalizeSettings({ sounds: value }).sounds;
+    expect(sounds({ muted: true, volume: 250 })).toEqual({ muted: true, volume: 100 });
+    expect(sounds({ volume: -3 }).volume).toBe(0);
+    expect(sounds({ volume: 33.4 }).volume).toBe(33);
+    for (const bad of [null, "on", [], { muted: "yes", volume: NaN }])
+      expect(sounds(bad)).toEqual(defaultSettings().sounds);
+    const store = storage();
+    saveSettings(store, { ...defaultSettings(), sounds: { muted: true, volume: 70 } });
+    expect(loadSettings(store).sounds).toEqual({ muted: true, volume: 70 });
+  });
+});

@@ -1337,6 +1337,8 @@ kbd {
 .pace-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .pace-chart figcaption { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; margin-top: 4px; }
 .setting-row input[type="range"] { width: 140px; }
+.number-control input[type="range"] { padding: 0; }
+.number-control output { min-width: 24px; text-align: right; font-size: 11px; color: var(--muted); }
 
 /* Shared surfaces: browser defaults themed from the palette. */
 body {

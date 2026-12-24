@@ -27,6 +27,12 @@ it("shows each leak next to before, and one drill for the worst", () => {
   expect(out).toContain("Start Dig and send back");
 });
 
+it("gives a tip that also works in a drill without hold", () => {
+  const out = show(entry(1, 100, { wastedT: 9 }));
+  expect(out).toContain("Make a spin slot before the T comes");
+  expect(out).not.toContain("Hold the T");
+});
+
 it("says what is missing for a comparison", () => {
   const out = show(entry(1, 100, { hole: 2 }));
   expect(out).toContain("Gaps buried under blocks: 2 per 100 pieces<");
