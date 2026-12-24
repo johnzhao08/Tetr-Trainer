@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CoachEntry, CoachLog } from "../src/core/coachLog";
 import type { Totals } from "../src/core/coachSummary";
 import { addUp, MatchReview } from "../src/core/matchReview";
-import { addPlay } from "../src/core/situations";
+import { addPlay, noPlay } from "../src/core/situations";
 import type { Verdict } from "../src/core/verdict";
 import { MATCH as file, SOLO, threeRounds } from "./support/replays";
 
@@ -42,6 +42,8 @@ describe("how it was played", () => {
     expect(total).toEqual(addPlay([first!, third!]));
     // 35 pieces a round, but for the first one.
     expect(Object.values(total).reduce((n, { pieces }) => n + pieces, 0)).toBe(68);
+    // 40 lines are played another way than a match.
+    expect(new MatchReview(SOLO, SOLO.players[0]).play()).toEqual(noPlay());
   });
 });
 

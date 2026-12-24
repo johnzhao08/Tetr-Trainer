@@ -8,6 +8,8 @@ import type { DrillRun } from "./drillRun";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
 import type { ReplayFile } from "./replayFile";
+import { addPlay, noPlay, parsePlay, SITUATIONS } from "./situations";
+import type { PlayTotals } from "./situations";
 import { trainSkill } from "./skills";
 import type { Skill, Start } from "./skills";
 import type { Fact } from "./verdict";
@@ -34,6 +36,8 @@ export type HistoryEntry = {
   asGood: number;
   leaks: Partial<Record<Kind, number>>;
   attackMissed: number;
+  /** Speed, finesse and attack in the rounds of a match. */
+  play?: PlayTotals;
 };
 export type CoachHistory = { version: 1; entries: HistoryEntry[] };
 
@@ -72,7 +76,8 @@ function parseEntry(value: unknown): HistoryEntry | null {
     if (!isCount(count) || count > judged) return null;
     leaks[kind] = count;
   }
-  return { id, at, source, judged, asGood, leaks, attackMissed };
+  const play = parsePlay(value.play);
+  return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }) };
 }
 
 /** Null when this is no coach history. Damaged entries are left out. */
@@ -130,10 +135,19 @@ export function replayId({ playedAt, players }: ReplayFile) {
   return `replay-${when}-${Math.min(...seeds)}`;
 }
 
-/** A whole replay, on the day it was played; one without a date counts as played now. */
-export function replayReview(total: Totals, file: ReplayFile, now: number): HistoryEntry | null {
+/**
+ * A whole replay, on the day it was played; one without a date counts as played
+ * now. `play` is empty for a solo run, which is another game than a match.
+ */
+export function replayReview(
+  total: Totals, file: ReplayFile, now: number, play = noPlay(),
+): HistoryEntry | null {
   const played = Date.parse(file.playedAt);
-  return toEntry(total, { id: replayId(file), at: played < now ? played : now, source: { kind: "replay" } });
+  const entry = toEntry(total, { id: replayId(file), at: played < now ? played : now, source: { kind: "replay" } });
+  if (!entry || SITUATIONS.every((s) => !play[s].pieces)) return entry;
+  const whole = structuredClone(play);
+  for (const situation of SITUATIONS) whole[situation].ms = Math.round(whole[situation].ms);
+  return { ...entry, play: whole };
 }
 
 /** Null when the run does not count: read only in part, too short, or played with the best move shown. */
@@ -160,9 +174,19 @@ export type LeakReport = {
   leaks: LeakTrend[];
 };
 
-export function leakReport({ entries }: CoachHistory, now: number): LeakReport {
-  // A day of slack, since `now` may be older than the last run.
-  const recent = entries.filter((e) => e.at > now - 7 * DAY && e.at < now + DAY);
+/** The runs of the last `days`, with a day of slack, since `now` may be older than the last one. */
+const since = ({ entries }: CoachHistory, now: number, days: number) =>
+  entries.filter((e) => e.at > now - days * DAY && e.at < now + DAY);
+
+/** How the matches of the last 4 weeks were played. */
+export function recentPlay(history: CoachHistory, now: number): { matches: number; play: PlayTotals } {
+  const plays = since(history, now, 28).flatMap(({ play }) => (play ? [play] : []));
+  return { matches: plays.length, play: addPlay(plays) };
+}
+
+export function leakReport(history: CoachHistory, now: number): LeakReport {
+  const { entries } = history;
+  const recent = since(history, now, 7);
   const older = entries.filter((e) => e.at > now - 28 * DAY && e.at <= now - 7 * DAY);
   const pieces = (list: HistoryEntry[]) => list.reduce((sum, e) => sum + e.judged, 0);
   const [judged, earlier] = [pieces(recent), pieces(older)];

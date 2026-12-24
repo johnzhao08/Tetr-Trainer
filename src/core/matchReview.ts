@@ -4,8 +4,6 @@
 import { CoachLog } from "./coachLog";
 import type { CoachEntry } from "./coachLog";
 import { summarize } from "./coachSummary";
-import { estimateRank } from "./curriculum";
-import type { Rank } from "./curriculum";
 import type { Totals } from "./coachSummary";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
@@ -80,21 +78,8 @@ export class MatchReview {
     return { done: entries.filter((e) => e.verdict !== undefined).length, total: entries.length };
   }
 
-  /** How fast and how cleanly it was played, over all rounds that could be read. */
-  play = () => addPlay(this.rounds.flatMap((r) => ("play" in r ? [r.play] : [])));
-
-  /** The rank whose average speed and attack are closest to this match. */
-  rank(): Rank {
-    let [pieces, minutes, attack] = [0, 0, 0];
-    for (const round of this.rounds) {
-      if ("error" in round || !round.pps) continue;
-      const took = round.log.entries.length / round.pps / 60;
-      pieces += round.log.entries.length;
-      minutes += took;
-      attack += round.apm * took;
-    }
-    return estimateRank({ pps: pieces / minutes / 60, app: attack / pieces });
-  }
+  /** How fast and how cleanly it was played, over all rounds that could be read; nothing for a solo run. */
+  play = () => addPlay(this.rounds.flatMap((r) => ("play" in r && r.won !== null ? [r.play] : [])));
 
   /** A finished solo run of 40 lines: its time, and its share of pieces without an extra key. */
   sprint(): { ms: number; clean: number } | null {
