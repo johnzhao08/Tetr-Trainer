@@ -14,9 +14,10 @@ import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
 import { HomeTabs } from "./HomeTabs";
 import type { HomeTab } from "./HomeTabs";
+import { LeaksSection } from "./LeaksSection";
 import { LevelCard } from "./LevelCard";
 import { ModuleCard } from "./ModuleCard";
-import { readPlayer, readProgress, readPuzzles, readTraining } from "./progressStorage";
+import { readCoachHistory, readPlayer, readProgress, readPuzzles, readTraining } from "./progressStorage";
 import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
@@ -114,6 +115,13 @@ export function HomeScreen({
                   onReviewOpener={onReviewOpener}
                 />
                 <LevelCard progress={progress} />
+                <LeaksSection
+                  history={readCoachHistory()}
+                  progress={progress}
+                  rank={chosenRank(player, progress)}
+                  now={now}
+                  onStart={onStart}
+                />
                 <TrendsSection progress={progress} />
               </>
             )}
