@@ -102,14 +102,14 @@ const DEEP = { width: 24, moves: 24 };
 const WIDE = 200;
 const { base } = DEFAULT_WEIGHTS;
 /**
- * The search plays to win a match, so in a run that is over once the garbage or
- * every gap is gone, that has to count for more. Playing its plans then took 9
- * pieces instead of 18 on 60 real match boards, 19 instead of 49 for ten rows
- * of cheese and 5.5 instead of 7.4 to repair a stack.
+ * The search plays to win a match, so in a run about the garbage or the gaps
+ * those have to count for more. Playing its plans then took 9 pieces instead of
+ * 18 to dig 60 real match boards, 19 instead of 49 for ten rows of cheese and
+ * 5.5 instead of 7.4 to repair a stack. It left 2.6 new gaps in 100 pieces, not 5.1.
  */
 const DIG_WEIGHTS: Weights = { ...DEFAULT_WEIGHTS,
   base: { ...base, garbageRows: base.garbageRows + 4, overHole: base.overHole - 0.5 } };
-const REPAIR_WEIGHTS: Weights = { ...DEFAULT_WEIGHTS, base: { ...base, holes: base.holes - 2 } };
+const GAP_WEIGHTS: Weights = { ...DEFAULT_WEIGHTS, base: { ...base, holes: base.holes - 2 } };
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
@@ -614,7 +614,8 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   const { ends } = state;
   // Every piece can add one to the chain, so past this the longest one stands.
   state.keepChain = ends?.scores === "chain" && state.b2b + left > (ends.longest ?? 0);
-  const weights = ends?.garbage ? DIG_WEIGHTS : ends?.clean ? REPAIR_WEIGHTS : DEFAULT_WEIGHTS;
+  const gapless = ends?.clean || ends?.scores === "holes" || ends?.scores === "lasting";
+  const weights = ends?.garbage ? DIG_WEIGHTS : gapless ? GAP_WEIGHTS : DEFAULT_WEIGHTS;
   const within = { weights, ...opts, depth };
   if (!ends || ends.scores) return { state, opts: within };
   if (hasGoal(ends)) state.reached = (board, lines, pieces) =>
