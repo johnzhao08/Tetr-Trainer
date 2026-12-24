@@ -9,6 +9,7 @@ import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import { SCORED_FIRST } from "./playerView";
 import type { RunEnd } from "./playerView";
 import { playStats } from "./playStats";
 import type { MetricId, SessionRecord } from "./progress";
@@ -76,8 +77,7 @@ const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
   b2bBreaks: "rules",
   cancelled: "cancel",
   tsdRate: "tsd",
-  // About the first 7 pieces only, and the drill has more than that.
-  attack7: "other",
+  attack7: "first",
   digEfficiency: "other",
   finesse: "other",
 };
@@ -388,7 +388,7 @@ export class DrillSession {
         (pieces * DIG_PER_PIECE);
     }
     if (this.start) {
-      out.attack7 = log.slice(0, 7).reduce((sum, p) => sum + p.attack, 0);
+      out.attack7 = log.slice(0, SCORED_FIRST).reduce((sum, p) => sum + p.attack, 0);
       // A survive start has no piece count: its attack covers 7 pieces only.
       if (this.start.pieces !== undefined && pieces > 0) {
         // Topping out early is not finishing in few pieces.

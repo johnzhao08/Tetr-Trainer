@@ -83,6 +83,15 @@ describe("weeklyTrend", () => {
   });
 });
 
+it("leaves out a week of which only the best run is still there", () => {
+  // Fast in the first week, then 40 slower runs in the next one.
+  let p = add(emptyProgress(), "sprint-40", "2026-11-24T10:00:00Z", { pps: 2, app: 0.5, timeMs: 50_000 });
+  for (let i = 0; i < MAX_PER_DRILL; i++)
+    p = add(p, "sprint-40", "2026-12-02T10:00:00Z", { pps: 1, app: 0.3, timeMs: 100_000 }, i);
+  expect(p.sessions).toHaveLength(MAX_PER_DRILL + 1);
+  expect(trendSeries(p).drills.map((x) => [x.week, x.count])).toEqual([["2026-W49", MAX_PER_DRILL]]);
+});
+
 describe("freeplayRecord", () => {
   const game = (pieces: number) => ({
     seed: 7,

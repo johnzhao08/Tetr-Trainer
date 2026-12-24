@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RANK_BENCHMARKS } from "../src/core/curriculum";
 import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
@@ -11,6 +11,7 @@ import { activeSkills, keepPasses, skillsFor, skillStatus, weakestArea } from ".
 import type { Skill, SkillLevel } from "../src/core/skills";
 import { defaultSettings } from "../src/core/settings";
 import { TIERS } from "../src/core/spinVision";
+import { readProgress } from "../src/ui/progressStorage";
 
 const ranks = RANK_BENCHMARKS.map((r) => r.rank);
 const skill = (id: string, rank: Rank = "B") => skillsFor(rank).find((s) => s.id === id)!;
@@ -180,6 +181,21 @@ describe("skill status", () => {
     // Goals that are the same at every rank stay passed at every rank.
     const won = played(45, played(1, emptyProgress(), "spar", { win: 1 }), "spar", { win: 0 }, false);
     for (const rank of ranks) expect(skillStatus(skill("match", rank), won).current).toBe(1);
+  });
+  it("writes down the passes of runs that were saved without them", () => {
+    // As from an older version or backup: three clean runs, then as many as there is room for.
+    const bare = times(MAX_PER_DRILL - 3, flat1(emptyProgress()), "flat-stack", { lastingHoles: 5, wastedT: 1 });
+    expect([bare.passes, skillStatus(skill("flat"), bare).levels[0].passed]).toEqual([undefined, true]);
+    const data = new Map([[PROGRESS_KEY, exportProgress(bare)]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v) });
+    const flat = (p: Progress) => skillStatus(skill("flat"), p).levels[0].passed;
+    // The next run pushes the first clean one out.
+    const next = { drillId: "flat-stack", durationMs: 1, completed: true, metrics: { lastingHoles: 5, wastedT: 1 } };
+    expect(flat(recordSession(readProgress(), { ...next, id: "n", endedAt: ++at }))).toBe(true);
+    const run = createRun(findDrill("flat-stack")!.drill, 1, defaultSettings());
+    expect(flat(finishRun(localStorage, run, "m", ++at).progress)).toBe(true);
+    vi.unstubAllGlobals();
   });
   it("forgets a pass when its run is replaced", () => {
     const four = played(4, emptyProgress(), "match-dig", { vsPro: 1.4 });

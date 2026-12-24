@@ -5,9 +5,13 @@ import type { Piece, Tetromino } from "../src/core/board";
 import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";
 import { DrillSession } from "../src/core/drillSession";
+import { lockFast, toFast } from "../src/core/fastBoard";
+import { fastMoves } from "../src/core/fastMoves";
+import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
 import { Game } from "../src/core/game";
 import type { Placement } from "../src/core/game";
 import { FLAT_RAMP } from "../src/core/incoming";
+import { STARTS } from "../src/core/matchStarts";
 import { toSearch } from "../src/core/playerView";
 import type { PlayerView } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
@@ -129,7 +133,7 @@ it("counts nothing after the move that reaches the goal", () => {
   const rows = ["JJJJJJJJJ.", "XXXXXXXXX."];
   const get = (over: Partial<PlayerView>) => facts(none, first(well, 2), rows, over);
   expect(get({})[0]).toBe("payoff");
-  expect(get({ ends: { lines: 4 } })[0]).toBe("payoff");
+  expect(get({ ends: { lines: 4 } })).not.toContain("finish");
   expect(get({ ends: { lines: 2 } })).toEqual(["finish"]);
   expect(get({ ends: { garbage: true } })).toEqual(["finish"]);
   // Rows a dig drill still pushes in, and garbage on its way, keep it going.
@@ -245,8 +249,7 @@ it("still counts what the drill is scored on at the very end", () => {
   };
   expect(["clean-100", "flat-stack", "b2b-chain", "tsd-hunt", "cheese-clean", "app-100", "cancel-or-send"].map(scores))
     .toEqual(["holes", "lasting", "chain", "tsd", "other", undefined, "cancel"]);
-  // Only the first 7 of its 14 pieces are measured.
-  expect(scores("match-survive")).toBe("other");
+  expect(scores("match-survive")).toBe("first");
 });
 
 it("blames no new gap that comes too late to be a lasting one", () => {
@@ -290,8 +293,9 @@ it("never advises ending a long chain where the longest chain is the score", () 
     judge(view(rows, { current: "I", hold: "T", queue: [..."OLSTO"] as Tetromino[], b2b: 13,
       pieces: 92, lockedAt: 46500, ends }), mine, 500)!;
   const cashes = ({ best }: { best: Line }) => best.moves.some((m) => m.lines && m.b2b < 0);
+  // My I keeps the chain, so its Surge is not missed either way.
   const plain = v({ pieces: 58 });
-  expect([cashes(plain), plain.facts.map((f) => f.kind)]).toEqual([true, ["payoff"]]);
+  expect([cashes(plain), plain.facts]).toEqual([true, []]);
   const goal = { pieces: 58, scores: "chain", longest: 13 } as const;
   expect(cashes(v(goal))).toBe(false);
   expect(v(goal).facts.map((f) => f.kind)).not.toContain("payoff");
@@ -390,7 +394,6 @@ it("does not blame the move that finishes the run", () => {
       put(piece("J", 8, 0)), 500)!;
   const kinds = (v: ReturnType<typeof single>) => v.facts.map((f) => f.kind);
   expect(kinds(single())).toContain("smallClear");
-  expect(kinds(single({ lines: 9 }))).toContain("smallClear");
   expect(single({ lines: 1 })).toMatchObject({ loss: 0, facts: [] });
 });
 
@@ -429,4 +432,109 @@ it("shows a best move for the pieces the run still has", () => {
     if (JSON.stringify(bestFrom(view, 500)!.move) !== JSON.stringify(last)) changed++;
   }
   expect(changed).toBeGreaterThan(0);
+});
+
+const garbageIn = ({ moves }: Line) => moves.reduce((sum, m) => sum + m.garbage, 0);
+
+it("puts digging first where clearing the garbage is the goal", () => {
+  // The first piece of a real run of cheese-10. The L clears two garbage rows.
+  const rows = [...Array<string>(3).fill("XXXXXXX.XX"), ...Array<string>(2).fill("XXXXXXXXX."),
+    "X.XXXXXXXX", ...Array<string>(3).fill("XXXXXXXXX.")];
+  const { session, seen } = watch("cheese-10", undefined, 6);
+  session.tick(700);
+  expect(session.game.placeAt(piece("L", 7, 8, 3), false, null)).toBe(true);
+  const [{ view: real, placement }] = seen;
+  expect(real.board).toEqual(boardFromRows(rows));
+  // In a match a T-spin is worth more than those two rows, but not here.
+  const kindsOf = (view: PlayerView) => judge(view, placement, 700)!.facts.map((f) => f.kind);
+  expect(kindsOf({ ...real, ends: undefined, cheese: undefined })).toContain("smallClear");
+  expect(kindsOf(real)).toEqual([]);
+});
+
+it("plans for the goal of the run on boards from real matches", () => {
+  const plan = (kind: "dig" | "repair", i: number, ends?: PlayerView["ends"]) => {
+    const { rows, queue, hold, b2b, combo } = STARTS[kind][i];
+    const [current, ...next] = [...queue] as Tetromino[];
+    const seen = view(rows.split("/"), { current, hold, queue: next.slice(0, 5), b2b, combo, ends, pieces: 0 });
+    const [{ piece: first }] = fastMoves(toFast(seen.board), current);
+    return judge(seen, put(first), 500)!.best;
+  };
+  // Left to itself the search builds up for attack and clears no garbage at all.
+  for (const i of [4, 11, 14]) {
+    expect(garbageIn(plan("dig", i))).toBe(0);
+    expect(garbageIn(plan("dig", i, { garbage: true }))).toBeGreaterThan(4);
+  }
+  // These two stacks are free of gaps after four pieces.
+  for (const i of [4, 19]) expect(plan("repair", i, { clean: true }).moves).toHaveLength(4);
+});
+
+it("plans without gaps where gaps are the score", () => {
+  // From a run of clean-100. The best plan for a match ends with two gaps here.
+  const rows = ["I.........", "I........T", "I.......TT", "I.......ST", "OO......SS", "OO......IS", "JJ.ZZ...II",
+    "JLLLZZ..II", "JLL.SS..II", "LLLSS...ZI", "LLLJOO.ZZZ", "LSSJOO.ZZZ", "LLSSOO.JZI"];
+  const gapsAfter = (scores?: "holes" | "lasting") => {
+    const seen = view(rows, { current: "S", hold: "T", queue: ["T", "L", "I", "Z", "J"], b2b: 4,
+      pieces: 48, ends: { pieces: 52, scores } });
+    const spin = { ...put(piece("T", 6, 3, 2), true), spin: "full" as const };
+    const { moves } = judge(seen, spin, 700)!.best;
+    const end = moves.reduce((board, m) => lockFast(board, m.piece).board, toFast(seen.board));
+    return boardFeatures(end, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf("holes")];
+  };
+  expect([gapsAfter(), gapsAfter("holes"), gapsAfter("lasting")]).toEqual([2, 0, 0]);
+});
+
+it("counts attack in a run with a goal only when it gets there as soon", () => {
+  const rows = ["XXXXXXXXX.", "XXXXXXXXX."];
+  const clear = (garbage: number, attack = 0) => move(FLAT, { lines: 1, garbage, attack });
+  const [wait, digs, quad] = [move(FLAT), clear(1), clear(1, 5)];
+  const get = (mine: LineMove[], best: LineMove[], ends: PlayerView["ends"]) =>
+    facts(line(0, ...mine), line(3, ...best), rows, { ends });
+  const dig = { garbage: true } as const;
+  // The better plan clears the garbage as fast as mine, faster, or more slowly.
+  expect(get([wait, digs], [wait, quad], dig)).toEqual(["payoff"]);
+  expect(get([wait, wait, digs], [wait, quad], dig)).toEqual(["payoff"]);
+  expect(get([digs, wait], [wait, quad], dig)).toEqual([]);
+  expect(get([digs, wait], [wait, quad], {})).toEqual(["payoff", "smallClear"]);
+  // Less garbage in all is no better plan, whatever it sends.
+  expect(get([digs, digs], [wait, quad], dig)).toEqual([]);
+  // Lines and gaps are not cleared any faster by attack.
+  expect(get([wait, digs], [wait, quad], { lines: 30 })).toEqual([]);
+  expect(get([wait, digs], [wait, quad], { clean: true })).toEqual([]);
+  const [S, low] = [move(piece("S", 1, 2)), move(piece("I", 1, 2, 2))];
+  const next = move(piece("I", 5, 2, 2), { lines: 1, garbage: 1 });
+  for (const ends of [dig, { lines: 30 }] as const)
+    expect(get([S, next], [low, next], ends)).toEqual(["hole"]);
+});
+
+it("counts the attack of the first seven pieces where only that is the score", () => {
+  const { session, seen, drop } = watch("match-survive");
+  for (const pieces of [0, 6, 7]) {
+    session.game.state.pieces = pieces;
+    drop();
+  }
+  expect([0, 6, 7].map((i) => seen[i].view.ends)).toEqual([
+    { pieces: 14, scores: "first", first: 7 }, { pieces: 8, scores: "first", first: 1 },
+    { pieces: 7, scores: "other" }]);
+  // The last of the seven. My double lets the Surge go in time, the plan does not.
+  const rows = ["L.........", "L....OO...", "LL...OO.JJ", "IZZ..LSSJJ", "IZZZ.SSLLL",
+    ...Array<string>(11).fill("XX.XXXXXXX")];
+  const run = (ends: PlayerView["ends"]) => judge(view(rows, { current: "T", hold: "S", ends,
+    queue: ["I", "T", "Z", "S", "I"], b2b: 13, lockedAt: 4200, pieces: 6, openerPhase: 0 }),
+    put(piece("T", 4, 12, 3)), 600)!;
+  const early = (l: Line, n: number) => l.moves.slice(0, n).reduce((sum, m) => sum + m.attack, 0);
+  expect(early(run({}).best, 1)).toBeLessThan(early(run({}).mine, 1));
+  expect(run({ pieces: 8, scores: "first", first: 1 }).facts).toEqual([]);
+  // A plan that sends no more within them has no attack to show for it.
+  const quad = move(FLAT, { lines: 4, attack: 5 });
+  const late = (first: number) => facts(line(0, move(FLAT), move(FLAT)), line(3, move(FLAT), quad),
+    [], { ends: { pieces: 14, scores: "first", first } });
+  expect([late(2), late(1)]).toEqual([["payoff"], []]);
+});
+
+it("finds nothing to lose in the move that ends the run", () => {
+  // The last row of clean cheese, which also ends a chain of 5.
+  const seen = view(["XXXXXXXXX."], { current: "I", hold: "O", b2b: 5,
+    queue: ["T", "J", "L", "S", "Z"], cheese: { rows: 9, left: 0 },
+    ends: { garbage: true, scores: "other" } });
+  expect(judge(seen, put(piece("I", 8, 1, 1)), 500)).toMatchObject({ loss: 0, facts: [] });
 });

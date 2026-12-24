@@ -412,13 +412,13 @@ it("calls no attack missed when my plan makes more in all", () => {
 });
 
 it("knows when my plan only puts an attack off", () => {
-  // A real match-survive position: my J releases the same Surge two pieces later.
+  // A real match-survive position: my J releases the same Surge two pieces later,
+  // so it missed nothing.
   const seen = view([".J........", ".J.I......", "JJZI......", "IZZI.SSZZ.", "IZ.ISSOOZZ",
     "ILLL..OO.I", "OOSS....JI", ...Array<string>(3).fill("XX.XXXXXXX"), ...Array<string>(6).fill("XXXXXXX.XX")],
   { current: "J", hold: "O", queue: ["L", "I", "T", "Z", "O"], b2b: 6, lockedAt: 600, openerPhase: 0 });
   const v = judge(seen, put(piece("J", 7, 13)), 600)!;
-  expect(v.facts).toEqual([{ kind: "payoff", at: 1, attack: 7, mine: 0 }]);
-  expect(v.missed).toBe(0);
+  expect([v.facts, v.missed]).toEqual([[], 0]);
 });
 
 it("reports extra holes", () => {
@@ -487,6 +487,17 @@ it("looks for clean spots after the garbage has risen", () => {
   const first = ({ score, moves }: Line) => line(score, moves[0]);
   expect(factsFor(toSearch(input, 500), first(v.mine), first(v.best)))
     .toEqual([{ kind: "noFit", types: ["J", "L"] }]);
+});
+
+it("names no homeless pieces while new garbage may give them a spot", () => {
+  // One line rises under an open column. With its hole there a Z fits cleanly.
+  const rows = [".........I", ".........I", "...SS....I", "..SSL..ZZI", "..LLL...ZZ"];
+  const input = view(rows, { current: "O", hold: "J", queue: ["T", "T", "S", "O", "J"],
+    openerPhase: 0, incoming: [{ lines: 1, readyAt: 0 }] });
+  expect(judge(input, put(piece("O", 3, 3)), 500)!.facts).toEqual([]);
+  const stands = (tanked: number) =>
+    kinds(line(0, move(LEFT_I, { tanked })), line(2, move(FLAT_I, { tanked })));
+  expect([stands(0), stands(1)]).toEqual([["noFit"], []]);
 });
 
 it("reports more attack only when nothing else explains the loss", () => {
@@ -617,6 +628,50 @@ it("calls no attack missed that my move reaches as well", () => {
   expect(v.loss).toBeLessThan(0.1);
 });
 
+const G = (n: number, row: string) => Array<string>(n).fill(row);
+it.each([
+  ["a quad on the same piece", ["........S.", "......OOSS", "S.....OOSS", "SS.....TSS", "IS.....TTS", "ITLL...TLL", "ITTL.ZJOOL", "IZZ.ZJJLLL", "IZZ.S.JLOO", ...G(9, "XXXXX.XXXX")],
+    { current: "L", hold: "I", queue: [..."ITJZO"], pieces: 3 }, put(piece("L", 5, 12))],
+  ["a Surge on the next piece", ["........SS", ".......SSL", ".......LLL", ".......OOI", ".T.....OOI", "TTT....OOI", "S..Z...OOI", "SSZZ...SLL", "JSZ....SSL"],
+    { current: "J", hold: "Z", queue: [..."TOJZL"], b2b: 15 }, put(piece("Z", 8, 10, 2), true)],
+  ["a Surge one piece later", [...G(4, ".........I"), ...G(2, ".......JOO"), "...S..JJLJ", "..SSS.LLLJ", "I.SSS.OOJJ", "IJ.S..OOSS", "IOOLS.ZZZI"],
+    { current: "L", hold: "Z", queue: [..."ITZOL"], b2b: 7 }, put(piece("Z", 1, 4, 1), true)],
+] as [string, string[], Partial<PlayerView>, Placement][])(
+  "calls no attack missed when my move still gets %s", (_, rows, over, placement) => {
+    const v = judge(view(rows, { lockedAt: 20000, openerPhase: 0, ...over }), placement, 500)!;
+    expect(v.loss).toBeGreaterThan(1);
+    expect(v.facts.map((f) => f.kind)).not.toContain("payoff");
+  });
+
+it("calls no Surge missed while my plan keeps the chain for it", () => {
+  const surge = { lines: 1, attack: 8, surge: 8 };
+  const best = line(3, move(FLAT_I, surge), move(O));
+  const plan = (...later: LineMove[]) =>
+    kinds(line(0, move(FLAT_I), move(O), ...later), best, [], { b2b: 8 });
+  // It is still loaded at the end, or comes out later on.
+  expect(plan(move(FLAT_I, { b2b: 8 }))).toEqual([]);
+  expect(plan(move(FLAT_I, { b2b: 9, lines: 4 }), move(FLAT_I, { ...surge, surge: 9 }))).toEqual([]);
+  // This one lets it go for less.
+  expect(plan(move(FLAT_I, { lines: 1, attack: 2, surge: 2 }))).toEqual(["payoff"]);
+});
+
+it("blames nothing that the better plan does as well on its way", () => {
+  const tsd = move(T, { spin: "full", lines: 2, attack: 4 });
+  const quad = move(FLAT_I, { lines: 4, attack: 4 });
+  const single = move(piece("O", 8, 0), { lines: 1 });
+  const wait = move(piece("O", 0, 1));
+  // It lays down a T without a spin too, or takes a small clear too.
+  expect(kinds(line(0, move(T)), line(1, wait, wait, tsd))).toEqual(["wastedT"]);
+  expect(kinds(line(0, move(T)), line(1, wait, move(T), tsd))).toEqual([]);
+  expect(kinds(line(0, single), line(1, wait, wait, quad))).toEqual(["smallClear"]);
+  expect(kinds(line(0, single), line(1, wait, single, quad))).toEqual([]);
+  // The same garbage rises one piece later. After mine nobody knows what an I does.
+  const mine = line(0, move(O, { tanked: 3 }), move(piece("I", 8, 4, 1)));
+  const clears = (tanked: number) => line(1, move(FLAT_I, { lines: 2 }), move(O, { tanked }));
+  expect(kinds(mine, clears(3))).toEqual([]);
+  expect(kinds(mine, clears(1))).toEqual(["tanked"]);
+});
+
 it("does not overstate a loss it gives no reason for", () => {
   for (const i of [30, 177, 178, 230]) {
     const { input, placement } = fromMatch(i);
@@ -637,18 +692,15 @@ it("knows which clear empties the board", () => {
 });
 
 it("gives no reason that my own plan shares", () => {
-  const all = (i: number) => {
+  const kindsAt = (i: number) => {
     const { input, placement } = fromMatch(i);
-    return judge(input, placement, 500)!.facts;
+    return judge(input, placement, 500)!.facts.map((f) => f.kind);
   };
-  const kindsAt = (i: number) => all(i).map((f) => f.kind);
   // The plan for these clears nothing bigger, or mine has a clear as good by then.
-  for (const i of [28, 106, 31, 225]) expect(kindsAt(i), `placement ${i}`).not.toContain("smallClear");
+  // The one for 229 takes the same small clear with its second piece.
+  for (const i of [28, 106, 31, 225, 229]) expect(kindsAt(i), `placement ${i}`).not.toContain("smallClear");
   // The plan for these ends the chain with a small clear as well.
   for (const i of [79, 249]) expect(kindsAt(i), `placement ${i}`).not.toContain("brokeB2b");
-  // Both end with a quad, so the reason is the T-spin single before it.
-  const spin = all(229).find((f) => f.kind === "smallClear");
-  expect(spin).toMatchObject({ at: 4 });
 }, 30000);
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
