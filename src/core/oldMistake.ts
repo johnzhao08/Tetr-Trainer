@@ -29,9 +29,7 @@ export function withAnswer(def: PuzzleDef, { view, msPerPiece }: Question, best:
   if (!best) return def;
   const { move, score } = best;
   const kept = { ...def };
-  // Both belong to the older coach.
-  delete kept.hint;
-  delete kept.dig;
+  delete kept.hint; // The older coach's.
   // The board is that of the puzzle.
   const seen: Partial<PlayerView> & Omit<PlayerView, "board"> = { ...view };
   delete seen.board;

@@ -17,7 +17,6 @@ const quad = (extra: Partial<PuzzleDef> = {}): PuzzleDef => ({
   // One row more than a quad, so that it is no all clear.
   position: { rows: ["X.........", ...Array<string>(4).fill("XXXXXXXXX.")], queue: ["O", "S", "Z", "T", "L", "J"], hold: "I", b2b: 2 },
   hint: "Look for a landing that covers no empty cell and keeps the surface even.",
-  dig: true,
   ...extra,
 });
 const solve = (def: PuzzleDef) => {
@@ -54,7 +53,6 @@ describe("a mistake from the older coach", () => {
     expect(def.prompt).toBe("Find the best move for this piece. You may hold it.");
     expect(def.hint).toBe("There is a quad on the board right now.");
     expect(def.explanation).toBe("The coach's move: hold, then put the I in column 10. Clears a quad, worth 6 lines of attack.");
-    expect(def).not.toHaveProperty("dig");
     expect(play(def, best.move.piece, true)).toBe("solved");
     expect(play(def, { type: "O", x: 4, y: 4, rotation: 0 }, false)).toBe("failed");
   });

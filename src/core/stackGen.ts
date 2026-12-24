@@ -1,6 +1,7 @@
 import { cells, emptyBoard, TYPES, WIDTH } from "./board";
 import type { Board, Tetromino } from "./board";
-import { analyzeBoard, reviewPlacement } from "./coach";
+import { analyzeBoard } from "./boardFacts";
+import { stackPenalty } from "./stackPenalty";
 import { nextRandom } from "./rng";
 import { findPlacements } from "./spins";
 import type { Placement } from "./spins";
@@ -8,7 +9,7 @@ import type { Placement } from "./spins";
 export type StackOpts = {
   /** Pieces to place, 8 to 30 (default 18). */
   pieces?: number;
-  /** Random penalty added to each candidate, in coach penalty points (default 2). */
+  /** Random penalty added to each candidate, in points of stack penalty (default 2). */
   noise?: number;
   /** Board to keep stacking on instead of an empty one. */
   base?: Board;
@@ -29,7 +30,7 @@ const FINALISTS = 3;
 
 /**
  * A realistic midgame stack: a greedy stacker plays a seeded 7-bag with the
- * engine's own placements, picks the lowest coach penalty plus noise, avoids
+ * engine's own placements, picks the lowest stack penalty plus noise, avoids
  * the well column, and never holds. Deterministic per `(seed, opts)`.
  */
 export function generateStack(seed: number, opts: StackOpts = {}): Stack {
@@ -55,8 +56,8 @@ export function generateStack(seed: number, opts: StackOpts = {}): Stack {
     const type = bag.pop()!;
     placed++;
     const high = analyzeBoard(board).maxHeight >= FILL_WELL_AT;
-    // reviewPlacement is exact but slow, so a cheap shape score picks the
-    // few finalists it grades.
+    // stackPenalty is exact but slow, so a cheap shape score picks the
+    // few finalists it looks at.
     const scored = findPlacements(board, type).map((move) => {
       const shape = analyzeBoard(move.after);
       let rough =
@@ -77,10 +78,7 @@ export function generateStack(seed: number, opts: StackOpts = {}): Stack {
     }
     for (const { move, rough } of finalists) {
       const cost =
-        reviewPlacement(board, move.after, {
-          cleared: move.lines,
-          mainWell: well,
-        }).penalty +
+        stackPenalty(board, move.after, { cleared: move.lines, mainWell: well }) +
         rough * 0.1 +
         nextRandom(rng) * noise;
       if (best === null || cost < best.cost) best = { move, cost };

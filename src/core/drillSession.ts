@@ -1,7 +1,5 @@
 import type { Board } from "./board";
-import { analyzeBoard, reviewPlacement } from "./coach";
-import { reviewDig, withDig } from "./dig";
-import type { DrillReview } from "./dig";
+import { analyzeBoard, newHoles } from "./boardFacts";
 import type { DrillDef } from "./drill";
 import { Game } from "./game";
 import type { Placement } from "./game";
@@ -66,8 +64,8 @@ export class DrillSession {
   start?: MatchStart;
   status: DrillStatus = "playing";
   endReason: EndReason | null = null;
-  /** reviews[i] grades placement i; it is always as long as game.log. */
-  reviews: DrillReview[] = [];
+  /** The holes each placement made; always as long as game.log. */
+  private holes: number[] = [];
   violations: Violation[] = [];
   // Game restores its clock to the undone lock, which still includes the time
   // spent on discarded attempts. `discarded` is subtracted to get drill time,
@@ -90,19 +88,7 @@ export class DrillSession {
     this.game.noHold = !!def.noHold;
     this.tellEnd();
     this.game.onLock = ({ before, after, placement }) => {
-      const base = reviewPlacement(before, after, {
-        cleared: placement.cleared,
-        spin: placement.spin !== null,
-      });
-      let review: DrillReview = base;
-      if (def.options?.cheese) {
-        const { hold, queue } = this.game.state;
-        review = withDig(
-          base,
-          reviewDig(before, after, placement, { hold, next: queue }),
-        );
-      }
-      this.reviews[placement.index] = review;
+      this.holes[placement.index] = newHoles(before, after, placement.cleared);
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
       this.befores[placement.index] = before;
       this.afters[placement.index] = after;
@@ -212,7 +198,7 @@ export class DrillSession {
     this.lockedAt = [];
     this.befores = [];
     this.afters = [];
-    this.reviews = [];
+    this.holes = [];
     this.violations = [];
     this.status = "playing";
     this.endReason = null;
@@ -234,7 +220,7 @@ export class DrillSession {
   // After a rewind: drop what belongs to undone placements and resume.
   private resync() {
     const pieces = this.game.state.pieces;
-    this.reviews.length = pieces;
+    this.holes.length = pieces;
     this.violations = this.violations.filter((v) => v.index < pieces);
     // The restored position is worth the drill time of the last kept lock.
     this.lockedAt.length = pieces;
@@ -307,10 +293,7 @@ export class DrillSession {
     const t = this.resultMs();
     const pieces = state.pieces;
     const c = competitiveMetrics(state.stats, pieces, t);
-    let holes = 0;
-    for (const review of this.reviews)
-      for (const flag of review.flags)
-        if (flag.kind === "hole") holes += flag.count;
+    const holes = this.holes.reduce((sum, made) => sum + made, 0);
     const tsds = log.filter(
       (p) => p.type === "T" && p.spin === "full" && p.cleared === 2,
     ).length;

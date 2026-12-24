@@ -2,7 +2,7 @@
 import type { Spin } from "./attack";
 import { TYPES, WIDTH } from "./board";
 import type { Board, Piece, Rotation, Tetromino } from "./board";
-import { analyzeBoard } from "./coach";
+import { analyzeBoard } from "./boardFacts";
 import { toFast } from "./fastBoard";
 import { fastMoves, footprint } from "./fastMoves";
 import type { CoachView, Goal, PuzzleDef, PuzzleStatus } from "./puzzle";
@@ -133,7 +133,7 @@ function parseCoach(value: unknown): CoachView | null {
 
 function parseGoal(value: unknown): Goal | null {
   const { kind, any, coach } = (value ?? {}) as { kind?: unknown; any?: unknown; coach?: unknown };
-  // Older saves graded on the original flags; they now use the band goal.
+  // Both come from the first coach, and get an answer when they are opened.
   if (kind === "band" || kind === "noFlag") return { kind: "band", atLeast: "good" };
   if (kind !== "place" || !Array.isArray(any) || !any.length) return null;
   const spots = any.map((v) => {
@@ -213,7 +213,6 @@ function puzzleFrom(value: unknown): PuzzleDef | null {
     goal,
     pieceLimit: 1,
     ...(p.noMirror === true && { noMirror: true }),
-    ...(p.dig === true && { dig: true as const }),
     ...(p.allowHold === false && { allowHold: false }),
     ...(p.solved === true && { solved: true as const }),
     ...(review && { review }),

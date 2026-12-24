@@ -22,9 +22,8 @@ const def: PuzzleDef = {
 it("grades no puzzle piece while you solve", () => {
   const session = new PuzzleSession(def, 1, settings);
   session.keyDown("hardDrop");
-  expect(session.reviews).toHaveLength(1);
   const props = { def, progress: session.progress, pieces: 1, seconds: 0, hintShown: false, onHint: noop, settings };
-  const panel = html(createElement(PuzzlePanel, { ...props, review: session.reviews[0] } as typeof props));
+  const panel = html(createElement(PuzzlePanel, props));
   expect(panel).toContain("Place it well.");
   expect(panel).not.toMatch(/Coach|puzzle-chip/);
 });

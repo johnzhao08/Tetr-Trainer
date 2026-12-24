@@ -1,10 +1,7 @@
 import type { Spin } from "./attack";
 import { collides, spawn } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
-import { findTsdSlots, reviewPlacement } from "./coach";
-import type { Band, CoachFlag } from "./coach";
-import { reviewDig, withDig } from "./dig";
-import type { DrillReview } from "./dig";
+import { findTsdSlots } from "./boardFacts";
 import { footprint } from "./fastMoves";
 import { Game } from "./game";
 import { defaultOptions } from "./incoming";
@@ -41,19 +38,16 @@ export type Goal =
   | { kind: "chain"; steps: Goal[] }
   /** End with a reachable TSD slot on the board. */
   | { kind: "buildSlot"; slot: "tsd" }
-  /** No placement earns one of these coach flags. */
-  | { kind: "noFlag"; kinds: CoachFlag["kind"][] }
   /**
    * Land the piece on one of these spots, with that spin if it clears lines, or
    * on any other that scores as well as `best` from what the coach saw.
    */
   | { kind: "place"; any: { piece: Piece; spin: Spin }[]; coach?: CoachView }
-  /** Every placement is rated `atLeast` or better by the coach. */
-  | { kind: "band"; atLeast: Band };
-
-const BAND_ORDER: readonly Band[] = ["best", "good", "inaccuracy", "mistake", "blunder"];
-const belowBand = (r: { band: Band }, atLeast: Band) =>
-  BAND_ORDER.indexOf(r.band) > BAND_ORDER.indexOf(atLeast);
+  /**
+   * A mistake the first coach saved. No move solves it until it has an answer
+   * (oldMistake.ts). Older versions of the app still read `atLeast`.
+   */
+  | { kind: "band"; atLeast: "good" };
 
 export type PuzzleDef = {
   id: string;
@@ -69,8 +63,6 @@ export type PuzzleDef = {
   /** Outline of the answer, shown with the hint. */
   guide?: Piece[];
   allowHold?: boolean;
-  /** Graded as a cheese drill grades: the coach plus the dig penalty. */
-  dig?: true;
   /** Where the position came from, shown to the player. */
   credit?: string;
   /** Harvested from the player's own drill runs, not a built-in puzzle. */
@@ -89,7 +81,6 @@ export type FailReason =
   | "time"
   | "topOut"
   | "impossible"
-  | "flagged"
   | "gaveUp";
 
 const CLEAR_NAMES = ["", "Single", "Double", "Triple", "Quad"];
@@ -114,12 +105,10 @@ export function goalLabel(goal: Goal): string {
       return "All clear";
     case "buildSlot":
       return "End with a T-spin double slot";
-    case "noFlag":
-      return `No ${goal.kinds.join(" or ")} flags`;
     case "place":
       return "The coach's move, or one just as good";
     case "band":
-      return `Coach rates it ${goal.atLeast} or better`;
+      return "The best move";
     case "chain":
       return goal.steps.map(goalLabel).join(", then ");
   }
@@ -130,11 +119,7 @@ export function flattenGoal(goal: Goal): Goal[] {
 }
 
 // Steps judged against the final board once the piece limit is reached.
-const isFinal = (g: Goal) =>
-  g.kind === "keepB2b" ||
-  g.kind === "buildSlot" ||
-  g.kind === "noFlag" ||
-  g.kind === "band";
+const isFinal = (g: Goal) => g.kind === "keepB2b" || g.kind === "buildSlot";
 
 /** End-of-run steps are judged on the final board, so they must come last. */
 export function finalStepError(goal: Goal): string | null {
@@ -172,8 +157,6 @@ export type GoalProgress = {
   solved: boolean;
   /** Placement index that completed each met step (-1 for end-of-run steps). */
   matched: number[];
-  /** A noFlag or band step was broken. */
-  flagged: boolean;
 };
 
 /** Pure goal check over the placements so far; undo just shortens `log`. */
@@ -181,7 +164,6 @@ export function evaluateGoal(
   goal: Goal,
   ctx: {
     log: readonly Placement[];
-    reviews: readonly DrillReview[];
     b2b: number;
     board: Board;
     atEnd: boolean;
@@ -189,12 +171,6 @@ export function evaluateGoal(
 ): GoalProgress {
   const steps = flattenGoal(goal);
   const matched: number[] = [];
-  const flagged = steps.some(
-    (g) =>
-      (g.kind === "noFlag" &&
-        ctx.reviews.some((r) => r.flags.some((f) => (g.kinds as string[]).includes(f.kind)))) ||
-      (g.kind === "band" && ctx.reviews.some((r) => belowBand(r, g.atLeast))),
-  );
   let cursor = 0;
   let met = 0;
   for (const step of steps) {
@@ -202,11 +178,7 @@ export function evaluateGoal(
     if (isFinal(step)) {
       const ok =
         ctx.atEnd &&
-        (step.kind === "keepB2b"
-          ? ctx.b2b >= step.min
-          : step.kind === "buildSlot"
-            ? findTsdSlots(ctx.board).length > 0
-            : !flagged);
+        (step.kind === "keepB2b" ? ctx.b2b >= step.min : findTsdSlots(ctx.board).length > 0);
       if (!ok) break;
     } else if (step.kind === "dig") {
       let sum = 0;
@@ -226,7 +198,7 @@ export function evaluateGoal(
     matched.push(at);
     met++;
   }
-  return { steps, met, solved: met === steps.length, matched, flagged };
+  return { steps, met, solved: met === steps.length, matched };
 }
 
 /** A Game that starts from a Position instead of an empty board. */
@@ -279,8 +251,6 @@ export class PuzzleSession {
   endedAt = 0;
   /** Undos used since the puzzle was opened. */
   undos = 0;
-  /** reviews[i] grades placement i; always as long as game.log. */
-  reviews: DrillReview[] = [];
   // Same bookkeeping as DrillSession: undo restores the game clock to the
   // undone lock, so time spent on discarded attempts is subtracted.
   private discarded = 0;
@@ -301,15 +271,7 @@ export class PuzzleSession {
     if (finalError) throw new Error(`Puzzle ${def.id}: ${finalError}`);
     this.goal = def.goal;
     this.game = new PuzzleGame(seed, settings, def.position, def.allowHold);
-    this.game.listenToLocks(({ before, after, placement }) => {
-      const base = reviewPlacement(before, after, {
-        cleared: placement.cleared,
-        spin: placement.spin !== null,
-      });
-      const { hold, queue } = this.game.state;
-      this.reviews[placement.index] = def.dig
-        ? withDig(base, reviewDig(before, after, placement, { hold, next: queue }))
-        : base;
+    this.game.listenToLocks(({ placement }) => {
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
     });
     this.evaluate();
@@ -324,7 +286,6 @@ export class PuzzleSession {
     const { game, def } = this;
     return evaluateGoal(this.goal, {
       log: game.log,
-      reviews: this.reviews,
       b2b: game.state.b2b,
       board: game.state.board,
       atEnd: game.state.pieces >= def.pieceLimit,
@@ -363,7 +324,6 @@ export class PuzzleSession {
     this.game.restart(this.seed);
     this.discarded = 0;
     this.lockedAt = [];
-    this.reviews = [];
     this.status = "playing";
     this.failReason = null;
     this.attempts++;
@@ -374,7 +334,6 @@ export class PuzzleSession {
     this.undos++;
     this.game.undo();
     const pieces = this.game.state.pieces;
-    this.reviews.length = pieces;
     this.lockedAt.length = pieces;
     this.discarded = this.game.elapsedMs - (this.lockedAt[pieces - 1] ?? 0);
     this.status = "playing";
@@ -409,7 +368,6 @@ export class PuzzleSession {
     const progress = this.progress;
     if (progress.solved) return finish("solved");
     if (game.state.status === "over") return finish("failed", "topOut");
-    if (progress.flagged) return finish("failed", "flagged");
     if (game.state.pieces >= def.pieceLimit) return finish("failed", "pieceLimit");
     if (this.unreachable(progress))
       return finish("failed", "impossible");
@@ -483,8 +441,6 @@ export class PuzzleSession {
         return `${done}time ran out before ${next}.`;
       case "gaveUp":
         return "You gave up this attempt.";
-      case "flagged":
-        return "The coach flagged a placement the puzzle forbids.";
       case "impossible":
         return `${done}${next} can no longer be reached with the pieces left.`;
       default:
