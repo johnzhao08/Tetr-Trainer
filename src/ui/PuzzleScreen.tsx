@@ -7,7 +7,9 @@ import type { PuzzleDef } from "../core/puzzle";
 import { PUZZLES, findPuzzle } from "../core/puzzles";
 import { comeBackText, newSitting } from "../core/puzzleSchedule";
 import { recordSession } from "../core/progress";
+import { saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
+import { AnswerWait } from "./AnswerWait";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
@@ -16,6 +18,7 @@ import { PuzzleResult } from "./PuzzleResult";
 import { readProgress, writeProgress, writeResult } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
+import { usePuzzleAnswer } from "./usePuzzleAnswer";
 import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -37,18 +40,44 @@ export function PuzzleScreen({
   const [saved, setSaved] = useState(settings);
   const list = set ?? PUZZLES;
   const def = set ? set.find((p) => p.id === current) : findPuzzle(current);
+  const { ready, failed, retry } = usePuzzleAnswer(def);
+  const [dialog, setDialog] = useState(false);
   if (!def) return null;
   const next = list[list.findIndex((p) => p.id === current) + 1];
+  const onNext = next ? () => setCurrent(next.id) : null;
   return (
     <div className="app-shell">
-      <PuzzleRun
-        key={current}
-        def={def}
-        settings={saved}
-        onSettingsChange={setSaved}
-        onNext={next ? () => setCurrent(next.id) : null}
-        onHome={onHome}
-      />
+      {ready && !dialog ? (
+        <PuzzleRun
+          key={current}
+          def={ready}
+          settings={saved}
+          onSettingsChange={setSaved}
+          onNext={onNext}
+          onHome={onHome}
+        />
+      ) : (
+        <>
+          <ModuleHeader title={def.title} onHome={() => onHome(saved)} onSettings={() => setDialog(true)} />
+          <AnswerWait failed={failed} onRetry={retry} onNext={onNext} />
+          {dialog && (
+            <SettingsDialog
+              settings={saved}
+              seed={0}
+              onApply={(next) => {
+                setSaved(next);
+                try {
+                  saveSettings(localStorage, next);
+                } catch {
+                  /* Settings stay active for this session. */
+                }
+                setDialog(false);
+              }}
+              onClose={() => setDialog(false)}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -98,8 +127,6 @@ export function PuzzleRun({
   const status = session.status;
   const playing = status === "playing";
   const hinted = useRef(false);
-  // Match puzzles and the coach's moments have an answer of their own.
-  const oldCoach = !def.credit && def.goal.kind !== "place";
   const finished = useRef(false);
   const [sitting] = useState(newSitting);
   const [comeBack, setComeBack] = useState<string | null>(null);
@@ -161,8 +188,6 @@ export function PuzzleRun({
           progress={session.progress}
           pieces={state.pieces}
           seconds={Math.floor(state.elapsedMs / 1000)}
-          // The coach grades stacking, which would mislead on a spin setup.
-          review={oldCoach ? session.reviews.at(-1) : undefined}
           hintShown={hintShown}
           onHint={() =>
             act(() => {

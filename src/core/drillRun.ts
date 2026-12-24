@@ -5,7 +5,7 @@ import type { Controller } from "./controller";
 import type { DrillDef } from "./drill";
 import { drillBest } from "./drillLookup";
 import { DrillSession } from "./drillSession";
-import { addPuzzles, harvestRecord } from "./harvest";
+import { addPuzzles } from "./harvest";
 import {
   emptyProgress,
   loadProgress,
@@ -129,13 +129,8 @@ export function finishRun(
     (priorBest === null || (higher ? value > priorBest : value < priorBest));
   const progress = keepPasses(recordSession(loaded, record));
   const saved = storage ? saveProgress(storage, progress) : false;
-  // Mistakes from this run become puzzles; never let that break saving.
-  if (storage && saved)
-    try {
-      addPuzzles(storage, harvestRecord(record), [record.id]);
-    } catch {
-      // Puzzles are a bonus.
-    }
+  // An older version of the app would otherwise grade the run itself.
+  if (storage && saved) addPuzzles(storage, [], [record.id]);
   const { assisted, peeked } = run;
   const marks = { assisted, ...(peeked && { peeked: true as const }) };
   return { progress, priorBest, newBest, ...marks, saved };

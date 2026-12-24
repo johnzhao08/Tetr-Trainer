@@ -75,7 +75,6 @@ describe("curriculum data", () => {
       s.keyDown("hardDrop");
       s.keyUp("hardDrop");
       expect(s.game.state.pieces, d.id).toBe(1);
-      expect(s.reviews, d.id).toHaveLength(1);
     }
   });
 });

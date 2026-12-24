@@ -29,6 +29,10 @@ export const FACT_TIPS: Record<Fact["kind"], string> = {
   moreAttack: "Plan your clears a few pieces ahead.",
 };
 
+/** The tip for a drill's rules: some forbid hold. */
+export const tipFor = (kind: Fact["kind"], canHold: boolean) =>
+  kind === "wastedT" && !canHold ? "Make a spin slot before the T comes, and use the T there." : FACT_TIPS[kind];
+
 export function clearName({ piece, spin, lines }: LineMove): string {
   const mini = piece.type === "T" && spin === "mini" ? "mini" : "";
   const by = spin ? `${piece.type}-spin` : "";

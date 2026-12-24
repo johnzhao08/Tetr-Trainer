@@ -1,7 +1,7 @@
 import { ENOUGH, leakReport, leakText, suggestion } from "../core/coachHistory";
 import type { CoachHistory, LeakTrend } from "../core/coachHistory";
 import { inline } from "../core/coachSummary";
-import { FACT_LABELS, FACT_TIPS } from "../core/coachText";
+import { FACT_LABELS, tipFor } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
 import type { Progress } from "../core/progress";
 import type { Start } from "../core/skills";
@@ -73,7 +73,8 @@ export function LeaksSection({ history, progress, rank, now, onStart }: {
       {drill && (
         <>
           <p>
-            <strong>Your most common leak: {inline(FACT_LABELS[drill.kind])}.</strong> {FACT_TIPS[drill.kind]}
+            {/* Some of the runs may be from a drill without hold. */}
+            <strong>Your most common leak: {inline(FACT_LABELS[drill.kind])}.</strong> {tipFor(drill.kind, false)}
           </p>
           <button className="button primary" onClick={() => onStart(drill.start)}>
             Start {drill.skill.title}

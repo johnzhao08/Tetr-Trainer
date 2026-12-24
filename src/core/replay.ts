@@ -1,7 +1,6 @@
 // Rebuilds a saved drill run by driving a fresh DrillSession with the same
 // seed and locking each piece at its recorded pose.
 import type { Board, Tetromino } from "./board";
-import type { DrillReview } from "./dig";
 import type { DrillDef } from "./drill";
 import { findDrill } from "./drillLookup";
 import { DrillSession } from "./drillSession";
@@ -21,14 +20,12 @@ export type ReplayStep = {
   b2b: number;
   combo: number;
   placement: Placement;
-  review: DrillReview;
 };
 
 export type ReplayResult = {
   steps: ReplayStep[];
   boards: Board[];
   placements: Placement[];
-  reviews: DrillReview[];
 };
 
 /**
@@ -44,7 +41,7 @@ export function replaySession(
   const session = new DrillSession(def, replay.seed, defaultSettings());
   const { game } = session;
   const steps: ReplayStep[] = [];
-  let seen: Omit<ReplayStep, "placement" | "review"> | null = null;
+  let seen: Omit<ReplayStep, "placement"> | null = null;
   const grade = game.onLock;
   game.onLock = (info) => {
     grade?.(info);
@@ -52,7 +49,6 @@ export function replaySession(
       ...seen!,
       board: info.before,
       placement: info.placement,
-      review: session.reviews[info.placement.index],
     });
   };
   for (const move of replay.moves) {
@@ -76,6 +72,5 @@ export function replaySession(
     steps,
     boards: steps.map((s) => s.board),
     placements: steps.map((s) => s.placement),
-    reviews: steps.map((s) => s.review),
   };
 }

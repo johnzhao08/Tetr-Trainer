@@ -1,6 +1,6 @@
 import { cells, collides, HEIGHT, immobile, serialize, TYPES, WIDTH } from "./board";
 import type { Board, Piece, Rotation, Tetromino } from "./board";
-import { analyzeBoard } from "./coach";
+import { analyzeBoard } from "./boardFacts";
 import { nextRandom } from "./rng";
 import { findPlacements, findSpins } from "./spins";
 import type { Placement, SpinMove } from "./spins";

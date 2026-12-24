@@ -5,19 +5,12 @@ import type { Start } from "../core/skills";
 import { coachable } from "../core/coachSummary";
 import type { Outcome } from "../core/drillRun";
 import type { MomentResult } from "../core/harvest";
-import type { DrillSession } from "../core/drillSession";
-import {
-  BAND_TEXT,
-  BANDS,
-  bandCounts,
-  boardRows,
-  END_TEXT,
-  flagText,
-} from "../core/drillView";
+import type { DrillSession, RuleBreak } from "../core/drillSession";
+import { boardRows, END_TEXT } from "../core/drillView";
 import { recommendedStage } from "../core/curriculum";
 import { drillGates } from "../core/drillLookup";
 import { drillPassed, firstUnpassedDrill } from "../core/level";
-import { CoachSummary, MomentActions } from "./CoachSummary";
+import { CoachSummary } from "./CoachSummary";
 import type { CoachReport } from "./CoachSummary";
 import { METRIC_INFO } from "../core/progress";
 import { rankLine } from "../core/rankGoals";
@@ -37,6 +30,7 @@ export function DrillResults({
   outcome,
   before,
   coach,
+  kept,
   onRetry,
   onRetryFrom,
   onPractise,
@@ -51,8 +45,10 @@ export function DrillResults({
   outcome: Outcome;
   /** Board before each placement, by placement index. */
   before: readonly Board[];
-  /** Replaces the old review where the drill's rules allow the advice. */
+  /** Shown where the drill's rules allow the advice. */
   coach?: CoachReport;
+  /** Placements the run has saved as puzzles. */
+  kept?: readonly number[];
   onRetry: () => void;
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
@@ -71,8 +67,7 @@ export function DrillResults({
   const primary = METRIC_INFO[def.primary];
   const value = metrics[def.primary];
   const done = session.status === "complete";
-  const counts = bandCounts(session.reviews);
-  const moments = session.keyMoments(5);
+  const breaks = session.ruleBreaks;
   const report = coachable(def) ? coach : undefined;
   // A skill drill shows its skill goal in place of the old stage gates.
   const skill = skillRun(rank, outcome.progress, def.id);
@@ -198,18 +193,6 @@ export function DrillResults({
             />
           </>
         )}
-        {!report && (
-          <>
-            <h3>Placement quality</h3>
-            <ul className="band-list" aria-label="Placement quality">
-              {BANDS.map((band) => (
-                <li key={band} className={`band-${band}`}>
-                  <strong>{counts[band]}</strong> {BAND_TEXT[band]}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </section>
       {!skill && (
         <section aria-labelledby="gates-result-title">
@@ -217,45 +200,46 @@ export function DrillResults({
           <GateBars stage={stage} progress={outcome.progress} />
         </section>
       )}
-      {report ? (
-        <CoachSummary coach={report} rank={rank} onRetryFrom={onRetryFrom} onPractise={onPractise} />
-      ) : (
-      <section className="key-moments" aria-labelledby="moments-title">
-        <h3 id="moments-title">Key moments</h3>
-        {moments.length === 0 && <p>No placements worth flagging. Clean run.</p>}
-        <ul>
-          {moments.map((m) => {
-            const board = before[m.index];
-            return (
-              <li key={m.index} className="moment">
-                {board && (
-                  <MiniBoard
-                    rows={boardRows(board, session.game.log[m.index]?.landing)}
-                    label={`Board before piece ${m.index + 1}`}
-                  />
-                )}
-                <div>
-                  <span className={`coach-chip band-${m.band}`}>
-                    <strong>{BAND_TEXT[m.band]}</strong>
-                    <span>Piece {m.index + 1}</span>
-                  </span>
-                  <p>
-                    {m.label ||
-                      m.flags.map(flagText).join(", ") ||
-                      "Placement could be better."}
-                  </p>
-                  <MomentActions
-                    index={m.index}
-                    onRetryFrom={onRetryFrom}
-                    onPractise={onPractise}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {(!report || breaks.length > 0) && (
+        <RuleBreaks session={session} breaks={breaks} before={before} judged={!!report} onRetryFrom={onRetryFrom} />
       )}
+      {report && <CoachSummary coach={report} rank={rank} kept={kept} onRetryFrom={onRetryFrom} onPractise={onPractise} />}
     </main>
+  );
+}
+
+function RuleBreaks({ session, breaks, before, judged, onRetryFrom }: {
+  session: DrillSession;
+  breaks: readonly RuleBreak[];
+  before: readonly Board[];
+  /** The coach's own summary is shown too. */
+  judged: boolean;
+  onRetryFrom: (index: number) => void;
+}) {
+  return (
+    <section className="key-moments" aria-labelledby="breaks-title">
+      <h3 id="breaks-title">Rule breaks</h3>
+      {!judged && (
+        <p>The coach does not judge this drill, because its rules forbid moves it would advise.</p>
+      )}
+      {breaks.length === 0 && <p>You broke no rule.</p>}
+      <ul>
+        {breaks.map(({ index, reason }, at) => (
+          <li key={at} className="moment">
+            {before[index] && (
+              <MiniBoard
+                rows={boardRows(before[index], session.game.log[index]?.landing)}
+                label={`Board before piece ${index + 1}`}
+              />
+            )}
+            <div>
+              <strong>Piece {index + 1}</strong>
+              <p>{reason}.</p>
+              <button className="button" onClick={() => onRetryFrom(index)}>Retry from here</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

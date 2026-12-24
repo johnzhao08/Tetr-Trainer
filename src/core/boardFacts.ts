@@ -1,8 +1,5 @@
-// Rule-based stacking coach. Pure: no React, DOM, storage or randomness.
-// Grounded in: covered holes and height differences (Hard Drop wiki), piece
-// dependencies such as 2-wide and I-only wells (winterNebs), matched edges and
-// new holes (Lindstedt & Gray 2013), and T-spin double / quad readiness.
-// It only grades a band for one placement; it never names a better move.
+// Facts about a board: heights, holes, wells, T-spin slots, and the holes a
+// placement made. What a move is worth is up to the coach (verdict.ts).
 import {
   HEIGHT,
   WIDTH,
@@ -19,38 +16,6 @@ import {
 import { reach } from "./reach";
 import { findSpins } from "./spins";
 
-/** All tunable numbers in one place. */
-export const COACH_CONFIG = {
-  /** Penalty per newly covered hole, and the cap for the hole flag. */
-  holeWeight: 3,
-  holeCap: 9,
-  /**
-   * Covered cells pieces can still reach: a dependency, not a hole.
-   * Covered cells a T can fill with a spin (a T-slot under construction) are
-   * free, since building that overhang is the point of a spin setup.
-   */
-  overhangWeight: 1,
-  /** Adjacent height difference that counts as a spike, and its penalty. */
-  spikeDiff: 4,
-  spikeWeight: 2,
-  /** Both columns of a 2-wide gap must sit this far below the outer neighbours. */
-  twoWideDepth: 3,
-  twoWideWeight: 2,
-  /** A well this deep can only be filled by an I piece. */
-  iWellDepth: 3,
-  /** Penalty per I-only well beyond the first. */
-  iDependencyWeight: 1,
-  /** Penalty for destroying the last T-spin double slot. */
-  lostTsdWeight: 2,
-  /** Stack height at which the board is in danger, and its penalty. */
-  highHeight: 14,
-  highWeight: 1,
-  /** Minimum penalty for each band; below inaccuracyAt is best or good. */
-  inaccuracyAt: 1,
-  mistakeAt: 3,
-  blunderAt: 5,
-} as const;
-
 export type BoardShape = {
   heights: number[];
   /** Empty cells with a filled cell above them in the same column. */
@@ -62,28 +27,6 @@ export type BoardShape = {
   maxHeight: number;
   /** Columns at least 2 below both neighbours (walls count as infinite). */
   wells: { x: number; depth: number }[];
-};
-
-export type CoachFlag =
-  | { kind: "hole"; count: number }
-  | { kind: "overhang"; count: number }
-  | { kind: "spike"; diff: number }
-  | { kind: "two-wide"; x: number }
-  | { kind: "i-dependency"; count: number }
-  | { kind: "lost-tsd" }
-  | { kind: "high"; height: number };
-
-export type Band = "best" | "good" | "inaccuracy" | "mistake" | "blunder";
-
-export type PlacementReview = {
-  flags: CoachFlag[];
-  penalty: number;
-  band: Band;
-  after: BoardShape;
-  tsdSlots: number;
-  quadReady: boolean;
-  /** Covered cells credited as a donation cover (a reachable T-spin clears the cover). */
-  donation: number;
 };
 
 export function analyzeBoard(board: Board): BoardShape {
@@ -125,41 +68,6 @@ export function analyzeBoard(board: Board): BoardShape {
     maxHeight: Math.max(...heights),
     wells,
   };
-}
-
-// Deepest well column; ties go rightmost. -1 when there is none.
-function deepestWell(shape: BoardShape): number {
-  let best = -1;
-  let depth = 0;
-  for (const w of shape.wells)
-    if (w.depth >= depth) {
-      best = w.x;
-      depth = w.depth;
-    }
-  return best;
-}
-
-// Adjacent height difference per column pair, or -1 for pairs touching the well.
-function pairDiffs(heights: number[], well: number): number[] {
-  const out: number[] = [];
-  for (let x = 0; x < WIDTH - 1; x++)
-    out.push(
-      x === well || x + 1 === well ? -1 : Math.abs(heights[x] - heights[x + 1]),
-    );
-  return out;
-}
-
-// Largest eligible pair that is a spike now and grew; 0 when none.
-function newSpike(before: number[], after: number[]): number {
-  let best = 0;
-  for (let x = 0; x < after.length; x++)
-    if (
-      after[x] >= COACH_CONFIG.spikeDiff &&
-      after[x] > before[x] &&
-      after[x] > best
-    )
-      best = after[x];
-  return best;
 }
 
 // Map each `after` row to the `before` row it came from (or -1 for rows that
@@ -307,23 +215,6 @@ function airCells(board: Board): Uint8Array {
   return air;
 }
 
-// Left x of each 2-wide gap: both columns well below both outer neighbours.
-function twoWides(heights: number[]): number[] {
-  const out: number[] = [];
-  for (let x = 0; x < WIDTH - 1; x++) {
-    const outer = Math.min(
-      x > 0 ? heights[x - 1] : Infinity,
-      x + 2 < WIDTH ? heights[x + 2] : Infinity,
-    );
-    const low = Math.max(heights[x], heights[x + 1]);
-    if (outer - low >= COACH_CONFIG.twoWideDepth) out.push(x);
-  }
-  return out;
-}
-
-const iWells = (s: BoardShape) =>
-  s.wells.filter((w) => w.depth >= COACH_CONFIG.iWellDepth).length;
-
 function rowCount(board: Board, y: number): number {
   let n = 0;
   for (let x = 0; x < WIDTH; x++) if (board[y][x] !== null) n++;
@@ -403,19 +294,6 @@ export function quadReady(board: Board): boolean {
   return false;
 }
 
-function bandFor(penalty: number, kept: boolean): Band {
-  const c = COACH_CONFIG;
-  if (penalty >= c.blunderAt) return "blunder";
-  if (penalty >= c.mistakeAt) return "mistake";
-  if (penalty >= c.inaccuracyAt) return "inaccuracy";
-  return kept ? "best" : "good";
-}
-
-/** Band for a raw penalty; exported so thresholds can be tested directly. */
-export function bandForPenalty(penalty: number, kept = false): Band {
-  return bandFor(penalty, kept);
-}
-
 // A lock adds 4 cells and each cleared row removes WIDTH, so the clear count
 // follows from the change in filled cells when the caller does not pass it.
 function filledCells(board: Board) {
@@ -429,26 +307,26 @@ function inferCleared(before: Board, after: Board) {
 }
 
 /**
- * Grade one placement. `after` is the board after the lock and line clears.
- * `mainWell` defaults to the deepest well of `before` (ties go rightmost).
- * Flags blame only what this placement created, never pre-existing damage.
+ * What a placement covered. `after` is the board after the lock and line
+ * clears; the number of cleared rows follows from the cells when left out.
  */
-export function reviewPlacement(
+export function newCovers(
   before: Board,
   after: Board,
-  opts: { cleared?: number; spin?: boolean; mainWell?: number } = {},
-): PlacementReview {
-  const c = COACH_CONFIG;
-  const b = analyzeBoard(before);
-  const a = analyzeBoard(after);
-  const well = opts.mainWell ?? deepestWell(b);
-  const flags: CoachFlag[] = [];
-  let penalty = 0;
-
+  cleared = inferCleared(before, after),
+): {
+  /** Cells no piece can reach any more: holes. */
+  sealed: number;
+  /** Newly covered cells that pieces can still reach. */
+  overhang: number;
+  /** Columns with a newly covered cell that a T can spin into. */
+  spinCols: Set<number>;
+} {
   // Newly covered cells only: a clear that uncovers an old hole never cancels
   // a hole this placement just covered.
-  const cleared = opts.cleared ?? inferCleared(before, after);
-  const covered = coveredCells(before, after, b.heights, a.heights, cleared);
+  const covered = coveredCells(
+    before, after, analyzeBoard(before).heights, analyzeBoard(after).heights, cleared,
+  );
   const status = classifyCells(
     after,
     covered.map((c) => c.cell),
@@ -481,77 +359,18 @@ export function reviewPlacement(
     (c) => was.get(c.from) !== "sealed" && !donated.has(c.cell),
   ).length;
   let overhang = 0;
-  // Distinct cells credited as a donation: fresh covers plus older covers
-  // whose last entrance this placement closed (their penalty is waived).
-  let donation = closing.filter(
-    (c) => was.get(c.from) !== "sealed" && donated.has(c.cell),
-  ).length;
   const spinCols = new Set<number>();
   for (const c of covered) {
     if (!c.fresh) continue;
     const st = status.get(c.cell);
-    if (st !== "spin" && donated.has(c.cell)) donation++;
-    else if (st === "sealed") sealed++;
+    if (st !== "spin" && donated.has(c.cell)) continue;
+    if (st === "sealed") sealed++;
     else if (st === "open") overhang++;
     else spinCols.add(c.cell % WIDTH);
   }
-  const tsdSlots = findTsdSlots(after);
-  const tsdBefore = findTsdSlots(before);
-  if (sealed > 0) {
-    flags.push({ kind: "hole", count: sealed });
-    penalty += Math.min(c.holeCap, sealed * c.holeWeight);
-  }
-  if (overhang > 0) {
-    flags.push({ kind: "overhang", count: overhang });
-    penalty += c.overhangWeight;
-  }
-  // A T-slot always sits next to a tall roof. The step that creates the setup
-  // is not a spike, but growing the roof of an existing slot still can be.
-  const oldSlots = new Set(tsdBefore.map((p) => p.x));
-  const slotCols = new Set([
-    ...spinCols,
-    ...tsdSlots.map((p) => p.x).filter((x) => !oldSlots.has(x)),
-  ]);
-  const spike = newSpike(
-    pairDiffs(b.heights, well),
-    pairDiffs(a.heights, well).map((d, x) =>
-      slotCols.has(x) || slotCols.has(x + 1) ? -1 : d,
-    ),
-  );
-  if (spike > 0) {
-    flags.push({ kind: "spike", diff: spike });
-    penalty += c.spikeWeight;
-  }
-  const oldWides = twoWides(b.heights);
-  for (const x of twoWides(a.heights))
-    if (!oldWides.includes(x)) {
-      flags.push({ kind: "two-wide", x });
-      penalty += c.twoWideWeight;
-    }
-  const wellsAfter = iWells(a);
-  const extraWells = wellsAfter - Math.max(1, iWells(b));
-  if (extraWells > 0) {
-    flags.push({ kind: "i-dependency", count: wellsAfter });
-    penalty += extraWells * c.iDependencyWeight;
-  }
-  const tsdAfter = tsdSlots.length;
-  if (tsdAfter === 0 && !(opts.spin && cleared > 0) && tsdBefore.length > 0) {
-    flags.push({ kind: "lost-tsd" });
-    penalty += c.lostTsdWeight;
-  }
-  // Only a placement that raised the stack into the danger zone is blamed.
-  if (a.maxHeight >= c.highHeight && a.maxHeight > b.maxHeight) {
-    flags.push({ kind: "high", height: a.maxHeight });
-    penalty += c.highWeight;
-  }
-  const quad = quadReady(after);
-  return {
-    flags,
-    penalty,
-    band: bandFor(penalty, tsdAfter > 0 || quad || cleared > 0),
-    after: a,
-    tsdSlots: tsdAfter,
-    quadReady: quad,
-    donation,
-  };
+  return { sealed, overhang, spinCols };
 }
+
+/** Covered cells no piece can reach, counting only those this placement made. */
+export const newHoles = (before: Board, after: Board, cleared?: number) =>
+  newCovers(before, after, cleared).sealed;

@@ -3,7 +3,7 @@ import { emptyHistory, keepReview, loadHistory } from "../core/coachHistory";
 import type { CoachHistory, HistoryEntry } from "../core/coachHistory";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
+import { keepAnswer, keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
 import { loadPlayer, NO_PLAYER, savePlayer } from "../core/player";
 import type { Player } from "../core/player";
@@ -22,12 +22,21 @@ export function storage(): Storage | null {
   }
 }
 
-/** Your puzzles, after harvesting any replayable sessions not yet processed. New ones are due now. */
-export function readPuzzles(progress: Progress): PuzzleDef[] {
+/** Calls `save` when the page closes or reloads, and once the returned function runs. */
+export function whenLeft(save: () => void): () => void {
+  window.addEventListener("pagehide", save);
+  return () => {
+    window.removeEventListener("pagehide", save);
+    save();
+  };
+}
+
+/** Your puzzles. New ones are due now. */
+export function readPuzzles(): PuzzleDef[] {
   const s = storage();
   if (!s) return [];
   try {
-    return yourPuzzles(s, progress.sessions, Date.now());
+    return yourPuzzles(s, Date.now());
   } catch {
     return [];
   }
@@ -37,6 +46,12 @@ export function readPuzzles(progress: Progress): PuzzleDef[] {
 export function writeResult(def: PuzzleDef, status: PuzzleStatus, review?: PuzzleReview): boolean {
   const s = storage();
   return s ? keepResult(s, def, status, review) : false;
+}
+
+/** Keeps the answer that an older mistake got. */
+export function writeAnswer(def: PuzzleDef) {
+  const s = storage();
+  if (s) keepAnswer(s, def);
 }
 
 /** With the passes its runs have earned, also when it was saved without them. */

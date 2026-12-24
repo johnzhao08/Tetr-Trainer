@@ -79,7 +79,6 @@ describe("replaySession", () => {
       const replay = replaySession(record, d)!;
       expect(replay).not.toBeNull();
       expect(replay.boards).toEqual(live);
-      expect(replay.reviews).toEqual(s.reviews);
       expect(
         replay.placements.map((p) => [p.type, p.landing, p.cleared, p.spin, p.held]),
       ).toEqual(
