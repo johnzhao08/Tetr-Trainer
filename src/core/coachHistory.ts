@@ -124,7 +124,9 @@ export const reviewLog = (log: CoachLog, run: Run) =>
 /** The same for both players of a match, since only one of them is you. */
 export function replayId({ playedAt, players }: ReplayFile) {
   const seeds = players.map(({ games: [first] }) => first.options.seed);
-  return `replay-${playedAt}-${Math.min(...seeds)}`;
+  const events = players.flatMap(({ games }) => games).reduce((sum, game) => sum + game.events.length, 0);
+  // Without a date, runs on the same pieces are told apart by how much happened in them.
+  return `replay-${playedAt || events}-${Math.min(...seeds)}`;
 }
 
 /** A whole replay, on the day it was played; one without a date counts as played now. */

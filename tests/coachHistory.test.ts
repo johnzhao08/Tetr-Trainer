@@ -14,7 +14,7 @@ import { emptyProgress } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import { skillsFor } from "../src/core/skills";
 import type { Fact, Verdict } from "../src/core/verdict";
-import { MATCH } from "./support/replays";
+import { MATCH, SOLO } from "./support/replays";
 
 const DAY = 86_400_000;
 const NOW = 100 * DAY;
@@ -119,6 +119,11 @@ describe("what a review saves", () => {
     expect(replayId({ ...file, players: [...file.players].reverse() })).toBe(entry.id);
     expect(replayId({ ...file, playedAt: "2026-12-21T10:00:00.000Z" })).not.toBe(entry.id);
     expect(entry.id).not.toContain(file.players[0].name);
+    // Two runs on the same pieces, by files that do not say when, are still two.
+    const [undated, other] = [{ ...SOLO, playedAt: "" }, structuredClone({ ...SOLO, playedAt: "" })];
+    expect(replayId(other)).toBe(replayId(undated));
+    other.players[0].games[0].events.pop();
+    expect(replayId(other)).not.toBe(replayId(undated));
     // Without a date, or with one still to come, it is as if played now.
     for (const playedAt of ["", "2999-01-01T00:00:00.000Z"])
       expect(replayReview(total, { ...file, playedAt }, today)!.at).toBe(today);
