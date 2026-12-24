@@ -316,10 +316,10 @@ function parsePiece(value: unknown): Piece | null {
 
 /** Only the outside is checked here: the puzzle still works when the rest fails. */
 function parseCoach(value: unknown): CoachView | null {
-  const { view, msPerPiece, own } = (value ?? {}) as Partial<CoachView>;
-  const known = own === null || Number.isFinite(own);
+  const { view, msPerPiece, best, own } = (value ?? {}) as Partial<CoachView>;
+  const known = Number.isFinite(best) && (own === null || Number.isFinite(own));
   const usable = view && typeof view === "object" && known && msPerPiece! > 0;
-  return usable ? { view, msPerPiece: msPerPiece!, own: own! } : null;
+  return usable ? { view, msPerPiece: msPerPiece!, best: best!, own: own! } : null;
 }
 
 function parseGoal(value: unknown): Goal | null {

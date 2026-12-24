@@ -100,7 +100,7 @@ export function puzzleFromMoment(
     goal: {
       kind: "place",
       any: verdict.good.map(({ piece, spin }) => ({ piece, spin })),
-      coach: { view: seen, msPerPiece: entry.msPerPiece, own: verdict.own },
+      coach: { view: seen, msPerPiece: entry.msPerPiece, best: verdict.best.score, own: verdict.own },
     },
     pieceLimit: 1,
     guide: [verdict.best.moves[0].piece],

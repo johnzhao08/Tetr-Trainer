@@ -367,7 +367,7 @@ describe("a saved coach moment", () => {
     const saved = JSON.parse(store.getItem(PUZZLES_KEY)!);
     const { goal } = saved.puzzles[0];
     const { landing, held, spin } = entries[0].placement;
-    for (const coach of [null, 5, {}, { ...goal.coach, own: "x" }, { ...goal.coach, view: null },
+    for (const coach of [null, 5, {}, { ...goal.coach, best: null }, { ...goal.coach, own: "x" }, { ...goal.coach, view: null },
       { ...goal.coach, msPerPiece: -1 }, { ...goal.coach, view: {} },
       { ...goal.coach, view: { ...goal.coach.view, queue: ["Q", 3], incoming: 7 } }]) {
       saved.puzzles[0].goal = { ...goal, coach };

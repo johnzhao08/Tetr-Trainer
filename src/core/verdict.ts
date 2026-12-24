@@ -650,3 +650,19 @@ export function judge(
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };
 }
+
+/** What to beat with another move from the same view: `best` and `own` of a verdict. */
+export type Mark = { best: number; own: number | null };
+
+/** Whether the coach would find a move as good as the best one, in one search if it can. */
+export function isAsGood(view: PlayerView, placement: Placement, msPerPiece: number, mark: Mark) {
+  const { state, opts } = untilEnd(view, msPerPiece, {});
+  const { landing: piece, held, spin } = placement;
+  const line = scoreMove(state, { piece, held, spin }, { ...opts, width: WIDE });
+  if (!line) return false;
+  const [score, own] = [scored(state, line), mark.own ?? -Infinity];
+  if (score < own) return false;
+  if (mark.best - line.score <= AS_GOOD) return true;
+  // When it does better in the drill, fewer plans are left that could beat it.
+  return score > own && (judge(view, placement, msPerPiece)?.loss ?? Infinity) <= AS_GOOD;
+}
