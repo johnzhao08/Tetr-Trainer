@@ -55,6 +55,8 @@ describe("saved with the match", () => {
       expect(parseFoe(bad)).toBeNull();
       expect(parseHistory({ version: 1, entries: [entry("a", 1, { foe: bad as never })] })!.entries).toEqual([entry("a", 1)]);
     }
+    const drill = { source: { kind: "drill", id: "spar" } } as const;
+    expect(parseHistory({ version: 1, entries: [entry("a", 1, { ...drill, foe: foe(40, 20) })] })!.entries).toEqual([entry("a", 1, drill)]);
   });
 
   it("adds up the last 4 weeks, those who dig a lot apart", () => {
@@ -93,5 +95,10 @@ describe("what it says", () => {
     expect(out).toContain("You won 2 of 9 rounds.");
     expect(out).toContain("Start Against a downstacker");
     expect(after(foe(100, 20))).toBe("");
+    // A file does not have to say who won.
+    for (const text of [after(foe(100, 52, 0, 0)), recent(foe(100, 52, 0, 0))]) {
+      expect(text).toContain("lived off digging");
+      expect(text).not.toContain("You won");
+    }
   });
 });

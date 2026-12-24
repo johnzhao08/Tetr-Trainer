@@ -14,6 +14,8 @@ const ROUNDS = 5;
 type Asked = { rank: Rank; onStart: (start: Start) => void };
 type Rounds = { won: number; lost: number };
 const record = ({ won, lost }: Rounds) => `${won} of ${won + lost}`;
+/** Whether the files said who won. */
+const known = ({ won, lost }: Rounds) => won + lost > 0;
 
 function Section({ text, rounds, drills, onStart }: Pick<Asked, "onStart"> & { text: string; rounds: string; drills: boolean }) {
   return (
@@ -22,7 +24,7 @@ function Section({ text, rounds, drills, onStart }: Pick<Asked, "onStart"> & { t
         <h2 id="foe-title">Against downstackers</h2>
         <p>{text}</p>
       </div>
-      <p>{rounds}</p>
+      {rounds && <p>{rounds}</p>}
       {drills && (
         <button className="button primary" onClick={() => onStart({ kind: "drill", id: drill.id })}>
           Start {drill.title}
@@ -39,7 +41,7 @@ export function FoeSection({ foe, rank, onStart }: Asked & { foe: Foe }) {
   const text =
     `Your opponent cleared ${foe.dug} garbage rows for ${foe.attack} lines of attack. ` +
     `About 85 of 100 players at your level clear fewer for theirs, so they lived off digging.`;
-  return <Section text={text} rounds={`You won ${record(foe)} rounds.`} drills={foe.lost > foe.won} onStart={onStart} />;
+  return <Section text={text} rounds={known(foe) ? `You won ${record(foe)} rounds.` : ""} drills={foe.lost > foe.won} onStart={onStart} />;
 }
 
 /** The matches of the last weeks; nothing until one was against a downstacker. */
@@ -50,11 +52,11 @@ export function RecentFoes({ history, now, rank, onStart }: Asked & { history: C
   const text =
     `${which} of the last 4 weeks the opponent lived off digging: ` +
     `more garbage rows cleared for their attack than about 85 of 100 players at your level.`;
-  const rest = others.won + others.lost ? `, and ${record(others)} against the others` : "";
+  const rest = known(others) ? `, and ${record(others)} against the others` : "";
   return (
     <Section
       text={text}
-      rounds={`You won ${record(diggers)} rounds against them${rest}.`}
+      rounds={known(diggers) ? `You won ${record(diggers)} rounds against them${rest}.` : ""}
       drills={diggers.won + diggers.lost >= ROUNDS && diggers.lost > diggers.won}
       onStart={onStart}
     />

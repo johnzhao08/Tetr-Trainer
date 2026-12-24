@@ -46,10 +46,10 @@ describe("a bot that digs all the time", () => {
 });
 
 describe("the drill against it", () => {
-  it("plays at the player's rank, a little slower, with a new hole for each attack", () => {
+  it("plays at the player's rank and pace, with a new hole for each attack", () => {
     const { bot, garbageMessiness } = calibrateDrill(digger(), emptyProgress()).options!;
     const usual = calibrateBot(emptyProgress());
-    expect(bot).toEqual({ ...usual, style: "dig", pps: usual.pps * 0.9 });
+    expect(bot).toEqual({ ...usual, style: "dig" });
     expect(garbageMessiness).toBe(1);
     expect(constraintLines(calibrateDrill(digger(), emptyProgress())).join(" ")).toContain("a downstacker at the level of B rank");
   });

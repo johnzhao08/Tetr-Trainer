@@ -102,7 +102,7 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
   const save = (counted: boolean) => setRefused(!countReplay({ ...replay, counted }, openedAt));
   useJudges(match, picked, () => save(replay.counted));
   const { done, total } = match.progress();
-  const saved = replay.counted && done === total;
+  const saved = replay.counted && done === total && !refused;
   const { file } = replay;
   const moments = useMemo(() => saved && findMoments(match.rounds, file, openedAt), [match, file, saved, openedAt]);
   const round = match.rounds[picked];

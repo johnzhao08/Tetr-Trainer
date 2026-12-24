@@ -64,14 +64,20 @@ function moved(by: Partial<Weights["base"]>): Weights {
   return { ...DEFAULT_WEIGHTS, base };
 }
 /**
- * Garbage rows count for more and its own stack for less, and it neither builds
- * for quads and T-spin doubles nor minds ending a chain. Set from matches against
- * the usual bot, to clear as much more garbage per piece as real players who live
- * off digging: in 300 real matches the 15% of each rank who dig most clear 25 to
- * 60% more than those in the middle.
+ * What a style changes: the weights, and `noise` times the noise of the rank.
+ *
+ * To dig, garbage rows count for more and its own stack for less, and the bot
+ * neither builds for quads and T-spin doubles nor minds ending a chain. Those
+ * weights lose less to noise, so it gets more, or it would beat the usual bot of
+ * low ranks in 9 of 10 games. Over 340 games of B to X rank it clears 28 to 49%
+ * more garbage per piece than the usual bot and wins 5 to 8 of 10. In 300 real
+ * matches the 15% of each rank who dig most clear 25 to 60% more than the middle.
  */
-export const STYLE_WEIGHTS: Record<BotStyle, Weights> = {
-  dig: moved({ garbageRows: 4, overHole: -0.5, b2bBreak: 1.3, tSlot: -2, quad: -2, ownRows: -1.2, height: -0.8 }),
+export const STYLES: Record<BotStyle, { weights: Weights; noise: number }> = {
+  dig: {
+    weights: moved({ garbageRows: 4, overHole: -0.5, b2bBreak: 1.3, tSlot: -2, quad: -2, ownRows: -1.2, height: -0.8 }),
+    noise: 1.5,
+  },
 };
 
 export function botLabel({ rank, pps, style }: Pick<BotConfig, "rank" | "pps" | "style">) {
@@ -158,11 +164,12 @@ function refill(bag: Tetromino[], holder: { rng: number }) {
 
 /** The move for an open plan; the same in a worker and on the main thread. */
 export function planMove({ state }: BotAsk): FirstMove | null {
-  const { noise, ...size } = BOT_LEVELS[state.level];
+  const { noise: own, ...size } = BOT_LEVELS[state.level];
+  const { weights, noise: more } = state.style ? STYLES[state.style] : { weights: DEFAULT_WEIGHTS, noise: 1 };
+  const noise = own * more;
   const rng = { rng: state.noiseSeed };
   let best: FirstMove | null = null;
   let bestScore = -Infinity;
-  const weights = state.style ? STYLE_WEIGHTS[state.style] : DEFAULT_WEIGHTS;
   for (const { score, moves } of searchLines(state.search, { ...size, weights }).lines) {
     // Gumbel noise; the draw must stay above 0.
     const noisy = noise

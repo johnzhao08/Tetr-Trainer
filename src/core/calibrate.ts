@@ -31,19 +31,10 @@ export function calibrateBot(progress: Progress, seed = 1): BotConfig {
   };
 }
 
-/**
- * Digging pays more in these matches than its share of the rank's strength, and
- * the X+ players who dig most place 3.1 pieces per second where others place 3.4.
- */
-const DIG_PACE = 0.9;
-
 /** The drill with its bot calibrated to the player; other drills pass through. */
 export function calibrateDrill(def: DrillDef, progress: Progress): DrillDef {
   if (!def.calibrated) return def;
-  const bot = calibrateBot(progress);
   const style = def.options?.bot?.style;
-  return {
-    ...def,
-    options: { ...def.options, bot: style ? { ...bot, style, pps: bot.pps * DIG_PACE } : bot },
-  };
+  const bot = { ...calibrateBot(progress), ...(style && { style }) };
+  return { ...def, options: { ...def.options, bot } };
 }
