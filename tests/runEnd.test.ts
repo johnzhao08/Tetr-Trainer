@@ -520,6 +520,23 @@ it("counts the attack of the first seven pieces where only that is the score", (
   expect([both(2), both(1)]).toEqual([["payoff"], []]);
 });
 
+it("adds up a missed attack over the pieces that still count alone", () => {
+  const ends = { pieces: 8, scores: "first", first: 1 } as const;
+  const five = line(3, move(FLAT, { lines: 4, attack: 5 }), move(FLAT));
+  const said = (later: number, over: Partial<PlayerView> = { ends }) => factsFor(
+    toSearch(view([], over), 500), line(0, move(FLAT), move(FLAT, { lines: 2, attack: later })), five);
+  // What the player's plan sends on the piece after them is worth nothing.
+  for (const later of [2, 4])
+    expect(said(later), `${later} lines too late`)
+      .toEqual([{ kind: "payoff", at: 0, attack: 5, mine: 0, within: 1 }]);
+  expect([said(2, {}), said(4, {})]).toEqual([[{ kind: "payoff", at: 0, attack: 5, mine: 2 }], []]);
+  // Nor is a chain kept for later, however big its Surge would be.
+  const surge = line(3, move(FLAT, { lines: 1, attack: 6, surge: 5, b2b: -1 }), move(FLAT));
+  const keeps = (over: Partial<PlayerView>) => factsFor(toSearch(view([], { b2b: 5, ...over }), 500),
+    line(0, move(FLAT, { b2b: 5 }), move(FLAT, { b2b: 5 })), surge).map((f) => f.kind);
+  expect([keeps({ ends }), keeps({})]).toEqual([["payoff"], []]);
+});
+
 it("asks for no attack once the first seven pieces are down", () => {
   const { session, seen } = watch("match-survive", undefined, 3);
   for (const taps of [-5, 5, 0, -3, 3, -5, 5, 0]) {
