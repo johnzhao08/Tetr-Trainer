@@ -14,12 +14,15 @@ import type { CoachView, Goal, PuzzleDef, PuzzleStatus } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
+import { isLearned, withSchedules } from "./puzzleSchedule";
+import type { PuzzleReview } from "./puzzleSchedule";
 import { replaySession } from "./replay";
 import type { ReplayStep } from "./replay";
 import { findPlacements, findSpins } from "./spins";
+import { parseSchedule } from "./training";
 
 export const MAX_HARVEST = 50;
-/** Puzzles in one set of saved moments or mistakes. */
+/** At most this many puzzles are asked in one set. */
 export const SET_SIZE = 10;
 export const PUZZLES_KEY = "tetr-trainer.puzzles.v1";
 
@@ -52,7 +55,7 @@ const AVOID: Record<Kind, string> = {
 };
 /** Plain-language explanation of the harvest rules, for the home section. */
 export const HARVEST_EXPLAIN =
-  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay. A moment you save from the coach's summary asks for the coach's move, or one just as good.";
+  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay. A moment you save from the coach's summary asks for the coach's move, or one just as good. A puzzle you solve without the hint comes back later each time, and one you miss comes back soon.";
 
 export type Move = { piece: Piece; hold: boolean; review: DrillReview };
 
@@ -198,13 +201,27 @@ function signature(def: PuzzleDef): string {
 /** A moment the player chose to keep from the coach's summary. */
 export const isSaved = ({ goal }: PuzzleDef) => goal.kind === "place";
 
-const openFirst = (puzzles: readonly PuzzleDef[]) =>
-  [...puzzles.filter((p) => !p.solved), ...puzzles.filter((p) => p.solved)];
+/** The higher, the sooner it makes room; equals go by age. */
+function roomOrder(def: PuzzleDef): number {
+  if (!isSaved(def)) return isLearned(def) ? 1 : 0;
+  return def.review?.box ?? (def.solved ? 1 : 0);
+}
+
+/** Those that do not fit: learned ones first, then the oldest. */
+const overflow = (puzzles: readonly PuzzleDef[], max: number) =>
+  [...puzzles].sort((a, b) => roomOrder(a) - roomOrder(b)).slice(max);
+
+/** A puzzle that is added again goes on where it was; a learned one starts over. */
+function goOn(def: PuzzleDef, old?: PuzzleDef): PuzzleDef {
+  if (!old || old === def || isLearned(old)) return def;
+  const { solved, review } = old;
+  return { ...(solved && { solved }), ...(review && { review }), ...def };
+}
 
 /**
  * Newest first; duplicates by id or by look keep the newest. At most `max` of
- * the mistakes that runs add, and as many of the moments the player saved. Of
- * those the solved ones make room first, also when they are saved once more.
+ * the mistakes that runs add, and as many of the moments the player saved.
+ * Learned ones make room first, and of the saved moments then the solved ones.
  */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
@@ -214,17 +231,19 @@ export function mergePuzzles(
   const ids = new Set<string>();
   const looks = new Set<string>();
   // Two mistakes can look alike and still differ below the surface; saved moments cannot.
-  const solved = new Set(existing.filter((p) => p.solved && isSaved(p)).map(signature));
+  const known = new Map(existing.map((p) => [isSaved(p) ? signature(p) : p.id, p]));
   const out: PuzzleDef[] = [];
   for (const def of [...fresh, ...existing]) {
     const look = signature(def);
     if (ids.has(def.id) || looks.has(look)) continue;
     ids.add(def.id);
     looks.add(look);
-    out.push(solved.has(look) && !def.solved ? { ...def, solved: true } : def);
+    out.push(goOn(def, known.get(isSaved(def) ? look : def.id)));
   }
-  const added = out.filter((def) => !isSaved(def));
-  const over = [...added.slice(max), ...openFirst(out.filter(isSaved)).slice(max)];
+  const over = [
+    ...overflow(out.filter((def) => !isSaved(def)), max),
+    ...overflow(out.filter(isSaved), max),
+  ];
   return out.filter((def) => !over.includes(def));
 }
 
@@ -284,15 +303,6 @@ export function harvestPuzzles(
     [],
     max,
   );
-}
-
-/** What to practise now: saved moments, unsolved ones first, and the latest mistakes. */
-export function practiceSets(puzzles: readonly PuzzleDef[]) {
-  const saved = puzzles.filter(isSaved);
-  return {
-    saved: openFirst(saved).slice(0, SET_SIZE),
-    mistakes: puzzles.filter((p) => !isSaved(p)).slice(0, SET_SIZE),
-  };
 }
 
 export function themeCounts(
@@ -368,6 +378,7 @@ function puzzleFrom(value: unknown): PuzzleDef | null {
   const p = value as Record<string, unknown>;
   const pos = p.position as Record<string, unknown> | undefined;
   const goal = parseGoal(p.goal);
+  const review = parseSchedule(p.review);
   if (![p.id, p.title, p.prompt, p.explanation].every(isStr)) return null;
   if (!Array.isArray(p.themes) || p.themes.length === 0 || !p.themes.every(isStr))
     return null;
@@ -406,6 +417,7 @@ function puzzleFrom(value: unknown): PuzzleDef | null {
     ...(p.dig === true && { dig: true as const }),
     ...(p.allowHold === false && { allowHold: false }),
     ...(p.solved === true && { solved: true as const }),
+    ...(review && { review }),
     guide,
     source: "session",
   };
@@ -514,14 +526,36 @@ export function reconcileHarvest(
   return puzzles;
 }
 
-/** Marks a puzzle from your own games as solved, for good, once it is. */
+/** The stored puzzles after harvesting `records`, each with a saved date to come back. */
+export function yourPuzzles(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  records: readonly SessionRecord[],
+  now: number,
+): PuzzleDef[] {
+  const found = reconcileHarvest(storage, records);
+  const puzzles = withSchedules(found, now);
+  if (puzzles.some((p, i) => p !== found[i]))
+    writeStored(storage, { ...readStored(storage), puzzles });
+  return puzzles;
+}
+
+/**
+ * Keeps an answer to a puzzle from your own games: that it was solved, for
+ * good, and its new schedule, which a later try in the same sitting does not
+ * have. False when nothing was saved.
+ */
 export function keepResult(
   storage: Pick<Storage, "getItem" | "setItem">,
   { id }: PuzzleDef,
   status: PuzzleStatus,
-) {
-  if (status !== "solved") return;
+  review?: PuzzleReview,
+): boolean {
+  const solved = status === "solved";
+  if (!solved && !review) return false;
   const stored = readStored(storage);
-  const puzzles = stored.puzzles.map((p) => (p.id === id ? { ...p, solved: true as const } : p));
-  writeStored(storage, { ...stored, puzzles });
+  if (!stored.puzzles.some((p) => p.id === id)) return false;
+  const puzzles = stored.puzzles.map((p) =>
+    p.id === id ? { ...p, ...(solved && { solved }), ...(review && { review }) } : p,
+  );
+  return writeStored(storage, { ...stored, puzzles });
 }

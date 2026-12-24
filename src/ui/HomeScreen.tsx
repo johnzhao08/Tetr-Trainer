@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { REFERENCE, SIDE_TRACK } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
-import { HARVEST_EXPLAIN, practiceSets, themeCounts } from "../core/harvest";
+import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
 import { chosenRank } from "../core/player";
 import type { Player } from "../core/player";
-import type { Progress } from "../core/progress";
 import type { Start } from "../core/skills";
 import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
+import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
 import { DataSection } from "./DataSection";
 import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
@@ -70,6 +70,10 @@ export function HomeScreen({
   const [training, setTraining] = useState(readTraining);
   const now = useNow(training.review);
   const due = dueItems({ items: training.review }, now).length;
+  // Re-runs after an import, so restored sessions get harvested too.
+  const puzzles = useMemo(() => readPuzzles(progress), [progress]);
+  const puzzleNow = useNow(useMemo(() => reviewItems(puzzles), [puzzles]));
+  const toSolve = duePuzzles(puzzles, puzzleNow);
   return (
     <>
       <header className="site-header">
@@ -86,7 +90,7 @@ export function HomeScreen({
           freeplayActive={freeplayActive}
           onFreeplay={onFreeplay}
         />
-          <HomeTabs tab={tab} onTab={onTab} badges={{ progress: due }}>
+          <HomeTabs tab={tab} onTab={onTab} badges={{ puzzles: toSolve.length, progress: due }}>
             {tab === "skills" && (
               <SkillsPanel rank={chosenRank(player, progress)} progress={progress} onStart={onStart} />
             )}
@@ -101,7 +105,7 @@ export function HomeScreen({
                     Open Spin vision
                   </button>
                 </section>
-                <YourPuzzles progress={progress} onSet={onPuzzleSet} />
+                <YourPuzzles puzzles={puzzles} due={toSolve} now={puzzleNow} onSet={onPuzzleSet} />
                 <PuzzleGroups onPuzzle={onPuzzle} />
               </>
             )}
@@ -206,17 +210,19 @@ function PuzzleGroups({ onPuzzle }: { onPuzzle: (id: string) => void }) {
 }
 
 function YourPuzzles({
-  progress,
+  puzzles,
+  due,
+  now,
   onSet,
 }: {
-  progress: Progress;
+  puzzles: PuzzleDef[];
+  due: PuzzleDef[];
+  now: number;
   onSet: (set: PuzzleDef[]) => void;
 }) {
-  // Re-runs after an import, so restored sessions get harvested too.
-  const puzzles = useMemo(() => readPuzzles(progress), [progress]);
   const counts = themeCounts(puzzles);
-  const { saved, mistakes } = practiceSets(puzzles);
-  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  const set = due.slice(0, SET_SIZE);
+  const waiting = waitingText(puzzles, now);
   return (
     <section className="level-section" aria-labelledby="your-puzzles">
       <div className="level-heading">
@@ -236,16 +242,12 @@ function YourPuzzles({
               </li>
             ))}
           </ul>
-          {saved.length > 0 && (
-            <button className="button primary" onClick={() => onSet(saved)}>
-              Practise {plural(saved.length, "saved moment")}
-            </button>
-          )}{" "}
-          {mistakes.length > 0 && (
-            <button className={`button ${saved.length ? "" : "primary"}`} onClick={() => onSet(mistakes)}>
-              Practise your last {plural(mistakes.length, "mistake")}
+          {set.length > 0 && (
+            <button className="button primary" onClick={() => onSet(set)}>
+              Practise {set.length < due.length && `${set.length} of `}{due.length} due
             </button>
           )}
+          {waiting && <p className="step-note">{waiting}</p>}
         </>
       )}
     </section>
