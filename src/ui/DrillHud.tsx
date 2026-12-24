@@ -23,7 +23,7 @@ import { MiniBoard } from "./MiniBoard";
 /** B2B at which the next attack gets the Surge bonus. */
 export const SURGE_AT = 4;
 
-// What this run is for and how the last placement went; read at a glance.
+// What this run is for; read at a glance. The coach speaks only afterwards.
 export function DrillGoal({
   session,
   state,
@@ -60,7 +60,6 @@ export function DrillGoal({
           {def.failOn?.violations !== undefined && ` of ${def.failOn.violations}`}
         </p>
       )}
-      <CoachChip review={session.reviews[state.pieces - 1]} index={state.pieces - 1} />
     </section>
   );
 }

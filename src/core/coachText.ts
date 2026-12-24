@@ -14,6 +14,21 @@ export const FACT_LABELS: Record<Fact["kind"], string> = {
   moreAttack: "Attack left on the table",
 };
 
+/** What to do about each kind of leak. */
+export const FACT_TIPS: Record<Fact["kind"], string> = {
+  topOut: "Keep the stack low and clear lines early when it gets tall.",
+  finish: "Look for the move that reaches the goal, and play toward it.",
+  payoff: "Build toward a quad or T-spin double a few pieces ahead.",
+  tanked: "Clear a line when garbage is about to rise, to hold it back.",
+  brokeB2b: "While a chain is running, clear with a quad or a spin.",
+  wastedT: "Hold the T until there is a spin slot for it.",
+  buriedHole: "Keep the garbage hole open and dig down to it first.",
+  smallClear: "Leave the lines up and build a bigger clear.",
+  hole: "Place pieces so that no gap gets covered.",
+  noFit: "Leave a surface with room for more shapes.",
+  moreAttack: "Plan your clears a few pieces ahead.",
+};
+
 export function clearName({ piece, spin, lines }: LineMove): string {
   const mini = piece.type === "T" && spin === "mini" ? "mini" : "";
   const by = spin ? `${piece.type}-spin` : "";
@@ -29,6 +44,9 @@ const aClear = (move: LineMove) => {
 const plural = (n: number) => (n === 1 ? "" : "s");
 const count = (n: number, noun: string) => `${n} ${noun}${plural(n)}`;
 const attackLines = (n: number) => `${count(n, "line")} of attack`;
+/** "Clears a quad, worth 4 lines of attack." */
+export const clearText = (move: LineMove) =>
+  `Clears ${aClear(move)}, worth ${worthOf(move)}.`;
 const ordinal = (n: number) => `${n}${["st", "nd", "rd"][n - 1] ?? "th"}`;
 
 /** Columns are numbered 1 to 10 from the left. */
