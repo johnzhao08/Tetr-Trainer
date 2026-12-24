@@ -140,7 +140,7 @@ describe("answer keys", () => {
   }, 180_000);
   it("rejects a scenario whose answer flips under another policy", () => {
     expect(robustAnswer(buildScenario("height", 1, 0))).toBeNull();
-  }, 60_000);
+  });
 });
 
 describe("attack timing and terminal events", () => {
@@ -168,7 +168,7 @@ describe("attack timing and terminal events", () => {
     expect(ko).toBeDefined();
     expect(ko!.endedMs).toBeLessThan(DECISION_PIECES * PIECE_MS + 1500);
     expect(ko!.died).toBe(false);
-  }, 60_000);
+  });
 });
 
 describe("opponent start", () => {
@@ -294,14 +294,14 @@ describe("opponent board compositions", () => {
     const nine = compositions(tall).find((v) => v.opponent.start!.stack === 9)!;
     expect(compare(tall).answer).not.toBe(compare(nine).answer);
     expect(robustAnswer(tall)).toBeNull();
-  }, 60_000);
+  });
   it("holds every published answer across the compositions", () => {
     for (const s of DECISIONS)
       for (const v of compositions(s))
         expect(compare(v).answer, `${s.id} ${JSON.stringify(v.opponent.start)}`).toBe(
           compare(s).answer,
         );
-  }, 60_000);
+  });
 });
 
 describe("opponent board on screen", () => {
@@ -344,5 +344,5 @@ describe("lesson wording", () => {
     );
     expect(one).toBeDefined();
     expect(lessonFor(one![1])).toMatch(/only (breaking|keeping) tops them out/);
-  }, 60_000);
+  });
 });
