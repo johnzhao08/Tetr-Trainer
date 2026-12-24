@@ -85,6 +85,33 @@ describe("sounds", () => {
     expect(ctx.resume).toHaveBeenCalledTimes(2);
   });
 
+  it("goes silent, and never throws into the game, when audio breaks while playing", () => {
+    const { ctx } = fakeContext();
+    const start = vi.fn(() => {
+      throw new Error("audio is gone");
+    });
+    const sounds = new Sounds(() => ({ ...ctx, createOscillator: start }) as never);
+    sounds.unlock(on);
+    sounds.play(lock, on);
+    sounds.play(lock, on);
+    sounds.sample(on);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts over with the next key when the browser refuses to start audio", async () => {
+    const { ctx } = fakeContext("suspended");
+    ctx.resume.mockRejectedValueOnce(new Error("not now"));
+    const close = vi.fn(async () => {});
+    const make = vi.fn(() => ({ ...ctx, close }) as never);
+    const sounds = new Sounds(make);
+    sounds.unlock(on);
+    sounds.play(lock, on); // Would sound late, together with the next one.
+    await new Promise((done) => setTimeout(done));
+    expect(close).toHaveBeenCalledTimes(1);
+    sounds.unlock(on);
+    expect(make).toHaveBeenCalledTimes(2);
+  });
+
   it("never lets overlapping sounds add up past full scale", () => {
     const { ctx, voices } = fakeContext();
     const sounds = new Sounds(() => ctx as never);

@@ -79,18 +79,37 @@ export class Sounds {
 
   /** Call from a key press or a click: browsers block audio started elsewhere. */
   unlock(settings: SoundSettings) {
-    if (settings.muted || settings.volume <= 0 || this.failed) return;
-    try {
+    if (settings.muted || settings.volume <= 0) return;
+    this.safely(() => {
       if (!this.ctx) this.open(this.makeContext());
-      if (this.ctx!.state !== "running") this.ctx!.resume().catch(() => {});
+      const ctx = this.ctx!;
+      if (ctx.state !== "running") ctx.resume().catch(() => this.giveUp(ctx));
+    });
+  }
+
+  play(cues: readonly Cue[], settings: SoundSettings) {
+    if (cues.length) this.safely(() => this.sound(cues, settings));
+  }
+
+  /** A game must go on without audio, so a failure only makes it silent. */
+  private safely(act: () => void) {
+    if (this.failed) return;
+    try {
+      act();
     } catch {
-      this.failed = true; // Audio unavailable: stay silent.
+      this.failed = true;
       this.ctx = null;
     }
   }
 
-  play(cues: readonly Cue[], settings: SoundSettings) {
-    if (!cues.length || !this.ctx) return;
+  /** Drops what was waiting to sound; the next key tries again. */
+  private giveUp(ctx: AudioContext) {
+    if (this.ctx === ctx) this.ctx = null;
+    ctx.close().catch(() => {});
+  }
+
+  private sound(cues: readonly Cue[], settings: SoundSettings) {
+    if (!this.ctx) return;
     this.setVolume(settings);
     const ready = this.ctx.state === "running" || this.fresh;
     this.fresh = false;
@@ -104,11 +123,13 @@ export class Sounds {
   /** A short sound at the chosen volume; one still ringing follows the slider. */
   sample(settings: SoundSettings) {
     this.unlock(settings);
-    if (!this.ctx) return;
-    this.setVolume(settings);
-    if (this.ctx.currentTime < this.sampledAt + SAMPLE_GAP_S) return;
-    this.sampledAt = this.ctx.currentTime;
-    this.play([{ kind: "clear", lines: 2 }], settings);
+    this.safely(() => {
+      if (!this.ctx) return;
+      this.setVolume(settings);
+      if (this.ctx.currentTime < this.sampledAt + SAMPLE_GAP_S) return;
+      this.sampledAt = this.ctx.currentTime;
+      this.sound([{ kind: "clear", lines: 2 }], settings);
+    });
   }
 
   private open(ctx: AudioContext) {
