@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { cells, lock, TYPES } from "../src/core/board";
+import type { Board } from "../src/core/board";
+import { readReplay } from "../src/core/replayFile";
+import type { ReplayGame } from "../src/core/replayFile";
+import { playGame } from "../src/core/replayTurns";
+import type { PlayedGame } from "../src/core/replayTurns";
+import { judge } from "../src/core/verdict";
+
+const load = (name: string) => {
+  const read = readReplay(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8"));
+  if ("error" in read) throw new Error(read.error);
+  return read;
+};
+const match = load("league-round.ttrm.json");
+const solo = load("forty-lines.ttr.json");
+const play = (game: ReplayGame, file = match) => {
+  const played = playGame(game, file);
+  if ("error" in played) throw new Error(played.error);
+  return played;
+};
+const rounds = match.players.map((p) => ({ game: p.games[0], played: play(p.games[0]) }));
+const run = play(solo.players[0].games[0], solo);
+const all: PlayedGame[] = [...rounds.map((r) => r.played), run];
+const rows = (board: Board) => board.map((row) => row.map((c) => c ?? ".").join("")).join("/");
+
+describe("playing a replay", () => {
+  it("places every piece TETR.IO counted", () => {
+    for (const { game, played } of rounds) {
+      expect(played.turns).toHaveLength(game.stats!.piecesplaced as number);
+      expect(played.turns.filter((t) => t.placement.held)).toHaveLength(game.stats!.holds as number);
+      const sum = (of: (t: PlayedGame["turns"][number]) => number) =>
+        played.turns.reduce((n, t) => n + of(t), 0);
+      expect(sum((t) => t.placement.cleared)).toBe(game.stats!.lines);
+      const { attack, cleared } = game.stats!.garbage as Record<string, number>;
+      expect(sum((t) => t.placement.attack)).toBe(attack);
+      expect(sum((t) => t.placement.garbageCleared)).toBe(cleared);
+    }
+    expect(run.turns).toHaveLength(107);
+    expect(run.turns.reduce((n, t) => n + t.placement.cleared, 0)).toBe(40);
+  });
+
+  it("puts each piece where the player had room for it", () => {
+    for (const { turns } of all)
+      for (const { view, placement } of turns) {
+        const { landing } = placement;
+        const own = cells(landing);
+        expect(own.every(([x, y]) => view.board[y][x] === null)).toBe(true);
+        // It rests on something.
+        expect(own.some(([x, y]) => y === 0 || view.board[y - 1][x] !== null)).toBe(true);
+        expect(landing.type).toBe(placement.type);
+        expect(placement.held ? view.hold ?? view.queue[0] : view.current).toBe(landing.type);
+      }
+  });
+
+  it("leads from each board to the next one, but for garbage that rose", () => {
+    for (const { turns } of all)
+      for (const [i, { view, placement }] of turns.entries()) {
+        const next = turns[i + 1]?.view;
+        if (!next) break;
+        const after = lock(view.board, placement.landing).board;
+        const risen = next.board.findIndex((_, n) => rows(next.board.slice(n)).startsWith(rows(after).slice(0, 210)));
+        expect(risen, `piece ${i}`).toBeGreaterThanOrEqual(0);
+        const garbage = next.board.slice(0, risen);
+        expect(garbage.every((row) => row.filter((c) => c === "X").length === 9)).toBe(true);
+        if (risen) expect(view.incoming.reduce((n, g) => n + g.lines, 0)).toBeGreaterThanOrEqual(risen);
+      }
+  });
+
+  it("counts the bag the way the player could", () => {
+    for (const { turns } of all) {
+        const seen = turns.map(({ view: v }, i) => i + 1 + v.queue.length + (v.hold ? 1 : 0));
+        // The first hold uses up two pieces at once.
+        const dealt = [turns[0].view.current, ...turns[0].view.queue];
+        for (const [i, { view }] of turns.entries())
+          if (i) dealt.push(...view.queue.slice(-(seen[i] - seen[i - 1])));
+        for (const [i, { view }] of turns.entries()) {
+          const end = (Math.floor(seen[i] / TYPES.length) + 1) * TYPES.length;
+          if (end > dealt.length) break;
+          expect([...view.unseen].sort(), `piece ${i}`).toEqual(dealt.slice(seen[i], end).sort());
+        }
+      }
+  });
+
+  it("says when garbage can land: what rose was ready at that lock", () => {
+    let ready = 0;
+    for (const { turns } of rounds.map((r) => r.played))
+      for (const [i, { view, placement }] of turns.entries()) {
+        const next = turns[i + 1]?.view;
+        if (!next || placement.cleared) continue;
+        const due = view.incoming.filter((g) => g.readyAt <= view.lockedAt + 1e-6);
+        const lines = Math.min(view.garbageCap, due.reduce((n, g) => n + g.lines, 0));
+        const count = (b: Board) => b.filter((row) => row.includes("X")).length;
+        expect(count(next.board) - count(view.board), `piece ${i}`).toBe(lines);
+        ready += lines;
+      }
+    expect(ready).toBeGreaterThan(10);
+  });
+
+  it("knows the rules of the mode", () => {
+    const [{ view }] = rounds[0].played.turns;
+    expect(view).toMatchObject({ openerPhase: 14, garbageCap: 8, canHold: true, pieces: 0, b2b: -1, combo: -1 });
+    expect(view.ramp).toEqual({ garbageMultiplier: 1, garbageIncrease: 0.008, garbageMarginMs: 180_000 });
+    expect(view.ends).toBeUndefined();
+    // A 40 line run ends at 40, whatever it sends.
+    expect(run.turns[0].view.ends).toEqual({ lines: 40 });
+    expect(run.turns.at(-1)!.view.ends!.lines).toBeLessThanOrEqual(4);
+  });
+
+  it("gives the time of each lock and what the pace was", () => {
+    for (const { turns } of all) {
+      const times = turns.map((t) => t.placement.atMs);
+      expect([...times].sort((a, b) => a - b)).toEqual(times);
+      for (const { view, placement } of turns) expect(placement.atMs).toBe(view.lockedAt);
+    }
+    const { finaltime } = solo.players[0].games[0].stats!;
+    expect(run.turns.at(-1)!.placement.atMs).toBeCloseTo(finaltime as number, -2);
+  });
+
+  it("hands the coach turns it can judge", () => {
+    const { turns } = rounds[0].played;
+    const picks = [turns[3], turns[12], turns.at(-2)!, run.turns[20], run.turns.at(-1)!];
+    for (const { view, placement } of picks) {
+      const verdict = judge(view, placement, 600);
+      expect(verdict, `piece ${placement.index}`).not.toBeNull();
+      expect(verdict!.index).toBe(placement.index);
+    }
+  });
+
+  it("refuses a round that does not add up to what TETR.IO counted", () => {
+    const [{ game }] = rounds;
+    const other = { ...game, options: { ...game.options, seed: game.options.seed + 1 } };
+    expect(playGame(other, match)).toEqual({ error: expect.stringMatching(/replayed exactly/) });
+    const off = { ...game, stats: { ...game.stats, piecesplaced: 2 } };
+    expect(playGame(off, match)).toEqual({ error: expect.stringMatching(/replayed exactly/) });
+    // Nothing to compare with: it cannot be trusted either.
+    expect(playGame({ ...game, stats: null }, match)).toHaveProperty("error");
+  });
+
+  it("does not throw on events that make no sense", () => {
+    const [{ game }] = rounds;
+    const events = [{ frame: 0, type: "keydown" }, { frame: 4, type: "ige", data: null }];
+    expect(playGame({ ...game, events }, match)).toHaveProperty("error");
+  });
+});
