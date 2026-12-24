@@ -3,8 +3,8 @@ import { RANK_BENCHMARKS } from "../src/core/curriculum";
 import type { Rank } from "../src/core/curriculum";
 import { findDrill } from "../src/core/drillLookup";
 import { createRun, finishRun } from "../src/core/drillRun";
-import { emptyProgress, evaluateGate, exportProgress, importProgress, loadProgress, MAX_PER_DRILL, PROGRESS_KEY,
-  recordSession, saveProgress } from "../src/core/progress";
+import { emptyProgress, evaluateGate, exportProgress, FREEPLAY_ID, importProgress, loadProgress, MAX_FREEPLAY, MAX_PER_DRILL,
+  MAX_TOTAL, PROGRESS_KEY, recordSession, saveProgress } from "../src/core/progress";
 import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { nextRank, RANK_NUMBERS } from "../src/core/rankGoals";
 import { activeSkills, keepPasses, skillsFor, skillStatus, weakestArea } from "../src/core/skills";
@@ -213,6 +213,26 @@ describe("skill status", () => {
         assisted: true, metrics: {} });
     expect(p.sessions).toHaveLength(4 + MAX_PER_DRILL);
     expect(skillStatus(skill("dig"), played(1, p, "match-dig", { vsPro: 1.4 })).current).toBe(1);
+  });
+  it("lets runs with help in other drills and games push out none that count", () => {
+    const helped = (n: number, p: Progress, drillId: string) =>
+      Array.from({ length: n }).reduce<Progress>((acc) => recordSession(acc, { id: `h${++at}`, drillId,
+        endedAt: at, durationMs: 1, completed: false, assisted: true, metrics: {} }), p);
+    let p = add(played(4, emptyProgress(), "match-dig", { vsPro: 1.4 }), FREEPLAY_ID, { pps: 1, app: 0.3 });
+    for (let i = 0; i < MAX_TOTAL / MAX_PER_DRILL; i++) p = helped(MAX_PER_DRILL, p, `other-${i}`);
+    p = helped(MAX_FREEPLAY, p, FREEPLAY_ID);
+    expect(p.sessions.filter((s) => !s.assisted)).toHaveLength(5);
+    expect(skillStatus(skill("dig"), played(1, p, "match-dig", { vsPro: 1.4 })).current).toBe(1);
+    // The newest ones with help are still there, but not all of them.
+    expect(p.sessions.at(-1)!.assisted).toBe(true);
+    expect(p.sessions.length).toBeLessThan(MAX_FREEPLAY);
+  });
+  it("shows a level as passed only at ranks whose own goal was met", () => {
+    // The slow run counts at B, where the average is 1.3 of 1.25, but not at A.
+    const p = [1, 1, 2.5, 1, 1, 1].reduce((acc, vsPro) =>
+      played(1, acc, "match-dig", { vsPro, pps: vsPro > 1 ? 1.2 : 1.5 }), emptyProgress());
+    const passed = (rank: Rank) => skillStatus(skill("dig", rank), p).levels.map((l) => l.passed);
+    expect([passed("B"), passed("A")]).toEqual([[true, false, false], [true, true, false]]);
   });
   it("counts only runs that came one after the other as the last few", () => {
     // Never more than 2 wins in 5, but the fastest one outlives the losses after it.
