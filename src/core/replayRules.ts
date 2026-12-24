@@ -1,5 +1,5 @@
 // Which games were played by the rules of TETRA LEAGUE, the only ones the coach knows.
-import type { ReplayGame } from "./replayFile";
+import type { ReplayFile, ReplayGame } from "./replayFile";
 
 // The last event of a league round lists every setting there is, and these are its values.
 /** Settings with their usual value, which a file leaves out. */
@@ -50,13 +50,18 @@ function follows(options: ReplayGame["options"], said: object, known: object, fr
 const FREE_SOLO = new Set([...FREE, ...Object.keys(CHANGED), "objective_type", "objective_count"]);
 FREE_SOLO.delete("gincrease");
 
+/** Since then TETR.IO keeps garbage in the order the engine and the coach know. */
+const GARBAGE_SINCE = "2025-05-06T19:00:00.000Z";
+
 /** Why the coach cannot judge a game, or null when it can. */
-export function playable(game: ReplayGame, mode: string): string | null {
+export function playable(game: ReplayGame, { mode, playedAt }: Pick<ReplayFile, "mode" | "playedAt">): string | null {
   const { options } = game;
   if (options.zenith === true || options.bagtype === "zenith" || mode.startsWith("zenith"))
     return "Quick Play cannot be replayed yet. Use a TETRA LEAGUE match or a 40 lines run.";
   if (options.levels === true || options.masterlevels === true || mode === "blitz")
     return "Blitz cannot be replayed yet, because its gravity follows levels. Use a TETRA LEAGUE match or a 40 lines run.";
+  if (isMatch(game) && playedAt && playedAt < GARBAGE_SINCE)
+    return "This was played before May 2025 by older rules, and the coach only knows those of now.";
   const { objective_type, objective_count } = options;
   const lines = objective_type === "lines" && Number.isInteger(objective_count) ? Number(objective_count) : 0;
   if (!isMatch(game) && (lines < 1 || lines > 1000))
