@@ -281,12 +281,12 @@ const NOT_EXACT = "This one could not be replayed exactly, so the coach leaves i
 /** Every turn of a game, or why there are none to judge. */
 export function playGame(
   game: ReplayGame,
-  { mode, playedAt }: Pick<ReplayFile, "mode" | "playedAt">,
+  file: Pick<ReplayFile, "mode" | "playedAt">,
 ): PlayedGame | { error: string } {
-  const error = playable(game, mode);
+  const error = playable(game, file);
   if (error) return { error };
   try {
-    const played = play(game, playedAt);
+    const played = play(game, file.playedAt);
     return matches(game, played) ? { turns: played.turns } : { error: NOT_EXACT };
   } catch {
     return { error: NOT_EXACT };
