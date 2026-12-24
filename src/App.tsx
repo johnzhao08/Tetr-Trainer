@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { createFreeplay } from "./ui/useTrainer";
 import { FreeplayScreen } from "./ui/FreeplayScreen";
@@ -25,6 +25,7 @@ import { initialSettings } from "./ui/useTrainer";
 import type { Player } from "./core/player";
 import type { Start } from "./core/skills";
 import { readPlayer, writePlayer } from "./ui/progressStorage";
+import { sounds } from "./ui/sounds";
 
 type View =
   | { kind: "home" }
@@ -52,6 +53,13 @@ export default function App() {
   // Kept here so returning home lands on the section you left.
   const [homeTab, setHomeTab] = useState<HomeTab>("skills");
   const [player, setPlayer] = useState(readPlayer);
+  // Starting audio can take a tenth of a second, which the first key of a run
+  // must not wait for. Any click before it, such as the one on Start, will do.
+  useEffect(() => {
+    const ready = () => sounds.unlock(settings.sounds);
+    document.addEventListener("click", ready);
+    return () => document.removeEventListener("click", ready);
+  }, [settings.sounds]);
   // Screens hand back the settings they ended with; adopt them before leaving.
   const adopt = (next?: Settings) => {
     if (!next) return;

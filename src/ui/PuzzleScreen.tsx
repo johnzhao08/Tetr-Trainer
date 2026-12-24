@@ -5,6 +5,7 @@ import { puzzleController } from "../core/controller";
 import { PuzzleSession } from "../core/puzzle";
 import type { PuzzleDef } from "../core/puzzle";
 import { PUZZLES, findPuzzle } from "../core/puzzles";
+import { comeBackText, newSitting } from "../core/puzzleSchedule";
 import { recordSession } from "../core/progress";
 import type { Settings } from "../core/settings";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
@@ -100,6 +101,8 @@ export function PuzzleRun({
   // Match puzzles and the coach's moments have an answer of their own.
   const oldCoach = !def.credit && def.goal.kind !== "place";
   const finished = useRef(false);
+  const [sitting] = useState(newSitting);
+  const [comeBack, setComeBack] = useState<string | null>(null);
   // A new puzzle starts at the top, where its goal is.
   useEffect(() => {
     // Not returned: newer browsers give back a promise, which is no cleanup.
@@ -119,14 +122,18 @@ export function PuzzleRun({
       return;
     }
     // Puzzles from your own games are practice, not rated history.
-    if (def.source === "session") writeResult(def, status);
+    if (def.source === "session") {
+      const now = Date.now();
+      const review = sitting(def, status, hinted.current, now);
+      if (writeResult(def, status, review) && review) setComeBack(comeBackText(review, now));
+    }
     if (playing || def.source === "session") {
       runId.current = null;
       return;
     }
     runId.current ??= newSessionId();
     writeProgress(recordSession(readProgress(), session.record(runId.current, Date.now())));
-  }, [playing, status, session, def, onFinish]);
+  }, [playing, status, session, def, onFinish, sitting]);
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus({ preventScroll: true });
   }, [playing, settingsOpen, state.pieces]);
@@ -242,6 +249,7 @@ export function PuzzleRun({
               onRetry={() => act(restart)}
               onUndo={() => act(undo)}
               onNext={onNext}
+              comeBack={comeBack}
             />
           )}
         </section>
