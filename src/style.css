@@ -1852,3 +1852,11 @@ time {
 .replay-progress progress { width: min(100%, 260px); accent-color: var(--accent); }
 .replay-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
 .replay-rounds .drill-card[aria-pressed="true"] { border-color: var(--accent); }
+.speed-table { border-collapse: collapse; width: min(100%, 480px); font-size: 13px; font-variant-numeric: tabular-nums; }
+.speed-table th, .speed-table td { padding: 6px 0 6px 12px; text-align: right; font-weight: 400; }
+.speed-table th:first-child { padding-left: 0; text-align: left; }
+.speed-table thead th { color: var(--muted); }
+.speed-table tbody tr + tr { border-top: 1px solid var(--border); }
+.speed-table tbody th[scope="rowgroup"] { padding-top: 16px; color: var(--text-strong); font-weight: 600; }
+.speed-table small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.speed-table ~ p { margin: 12px 0; max-width: 620px; line-height: 1.6; }

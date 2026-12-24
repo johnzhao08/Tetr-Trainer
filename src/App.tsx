@@ -188,7 +188,9 @@ export default function App() {
       <>
         <ReplayScreen
           replay={replay}
+          rank={player.rank}
           onReplay={setReplay}
+          onStart={start}
           onHome={() => goHome()}
           onSettings={() => setSettingsOpen(true)}
         />
