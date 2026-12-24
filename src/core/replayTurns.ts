@@ -28,6 +28,11 @@ const MAX_ATTACKS = 1000;
 const option = ({ options }: ReplayGame) => <T extends string | number | boolean>(name: string, otherwise: T): T =>
   typeof options[name] === typeof otherwise ? (options[name] as T) : otherwise;
 
+/** How keys repeat and pieces drop, where a file leaves it out. */
+const HANDLING = {
+  arr: 0, das: 6, dcd: 0, sdf: 41, safelock: false, cancel: false, may20g: true, irs: "tap", ihs: "tap",
+};
+
 function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParams {
   const get = option(game);
   const { seed, handling } = game.options;
@@ -50,25 +55,17 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
     garbage: {
       bombs: get("usebombs", false),
       cap: {
-        absolute: get("garbageabsolutecap", 0),
-        increase: get("garbagecapincrease", 0),
-        max: get("garbagecapmax", 40),
-        value: get("garbagecap", 8),
-        marginTime: get("garbagecapmargin", 0),
+        value: get("garbagecap", 8), max: get("garbagecapmax", 40), absolute: get("garbageabsolutecap", 0),
+        increase: get("garbagecapincrease", 0), marginTime: 0,
       },
       boardWidth: width,
       garbage: { speed: get("garbagespeed", 20), holeSize: get("garbageholesize", 1) },
       messiness: {
-        change: get("messiness_change", 1),
-        nosame: get("messiness_nosame", false),
-        timeout: get("messiness_timeout", 0),
-        within: get("messiness_inner", 0),
-        center: get("messiness_center", false),
+        change: get("messiness_change", 1), within: get("messiness_inner", 0), timeout: get("messiness_timeout", 0),
+        nosame: get("messiness_nosame", false), center: get("messiness_center", false),
       },
       multiplier: {
-        value: get("garbagemultiplier", 1),
-        increase: get("garbageincrease", 0.008),
-        marginTime: get("garbagemargin", 10800),
+        value: get("garbagemultiplier", 1), increase: get("garbageincrease", 0.008), marginTime: get("garbagemargin", 10800),
       },
       specialBonus: get("garbagespecialbonus", false),
       openerPhase: get("openerphase", 0),
@@ -76,17 +73,7 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
       rounding: get("roundmode", "down"),
     },
     gravity: { value: get("g", 0.02), increase: get("gincrease", 0), marginTime: get("gmargin", 0) },
-    handling: {
-      arr: hand("arr", 0),
-      das: hand("das", 6),
-      dcd: hand("dcd", 0),
-      sdf: hand("sdf", 41),
-      safelock: hand("safelock", false),
-      cancel: hand("cancel", false),
-      may20g: hand("may20g", true),
-      irs: hand("irs", "tap"),
-      ihs: hand("ihs", "tap"),
-    },
+    handling: Object.fromEntries(Object.entries(HANDLING).map(([name, usual]) => [name, hand(name, usual)])),
     b2b: {
       chaining: !charging,
       charging: charging && { at: get("b2bcharge_at", 4), base: get("b2bcharge_base", 3) },
@@ -103,10 +90,8 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
       },
       infiniteHold: get("infinite_hold", false),
       movement: {
-        infinite: get("infinite_movement", false),
-        lockResets: get("lockresets", 15),
-        lockTime: get("locktime", 30),
-        may20G: get("gravitymay20g", true),
+        infinite: get("infinite_movement", false), may20G: get("gravitymay20g", true),
+        lockResets: get("lockresets", 15), lockTime: get("locktime", 30),
       },
       stride: get("stride", false),
       // Rules that changed over time go by the day it was played.
@@ -117,7 +102,7 @@ function engineConfig(game: ReplayGame, playedAt: string): EngineInitializeParam
     }),
   };
   // The file may name a rule the engine has no type for; `playable` ruled those out.
-  return config as EngineInitializeParams;
+  return config as unknown as EngineInitializeParams;
 }
 
 const typeOf = (mino: string) => mino.toUpperCase() as Tetromino;

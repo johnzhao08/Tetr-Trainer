@@ -123,11 +123,7 @@ describe("playing a replay", () => {
 
   it("only plays with rules that were checked first", () => {
     // Not rules of the board: who plays, how, and where the run ends.
-    const free = [
-      "seed", "handling", "objective_type", "objective_count", "no_szo", "stride", "can_retry", "can_undo",
-      // Does nothing while the cap does not grow.
-      "garbagecapmargin",
-    ];
+    const free = ["seed", "handling", "objective_type", "objective_count", "no_szo", "stride"];
     const reads = (game: ReplayGame, act: (watched: ReplayGame) => unknown) => {
       const names = new Set<string>();
       const get = (options: ReplayGame["options"], name: string) => (names.add(name), options[name]);
