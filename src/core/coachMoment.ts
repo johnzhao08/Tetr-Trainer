@@ -2,7 +2,7 @@
 // coach's own answer.
 import type { CoachEntry } from "./coachLog";
 import { inline } from "./coachSummary";
-import { aClear, advice, FACT_LABELS, FACT_TIPS, ordinal } from "./coachText";
+import { aClear, advice, FACT_LABELS, ordinal, tipFor } from "./coachText";
 import { addPuzzles, rowsOf } from "./harvest";
 import type { MomentResult } from "./harvest";
 import { garbageMultiplierAt, isReady } from "./incoming";
@@ -46,7 +46,7 @@ function ending({ view: { ends }, msPerPiece }: CoachEntry, { facts }: Verdict) 
 }
 
 /** A nudge toward the coach's move, which the tip for the mistake may not fit. */
-function hintFor({ facts: [fact], best: { moves } }: Verdict) {
+function hintFor({ facts: [fact], best: { moves } }: Verdict, canHold: boolean) {
   if (moves[0].lines) return `There is ${aClear(moves[0])} on the board right now.`;
   switch (fact.kind) {
     case "payoff":
@@ -58,7 +58,7 @@ function hintFor({ facts: [fact], best: { moves } }: Verdict) {
     case "brokeB2b":
       return "Leave the lines for now, so that the chain goes on.";
     default:
-      return FACT_TIPS[fact.kind];
+      return tipFor(fact.kind, canHold);
   }
 }
 
@@ -72,7 +72,7 @@ export function puzzleFromMoment(
   const said = verdict && advice(verdict);
   if (!said) return null;
   const { board, ...seen } = view;
-  const { incoming, lockedAt, pieces, openerPhase, ramp } = view;
+  const { canHold, incoming, lockedAt, pieces, openerPhase, ramp } = view;
   const multiplier = garbageMultiplierAt(ramp, lockedAt);
   const position: Position = {
     rows: rowsOf(board),
@@ -93,8 +93,8 @@ export function puzzleFromMoment(
     id,
     title: `Fix a mistake: ${inline(FACT_LABELS[kind])}`,
     themes: [...new Set(verdict.facts.map((fact) => FACT_LABELS[fact.kind]))],
-    prompt: `Find the better move for this piece. You may hold it.${ending(entry, verdict)}`,
-    hint: hintFor(verdict),
+    prompt: `Find the better move for this piece.${canHold ? " You may hold it." : ""}${ending(entry, verdict)}`,
+    hint: hintFor(verdict, canHold),
     explanation: `In ${drillTitle}: ${said.did} Better: ${inline(said.instead)}. ${said.why}`,
     position,
     goal: {
@@ -107,6 +107,7 @@ export function puzzleFromMoment(
     source: "session",
     // The landings are for this side of the board only.
     noMirror: true,
+    ...(!canHold && { allowHold: false }),
   };
 }
 

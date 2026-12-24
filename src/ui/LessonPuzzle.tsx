@@ -96,7 +96,6 @@ export function LessonPuzzle({
             progress={session.progress}
             pieces={state.pieces}
             seconds={Math.floor(state.elapsedMs / 1000)}
-            review={session.reviews.at(-1)}
             hintShown={hintShown}
             onHint={() => act(() => setHintShown(!hintShown))}
             settings={settings}

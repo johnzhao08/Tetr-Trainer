@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
-import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
+import { advice, FACT_LABELS, tipFor } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
 import { boardRows } from "../core/drillView";
 import type { MomentResult } from "../core/harvest";
@@ -144,6 +144,7 @@ export function CoachSummary({
 }) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
+  const canHold = views.some((view) => view.canHold);
   const beside = rank && besideRank(summary, rank);
   const [first, ...rest] = headline(summary, total);
   const lines = beside?.asGood ? [first, beside.asGood, ...rest] : [first, ...rest];
@@ -160,7 +161,7 @@ export function CoachSummary({
           <ul className="coach-leaks">
             {summary.leaks.map(({ kind, count }) => (
               <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}{" "}
+                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {tipFor(kind, canHold)}{" "}
                 {beside?.leaks[kind]}
               </li>
             ))}

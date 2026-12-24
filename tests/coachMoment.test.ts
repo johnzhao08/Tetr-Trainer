@@ -81,6 +81,18 @@ describe("a saved coach moment", () => {
     expect(ties).toBeGreaterThan(0);
   });
 
+  it("asks for a move without hold after a drill that forbids it", () => {
+    const [entry] = moments("no-hold-40l", 0, 12);
+    const store = memory();
+    expect(saveCoachMoment(store, entry, "c-1", "Drill")).toBe("saved");
+    const [def] = loadPuzzles(store);
+    expect(def.allowHold).toBe(false);
+    expect(def.prompt).not.toMatch(/hold/i);
+    const { good } = entry.verdict!;
+    expect(good.some(({ held }) => held)).toBe(false);
+    for (const move of good) expect(after(def, move).status).toBe("solved");
+  });
+
   it("accepts every move the coach scores as good, listed or not", () => {
     // Two pieces before the end of a spike drill many landings are worth the same.
     const entry = moments("match-spike", 25, 7).find((e) => e.view.ends?.pieces === 2)!;
