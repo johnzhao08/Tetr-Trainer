@@ -11,7 +11,7 @@ import { forPlayer } from "../core/rankGoals";
 import { levelFor, playsAtPace } from "../core/skills";
 import type { Start } from "../core/skills";
 import { createRun, finishRun } from "../core/drillRun";
-import { saveCoachMoment } from "../core/coachMoment";
+import { saveCoachMoment, saveMistakes } from "../core/coachMoment";
 import { drillReview } from "../core/coachHistory";
 import { coachable } from "../core/coachSummary";
 import type { MomentResult } from "../core/harvest";
@@ -136,6 +136,12 @@ export function DrillScreen({
   );
 }
 
+/** Saves what the coach has found so far; a run has an id once it is over. */
+function keepMistakes({ coach, session }: ReturnType<typeof createRun>, id: string | null): number[] {
+  const s = storage();
+  return s && id ? saveMistakes(s, coach, id, session.def.title) : [];
+}
+
 function DrillRun({
   def,
   stage,
@@ -204,6 +210,15 @@ function DrillRun({
     if (review) writeReview(runId.current, review);
   }, [read, run]);
 
+  const [kept, setKept] = useState<readonly number[]>([]);
+  useEffect(() => {
+    if (read) setKept(keepMistakes(run, runId.current));
+  }, [read, run]);
+  // Whoever leaves before all is read keeps what was found so far.
+  useEffect(() => () => {
+    if (run.coach.next()) keepMistakes(run, runId.current);
+  }, [run]);
+
   // Buttons ignore game keys, so hand focus back to the board.
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus();
@@ -213,6 +228,8 @@ function DrillRun({
     board.current?.focus();
   };
   const retryFrom = (index: number) => {
+    if (run.coach.next()) keepMistakes(run, runId.current);
+    setKept([]);
     run.retryFrom(index);
     retried.current = true;
     setOutcome(null);
@@ -304,6 +321,7 @@ function DrillRun({
           outcome={outcome}
           before={run.before}
           coach={coach.report}
+          kept={kept}
           onRetry={onRetry}
           onRetryFrom={retryFrom}
           onPractise={practise}

@@ -7,16 +7,15 @@ import {
   addPuzzles,
   emptyPuzzleStore,
   hasPuzzleData,
-  harvestRecord,
   loadPuzzleStore,
   loadPuzzles,
-  reconcileHarvest,
 } from "../src/core/harvest";
 import { PROGRESS_KEY, emptyProgress, exportProgress, recordSession, saveProgress } from "../src/core/progress";
 import { defaultSettings } from "../src/core/settings";
 import type { Action } from "../src/core/settings";
 import { TRAINING_KEY, emptyTraining, exportTraining, saveTraining } from "../src/core/training";
 import type { Training } from "../src/core/training";
+import { oldMistakes } from "./support/oldMistakes";
 
 const press = (s: DrillSession, action: Action) => {
   s.keyDown(action);
@@ -49,7 +48,7 @@ const makeStorage = (failKey: string | null = null) => {
 
 const record = sloppyRecord("r1", 1000);
 const progress = recordSession(emptyProgress(), record);
-const puzzles = harvestRecord(record);
+const puzzles = oldMistakes(5);
 
 describe("puzzle store in backups", () => {
   it("round-trips the puzzles and processed ids", () => {
@@ -86,7 +85,7 @@ describe("puzzle store in backups", () => {
     expect(importBackup(JSON.stringify({ ...base, puzzles: { version: 9 } }))).toBeNull();
   });
 
-  it("restores the puzzle store, so an imported backup does not harvest twice", () => {
+  it("restores the puzzle store, with the runs it has dealt with", () => {
     const storage = makeStorage();
     const back = importBackup(exportBackup(progress, emptyTraining(), { puzzles, processed: ["r1"] }))!;
     expect(restoreBoth(storage, { progress: back.progress.progress, training: emptyTraining(), puzzles: back.puzzles })).toBe(true);
@@ -96,13 +95,12 @@ describe("puzzle store in backups", () => {
 });
 
 describe("reset and restore are transactional with the puzzle store", () => {
-  it("reset clears the puzzles and processed ids, and nothing is harvested back", () => {
+  it("reset clears the puzzles and processed ids", () => {
     const storage = makeStorage();
     addPuzzles(storage, puzzles, ["r1"]);
     expect(loadPuzzles(storage).length).toBeGreaterThan(0);
     expect(restoreBoth(storage, { progress: emptyProgress(), training: emptyTraining(), puzzles: emptyPuzzleStore() })).toBe(true);
     expect(loadPuzzleStore(storage)).toEqual(emptyPuzzleStore());
-    expect(reconcileHarvest(storage, emptyProgress().sessions)).toEqual([]);
   });
 
   it("rolls progress, training and puzzles back when the puzzle write fails", () => {

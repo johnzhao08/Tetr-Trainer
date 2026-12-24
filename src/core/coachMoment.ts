@@ -1,9 +1,9 @@
 // A moment from the coach's summary, saved as a puzzle that asks for the
 // coach's own answer.
-import type { CoachEntry } from "./coachLog";
-import { inline } from "./coachSummary";
+import type { CoachEntry, CoachLog } from "./coachLog";
+import { inline, summarize } from "./coachSummary";
 import { aClear, advice, FACT_LABELS, ordinal, tipFor } from "./coachText";
-import { addPuzzles, rowsOf } from "./harvest";
+import { addPuzzles, AUTO_ID, rowsOf } from "./harvest";
 import type { MomentResult } from "./harvest";
 import { garbageMultiplierAt, isReady } from "./incoming";
 import type { PlayerView, RunEnd } from "./playerView";
@@ -121,4 +121,23 @@ export function saveCoachMoment(
   const def = puzzleFromMoment(entry, id, drillTitle);
   if (!def) return "none";
   return addPuzzles(storage, [def]) ? "saved" : "failed";
+}
+
+/**
+ * Saves the moments of a run's summary, as far as the coach has read it, and
+ * tells which placements are saved now.
+ */
+export function saveMistakes(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  { entries }: CoachLog,
+  runId: string,
+  drillTitle: string,
+): number[] {
+  const { moments } = summarize(entries.map((entry) => entry.verdict ?? null));
+  const found = moments.flatMap(({ index }) => {
+    const entry = entries.find(({ placement }) => placement.index === index)!;
+    const def = puzzleFromMoment(entry, `${AUTO_ID}${runId}-${index}`, drillTitle);
+    return def ? [{ index, def }] : [];
+  });
+  return found.length && addPuzzles(storage, found.map(({ def }) => def)) ? found.map(({ index }) => index) : [];
 }

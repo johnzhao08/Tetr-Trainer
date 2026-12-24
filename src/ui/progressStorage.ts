@@ -22,12 +22,12 @@ export function storage(): Storage | null {
   }
 }
 
-/** Your puzzles, after harvesting any replayable sessions not yet processed. New ones are due now. */
-export function readPuzzles(progress: Progress): PuzzleDef[] {
+/** Your puzzles. New ones are due now. */
+export function readPuzzles(): PuzzleDef[] {
   const s = storage();
   if (!s) return [];
   try {
-    return yourPuzzles(s, progress.sessions, Date.now());
+    return yourPuzzles(s, Date.now());
   } catch {
     return [];
   }

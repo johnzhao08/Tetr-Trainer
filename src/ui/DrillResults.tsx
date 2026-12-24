@@ -30,6 +30,7 @@ export function DrillResults({
   outcome,
   before,
   coach,
+  kept,
   onRetry,
   onRetryFrom,
   onPractise,
@@ -46,6 +47,8 @@ export function DrillResults({
   before: readonly Board[];
   /** Shown where the drill's rules allow the advice. */
   coach?: CoachReport;
+  /** Placements the run has saved as puzzles. */
+  kept?: readonly number[];
   onRetry: () => void;
   onRetryFrom: (index: number) => void;
   /** Saves the moment as a puzzle; says why when it could not. */
@@ -200,7 +203,7 @@ export function DrillResults({
       {(!report || breaks.length > 0) && (
         <RuleBreaks session={session} breaks={breaks} before={before} judged={!!report} onRetryFrom={onRetryFrom} />
       )}
-      {report && <CoachSummary coach={report} rank={rank} onRetryFrom={onRetryFrom} onPractise={onPractise} />}
+      {report && <CoachSummary coach={report} rank={rank} kept={kept} onRetryFrom={onRetryFrom} onPractise={onPractise} />}
     </main>
   );
 }
