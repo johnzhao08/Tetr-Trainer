@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MAX_FRAMES, playable, readReplay } from "../src/core/replayFile";
+import { MAX_FRAMES, MAX_ROUNDS, MAX_SIDES, MAX_SIZE, playable, readReplay } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
 
 const load = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
@@ -78,6 +78,13 @@ describe("reading a replay file", () => {
       (g) => (g.events = [{ frame: MAX_FRAMES + 1, type: "end" }]),
       (g) => (g.events = [{ frame: 9, type: "start" }, { frame: 3, type: "end" }]),
       (g) => (g.events = [null]),
+      // Times the engine would never finish with.
+      ...[1e-30, -1, 1e30, "0"].map((arr) => (g: Record<string, unknown>) =>
+        (g.options = { ...(g.options as object), handling: { arr, das: 0 } })),
+      ...[-0.1, 1, 1e30, "0", undefined].map((subframe) => (g: Record<string, unknown>) =>
+        (g.events = [{ frame: 0, type: "keydown", data: { key: "moveRight", subframe } }])),
+      ...[-1, 0.5, 1e30, "4"].map((amt) => (g: Record<string, unknown>) =>
+        (g.events = [{ frame: 0, type: "ige", data: { type: "interaction", data: { type: "garbage", amt } } }])),
       (g) => (g.options = { seed: "1" }),
       (g) => delete g.options,
     ];
@@ -91,6 +98,25 @@ describe("reading a replay file", () => {
       expect(players[1].games.map((g) => g.round), `damage ${i}`).toEqual([0, 1]);
       expect(error(changed(SOLO, (raw) => harm(raw.replay))), `damage ${i}`).toMatch(/no rounds|not a TETR/);
     }
+  });
+
+  it("refuses a file that would take too long or too much memory", () => {
+    const repeat = (n: number, rounds: (raw: { active: boolean; replay: object }[][]) => unknown[]) =>
+      changed(MATCH, (raw) => {
+        const [round] = raw.replay.rounds;
+        const side = { ...round[0], replay: { ...round[0].replay, events: [{ frame: n, type: "end" }] } };
+        raw.replay.rounds = rounds([[side, { ...side, id: "p2" }]]);
+      });
+    const long = /longer than any real/;
+    const times = <T,>(n: number, value: T) => Array.from({ length: n }, () => value);
+    expect(error(repeat(9, ([round]) => times(MAX_ROUNDS, round)))).toBeNull();
+    expect(error(repeat(9, ([round]) => times(MAX_ROUNDS + 1, round)))).toMatch(long);
+    expect(error(repeat(9, ([[side]]) => [times(MAX_SIDES, side)]))).toBeNull();
+    expect(error(repeat(9, ([[side]]) => [times(MAX_SIDES + 1, side)]))).toMatch(long);
+    // Every round is short enough, but not all of them together.
+    expect(error(repeat(MAX_FRAMES / 2, ([round]) => times(2, round)))).toBeNull();
+    expect(error(repeat(MAX_FRAMES / 2, ([round]) => times(3, round)))).toMatch(long);
+    expect(error(" ".repeat(MAX_SIZE + 1))).toMatch(long);
   });
 
   it("survives any missing or odd value at the top", () => {
@@ -126,7 +152,9 @@ describe("which games the coach can judge", () => {
   it("turns down other rules, which the coach does not know", () => {
     const other = [
       { bagtype: "14-bag" }, { boardwidth: 6 }, { boardheight: 24 }, { usebombs: true },
-      { kickset: "SRS" }, { display_hold: false }, { infinite_hold: true },
+      { kickset: "SRS" }, { display_hold: false }, { infinite_hold: true }, { nextcount: 3 }, { allow180: false },
+      { garbagecap: 4 }, { garbagecapmax: 1 }, { garbagecapincrease: 1 }, { garbageabsolutecap: 4 },
+      { garbagespeed: 60 }, { garbagemultiplier: 2 }, { garbageincrease: 0.1 }, { garbagemargin: 0 },
     ];
     for (const rule of other) {
       expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
@@ -135,10 +163,14 @@ describe("which games the coach can judge", () => {
     // These only matter where attack does.
     const attack = [
       { b2bcharging: false }, { spinbonuses: "T-spins" }, { combotable: "none" }, { allclear_garbage: 10 },
-      { garbageholesize: 2 },
+      { garbageholesize: 2 }, { openerphase: 0 }, { b2bcharge_base: 0 }, { allclear_b2b: 0 },
+      { garbagespecialbonus: false }, { roundmode: "rng" }, { garbageblocking: "none" },
     ];
     for (const rule of attack)
       expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
     expect(options(SOLO, { b2bcharging: false })).toBeNull();
+    // Left out, these are not what the league uses.
+    for (const rule of ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"])
+      expect(options(MATCH, { [rule]: undefined }), rule).toMatch(/other rules/);
   });
 });

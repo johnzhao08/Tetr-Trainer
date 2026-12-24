@@ -26,12 +26,23 @@ export type ReplayFile = {
 
 type Raw = Record<string, unknown>;
 
-/** An hour at 60 frames per second: far longer than any real round. */
-export const MAX_FRAMES = 216_000;
+// Far beyond any real replay, so that no file can keep the browser busy for ever.
+/** Characters of text; the longest of 300 league matches has under 4 million. */
+export const MAX_SIZE = 20 * 1024 * 1024;
+export const MAX_ROUNDS = 200;
+/** Players in one round. */
+export const MAX_SIDES = 100;
+/** Three hours at 60 frames per second, for all rounds of a player together. */
+export const MAX_FRAMES = 648_000;
+/** Lines in one attack. */
+const MAX_LINES = 1000;
+/** The engine plays as many steps per frame as the repeat rate asks for. */
+const MIN_ARR = 0.01;
 
 const NOT_A_REPLAY =
   "This is not a TETR.IO replay. Use a .ttrm file from a match or a .ttr file from a solo run.";
 const NO_ROUNDS = "This replay has no rounds that can be read.";
+const TOO_LONG = "This replay is far longer than any real one, so it is not opened.";
 const TOO_OLD = "This replay is in the old format from before July 2024, which cannot be read.";
 
 const isRaw = (value: unknown): value is Raw =>
@@ -41,13 +52,32 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const text = (value: unknown, otherwise: string) =>
   typeof value === "string" && value ? value : otherwise;
 
+const within = (value: unknown, low: number, high: number): value is number =>
+  typeof value === "number" && value >= low && value <= high;
+
+/** Whether the engine can take in what happened: a key within its frame, or whole lines. */
+function isSound(type: string, data: unknown): boolean {
+  if (type === "keydown" || type === "keyup") {
+    const { subframe } = raw(data);
+    return within(subframe, 0, 1) && subframe < 1;
+  }
+  const { amt } = raw(raw(data).data);
+  return type !== "ige" || amt === undefined || (Number.isInteger(amt) && within(amt, 0, MAX_LINES));
+}
+
+/** How long a key is held before it repeats, and how fast; what is left out has a default. */
+function isPlayable(handling: unknown): boolean {
+  const { arr = 0, das = 0, dcd = 0, sdf = 1 } = raw(handling);
+  return (arr === 0 || within(arr, MIN_ARR, 100)) && within(das, 0, 100) && within(dcd, 0, 100) && within(sdf, 1, 100);
+}
+
 /** Events in order of whole frames, or null when any of them is damaged. */
 function readEvents(value: unknown): ReplayEvent[] | null {
   const events = list(value);
   let last = 0;
   for (const event of events) {
-    const { frame, type } = raw(event);
-    if (typeof type !== "string" || !Number.isInteger(frame)) return null;
+    const { frame, type, data } = raw(event);
+    if (typeof type !== "string" || !Number.isInteger(frame) || !isSound(type, data)) return null;
     if ((frame as number) < last || (frame as number) > MAX_FRAMES) return null;
     last = frame as number;
   }
@@ -60,6 +90,7 @@ function readGame(value: unknown, side: Side): ReplayGame | null {
   const { events: rawEvents, options, results } = raw(value);
   const events = readEvents(rawEvents);
   if (!events || !isRaw(options) || !Number.isFinite(options.seed)) return null;
+  if (!isPlayable(options.handling)) return null;
   const { stats } = raw(results);
   return { ...side, options: options as ReplayGame["options"], events, stats: isRaw(stats) ? stats : null };
 }
@@ -81,6 +112,9 @@ class Players {
   played = () => [...this.byId.values()].filter(({ games }) => games.length > 0);
 }
 
+const isTooLong = ({ games }: ReplayPlayer) =>
+  games.reduce((frames, { events }) => frames + events.at(-1)!.frame, 0) > MAX_FRAMES;
+
 function readRounds(rounds: unknown[], players: Players) {
   for (const [round, value] of rounds.entries()) {
     const sides = list(value).map(raw).filter(({ active }) => active === true);
@@ -100,6 +134,7 @@ function readRounds(rounds: unknown[], players: Players) {
 
 /** What a file holds, or a sentence that says why it cannot be used. */
 export function readReplay(source: string): ReplayFile | { error: string } {
+  if (source.length > MAX_SIZE) return { error: TOO_LONG };
   let root: Raw;
   try {
     root = raw(JSON.parse(source));
@@ -109,14 +144,19 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   if ("endcontext" in root || Array.isArray(root.data)) return { error: TOO_OLD };
   const inner = raw(root.replay);
   const players = new Players(root.users);
-  if (Array.isArray(inner.rounds)) readRounds(inner.rounds, players);
-  else if (Array.isArray(inner.events)) {
+  const { rounds } = inner;
+  if (Array.isArray(rounds)) {
+    if (rounds.length > MAX_ROUNDS || rounds.some((sides) => list(sides).length > MAX_SIDES))
+      return { error: TOO_LONG };
+    readRounds(rounds, players);
+  } else if (Array.isArray(inner.events)) {
     const game = readGame(inner, { round: 0, won: null, opponents: [] });
     const { id, username } = raw(list(root.users)[0]);
     if (game) players.named(text(id, "solo"), username).games.push(game);
   } else return { error: NOT_A_REPLAY };
   const played = players.played();
   if (!played.length) return { error: NO_ROUNDS };
+  if (played.some(isTooLong)) return { error: TOO_LONG };
   const mode = text(root.gamemode, "custom");
   const playedAt = Number.isFinite(Date.parse(text(root.ts, ""))) ? (root.ts as string) : "";
   return { mode, playedAt, players: played };
@@ -125,15 +165,19 @@ export function readReplay(source: string): ReplayFile | { error: string } {
 /** Rules every game needs, with what TETR.IO uses when a file leaves one out. */
 const BASE_RULES = {
   bagtype: "7-bag", kickset: "SRS+", boardwidth: 10, boardheight: 20,
-  usebombs: false, display_hold: true, infinite_hold: false,
+  usebombs: false, display_hold: true, infinite_hold: false, nextcount: 5, allow180: true,
+  garbagecap: 8, garbagecapmax: 40, garbagecapincrease: 0, garbageabsolutecap: 0, garbagespeed: 20,
+  garbagemultiplier: 1, garbageincrease: 0.008, garbagemargin: 10800,
 };
 /** Rules that decide what an attack is worth, so they only matter against others. */
 const ATTACK_RULES = {
   b2bcharging: true, spinbonuses: "all-mini+", combotable: "multiplier",
   allclear_garbage: 5, garbageholesize: 1, garbagetargetbonus: "none",
+  allclear_b2b: 1, b2bcharge_base: 3, b2bcharge_at: 4, openerphase: 14,
+  garbagespecialbonus: true, garbageblocking: "combo blocking", roundmode: "down",
 };
 /** Left out of a file, these are not what the league uses. */
-const OFF_BY_DEFAULT = ["b2bcharging", "allclear_garbage"];
+const OFF_BY_DEFAULT = ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"];
 
 /** Why the coach cannot judge a game, or null when it can. */
 export function playable({ options, opponents }: ReplayGame, mode: string): string | null {
