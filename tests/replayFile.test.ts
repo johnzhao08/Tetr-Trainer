@@ -46,6 +46,13 @@ describe("reading a replay file", () => {
     expect([left.opponents, right.opponents]).toEqual([[2], [1]]);
   });
 
+  it("writes the date itself, so that no other text comes along with it", () => {
+    const on = (ts: unknown) => file(changed(MATCH, (raw) => (raw.ts = ts))).playedAt;
+    // A browser takes this for a date.
+    expect(on("2026-12-20 (somebody)")).toMatch(/^2026-12-\d\dT\d\d:\d\d:00\.000Z$/);
+    expect([on("yesterday"), on(5), on(undefined)]).toEqual(["", "", ""]);
+  });
+
   it("reads a solo run as one player with one game", () => {
     const { mode, players } = file(SOLO);
     expect(mode).toBe("40l");
