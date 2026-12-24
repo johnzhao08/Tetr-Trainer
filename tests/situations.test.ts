@@ -7,7 +7,7 @@ import type { ReplayTurn } from "../src/core/replayTurns";
 import { playGame } from "../src/core/replayTurns";
 import { emptyProgress } from "../src/core/progress";
 import { findDrill } from "../src/core/drillLookup";
-import { addPlay, compare, MEASURES, noPlay, playTotals, SITUATION_NUMBERS, trainFor, weakest } from "../src/core/situations";
+import { addPlay, compare, MEASURES, noPlay, playTotals, SITUATION_NUMBERS, sprintGoal, trainFor, weakest } from "../src/core/situations";
 import type { PlayTotals } from "../src/core/situations";
 import { MATCH } from "./support/replays";
 
@@ -59,8 +59,8 @@ describe("what a piece was placed in", () => {
 
 describe("the numbers of each rank", () => {
   it("get better with every rank", () => {
-    const list = SITUATION_NUMBERS.map(({ clean, calm, dig, attack }) =>
-      [clean, calm.pps, calm.app, dig.pps, dig.app, dig.dug, attack.pps, attack.app]);
+    const list = SITUATION_NUMBERS.map(({ calm, dig, attack }) =>
+      [calm.pps, calm.clean, calm.app, dig.pps, dig.clean, dig.app, dig.dug, attack.pps, attack.clean, attack.app]);
     expect(SITUATION_NUMBERS.map((n) => n.rank)).toEqual(["B", "A", "S", "SS", "U", "X", "X+"]);
     for (const [i, row] of list.entries())
       if (i) expect(row.every((n, at) => n >= list[i - 1][at]), SITUATION_NUMBERS[i].rank).toBe(true);
@@ -70,8 +70,8 @@ describe("the numbers of each rank", () => {
 const S = SITUATION_NUMBERS.find((n) => n.rank === "S")!;
 /** A player exactly like the average at S, on `pieces` pieces of each kind. */
 const like = (pieces: number): PlayTotals => {
-  const of = ({ pps, app, dug = 0 }: { pps: number; app: number; dug?: number }) =>
-    part(pieces, (pieces * 1000) / pps, S.clean * pieces, app * pieces, dug * pieces);
+  const of = ({ pps, clean, app, dug = 0 }: { pps: number; clean: number; app: number; dug?: number }) =>
+    part(pieces, (pieces * 1000) / pps, clean * pieces, app * pieces, dug * pieces);
   return { calm: of(S.calm), dig: of(S.dig), attack: of(S.attack) };
 };
 const ids = (total: PlayTotals) => compare(total, "A").map((r) => r.id);
@@ -80,7 +80,8 @@ describe("next to the rank above", () => {
   it("compares each kind of play with it", () => {
     const rows = compare(like(1000), "A");
     expect(rows.map((r) => r.id)).toEqual([
-      "calm-pps", "calm-app", "dig-pps", "dig-app", "dig-dug", "attack-pps", "attack-app", "clean",
+      "calm-pps", "calm-clean", "calm-app", "dig-pps", "dig-clean", "dig-app", "dig-dug",
+      "attack-pps", "attack-clean", "attack-app",
     ]);
     for (const { you, next } of rows) expect(you).toBeCloseTo(next, 6);
     // D and C aim at B, and X+ at itself.
@@ -89,10 +90,11 @@ describe("next to the rank above", () => {
   });
 
   it("waits for as many pieces as each number needs to settle", () => {
-    expect(ids(like(300))).toEqual(["calm-pps", "calm-app", "dig-pps", "dig-app", "attack-pps", "attack-app", "clean"]);
-    expect(ids(like(50))).toEqual(["calm-pps", "dig-pps", "attack-pps", "clean"]);
-    expect(ids(like(33))).toEqual([]);
-    expect(ids({ ...like(300), attack: part(49, 9000) })).not.toContain("attack-pps");
+    const quick = ["calm-pps", "calm-clean", "dig-pps", "dig-clean", "attack-pps", "attack-clean"];
+    expect(ids(like(300)).filter((id) => !quick.includes(id))).toEqual(["calm-app", "dig-app", "attack-app"]);
+    expect(ids(like(50))).toEqual(quick);
+    expect(ids(like(49))).toEqual([]);
+    expect(ids({ ...like(50), attack: part(49, 9000) })).toEqual(quick.slice(0, 4));
     expect(ids(noPlay())).toEqual([]);
   });
 
@@ -101,8 +103,9 @@ describe("next to the rank above", () => {
     expect(weakest(total, "A")).toBeNull();
     const slow = { ...total, dig: { ...total.dig, ms: total.dig.ms * 1.2 } };
     expect(weakest(slow, "A")).toMatchObject({ id: "dig-pps", next: S.dig.pps });
-    const messy = { ...total, calm: { ...total.calm, clean: 200 }, dig: { ...total.dig, clean: 200 } };
-    expect(weakest(messy, "A")).toMatchObject({ id: "clean" });
+    // Clean calm play does not make up for extra keys under attack.
+    const messy = { ...total, calm: { ...total.calm, clean: 1000 }, attack: { ...total.attack, clean: 0 } };
+    expect(weakest(messy, "A")).toMatchObject({ id: "attack-clean", you: 0, next: S.attack.clean });
     // Measured on the way from B to X+, since ranks differ more in some numbers.
     const both = { ...slow, dig: { ...slow.dig, dug: total.dig.dug * 0.8 } };
     expect(weakest(both, "A")).toMatchObject({ id: "dig-dug" });
@@ -118,7 +121,12 @@ describe("next to the rank above", () => {
       expect(start, id).not.toEqual({ kind: "drill", id: "spar" });
     }
     expect(Object.fromEntries(starts.map(([id, { start }]) => [id, start.kind === "drill" && start.id]))).toMatchObject({
-      "calm-pps": "sprint-40", "dig-pps": "match-dig", "attack-app": "match-survive", clean: "finesse-live",
+      "calm-pps": "sprint-40", "dig-pps": "match-dig", "attack-app": "match-survive",
+      "calm-clean": "finesse-live", "dig-clean": "finesse-live", "attack-clean": "finesse-live",
     });
   });
+});
+
+it("sets a 40 line run next to the rank above, from C on", () => {
+  expect((["D", "C", "S", "X", "X+"] as const).map((rank) => sprintGoal(rank).rank)).toEqual(["C", "B", "SS", "X+", "X+"]);
 });

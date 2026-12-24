@@ -144,7 +144,7 @@ describe("speed and finesse", () => {
 
   it("sets each kind of play beside the rank above", () => {
     const out = speed(play, "A");
-    for (const text of ["Speed and finesse", "Calm play", "Digging", "All pieces", "S rank", "2.00", "1.68", "1.00", "1.55", "86%", "74%"])
+    for (const text of ["Speed and finesse", "Calm play", "Digging", "S rank", "2.00", "1.68", "90%", "75%", "1.00", "1.55", "80%", "73%"])
       expect(out).toContain(text);
     // Nothing came at them, and 60 pieces are too few to judge attack by.
     expect(out).not.toMatch(/Under attack|Attack per piece/);
@@ -173,6 +173,18 @@ describe("speed and finesse", () => {
     // 106 of 107 pieces in 22.6 seconds: past the typical X player, not yet X+.
     for (const text of ["Speed and finesse", "X+ rank", "Time for 40 lines", "0:22.6", "0:18.0", "99%"]) expect(out).toContain(text);
     expect(out).not.toContain("Calm play");
+    // D rank aims at C, which has times for 40 lines too.
+    expect(screen(open(SOLO, new MatchReview(SOLO, SOLO.players[0])), "D")).toContain("1:46.0");
+  });
+
+  it("has no time for a run that ended before 40 lines", () => {
+    const match = new MatchReview(SOLO, SOLO.players[0]);
+    const [round] = match.rounds;
+    if ("error" in round) throw new Error(round.error);
+    expect(match.sprint()).not.toBeNull();
+    round.log.truncate(round.log.entries.length - 1);
+    expect(match.sprint()).toBeNull();
+    expect(screen(open(SOLO, match))).not.toContain("Time for 40 lines");
   });
 });
 

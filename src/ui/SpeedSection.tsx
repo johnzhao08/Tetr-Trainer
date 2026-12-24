@@ -1,23 +1,21 @@
 import { useState } from "react";
-import { RANK_BENCHMARKS } from "../core/curriculum";
 import type { Rank } from "../core/curriculum";
 import { METRIC_INFO } from "../core/progress";
 import { nextRank } from "../core/rankGoals";
-import { ATTACK_LINES, compare, DIG_ROWS, MEASURES, sprintRank, trainFor, weakest } from "../core/situations";
+import { ATTACK_LINES, compare, DIG_ROWS, MEASURES, sprintGoal, sprintRank, trainFor, weakest } from "../core/situations";
 import type { PlayTotals, Situation } from "../core/situations";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 import { readProgress } from "./progressStorage";
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
-const format = (id: string, n: number) => (id === "clean" ? percent(n) : n.toFixed(2));
+const format = (id: string, n: number) => (id.endsWith("-clean") ? percent(n) : n.toFixed(2));
 
 /** What each situation is, by its limits. */
-const GROUPS: readonly { situation: Situation | null; title: string; about?: string }[] = [
+const GROUPS: readonly { situation: Situation; title: string; about?: string }[] = [
   { situation: "calm", title: "Calm play" },
   { situation: "dig", title: "Digging", about: `${DIG_ROWS} or more garbage rows on your board` },
   { situation: "attack", title: "Under attack", about: `${ATTACK_LINES} or more lines on their way when the piece came` },
-  { situation: null, title: "All pieces" },
 ];
 
 type Row = { label: string; you: string; next: string };
@@ -97,8 +95,8 @@ export function SpeedSection({ play, rank, estimate, onStart }: {
 
 /** A 40 line run next to the typical best of the rank above. */
 export function SprintSection({ ms, clean, rank }: { ms: number; clean: number; rank: Rank | null }) {
-  const next = nextRank(rank ?? sprintRank(ms));
-  const them = RANK_BENCHMARKS.find((b) => b.rank === next)!;
+  const them = sprintGoal(rank ?? sprintRank(ms));
+  const next = them.rank;
   const time = METRIC_INFO.timeMs.format;
   const rows = [
     { label: "Time for 40 lines", you: time(ms), next: time(them.median40LSec * 1000) },

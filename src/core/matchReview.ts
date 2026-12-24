@@ -96,14 +96,17 @@ export class MatchReview {
     return estimateRank({ pps: pieces / minutes / 60, app: attack / pieces });
   }
 
-  /** A solo run of 40 lines: its time, and its share of pieces without an extra key. */
+  /** A finished solo run of 40 lines: its time, and its share of pieces without an extra key. */
   sprint(): { ms: number; clean: number } | null {
     const [round] = this.rounds;
     if (!round || "error" in round || round.won !== null) return null;
     const { entries } = round.log;
-    if (entries[0]?.view.ends?.lines !== 40) return null;
+    const last = entries.at(-1);
+    if (!last || entries[0].view.ends?.lines !== 40) return null;
+    // It can also end by topping out.
+    if (last.view.ends!.lines! > last.placement.cleared) return null;
     const clean = entries.filter(({ placement: p }) => p.keys <= p.optimalKeys).length;
-    return { ms: entries.at(-1)!.placement.atMs, clean: clean / entries.length };
+    return { ms: last.placement.atMs, clean: clean / entries.length };
   }
 
   total = () =>
