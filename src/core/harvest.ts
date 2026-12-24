@@ -1,13 +1,16 @@
 // Puzzles from the player's own mistakes. Pure: replays saved drill runs,
 // finds placements the coach graded mistake or worse, and keeps only those
 // where a clean alternative exists (the puzzle is solvable).
+import type { Spin } from "./attack";
 import { cells, HEIGHT, lock, TYPES, WIDTH } from "./board";
 import type { Board, Piece, Rotation, Tetromino } from "./board";
 import { analyzeBoard, COACH_CONFIG, reviewPlacement } from "./coach";
 import { reviewDig, withDig } from "./dig";
 import type { DrillFlag, DrillReview } from "./dig";
 import { findDrill } from "./drillLookup";
-import type { PuzzleDef } from "./puzzle";
+import { toFast } from "./fastBoard";
+import { fastMoves, footprint } from "./fastMoves";
+import type { CoachView, Goal, PuzzleDef, PuzzleStatus } from "./puzzle";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
@@ -16,7 +19,7 @@ import type { ReplayStep } from "./replay";
 import { findPlacements, findSpins } from "./spins";
 
 export const MAX_HARVEST = 50;
-/** Puzzles in one "your mistakes" set. */
+/** Puzzles in one set of saved moments or mistakes. */
 export const SET_SIZE = 10;
 export const PUZZLES_KEY = "tetr-trainer.puzzles.v1";
 
@@ -49,7 +52,7 @@ const AVOID: Record<Kind, string> = {
 };
 /** Plain-language explanation of the harvest rules, for the home section. */
 export const HARVEST_EXPLAIN =
-  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay.";
+  "Positions from your saved drill runs where the coach graded a placement a mistake or blunder. Any placement the coach rates best or good solves it, so near-equal moves are forgiven. Opponent drills are not saved with a replay. A moment you save from the coach's summary asks for the coach's move, or one just as good.";
 
 export type Move = { piece: Piece; hold: boolean; review: DrillReview };
 
@@ -107,7 +110,7 @@ export function betterPlacement(
   return best;
 }
 
-function rowsOf(board: Board): string[] {
+export function rowsOf(board: Board): string[] {
   let top = -1;
   board.forEach((row, y) => {
     if (row.some(Boolean)) top = y;
@@ -185,12 +188,24 @@ export function puzzleFromStep(
 
 // Same surface, piece and hold read as the same lesson.
 function signature(def: PuzzleDef): string {
+  // The coach's answer can depend on all of the position.
+  if (def.goal.kind === "place") return JSON.stringify([def.position, def.goal.any]);
   const { heights } = analyzeBoard(boardFromRows(def.position.rows));
   const { queue, hold } = def.position;
   return `${heights.join(",")}|${queue[0]}|${hold ?? ""}|${def.themes[0]}`;
 }
 
-/** Newest first; duplicates by id or by look keep the newest; capped. */
+/** A moment the player chose to keep from the coach's summary. */
+export const isSaved = ({ goal }: PuzzleDef) => goal.kind === "place";
+
+const openFirst = (puzzles: readonly PuzzleDef[]) =>
+  [...puzzles.filter((p) => !p.solved), ...puzzles.filter((p) => p.solved)];
+
+/**
+ * Newest first; duplicates by id or by look keep the newest. At most `max` of
+ * the mistakes that runs add, and as many of the moments the player saved. Of
+ * those the solved ones make room first, also when they are saved once more.
+ */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
   existing: readonly PuzzleDef[],
@@ -198,16 +213,19 @@ export function mergePuzzles(
 ): PuzzleDef[] {
   const ids = new Set<string>();
   const looks = new Set<string>();
+  // Two mistakes can look alike and still differ below the surface; saved moments cannot.
+  const solved = new Set(existing.filter((p) => p.solved && isSaved(p)).map(signature));
   const out: PuzzleDef[] = [];
   for (const def of [...fresh, ...existing]) {
     const look = signature(def);
     if (ids.has(def.id) || looks.has(look)) continue;
     ids.add(def.id);
     looks.add(look);
-    out.push(def);
-    if (out.length >= max) break;
+    out.push(solved.has(look) && !def.solved ? { ...def, solved: true } : def);
   }
-  return out;
+  const added = out.filter((def) => !isSaved(def));
+  const over = [...added.slice(max), ...openFirst(out.filter(isSaved)).slice(max)];
+  return out.filter((def) => !over.includes(def));
 }
 
 /** Puzzles from one record's replay, latest placement first. */
@@ -268,6 +286,15 @@ export function harvestPuzzles(
   );
 }
 
+/** What to practise now: saved moments, unsolved ones first, and the latest mistakes. */
+export function practiceSets(puzzles: readonly PuzzleDef[]) {
+  const saved = puzzles.filter(isSaved);
+  return {
+    saved: openFirst(saved).slice(0, SET_SIZE),
+    mistakes: puzzles.filter((p) => !isSaved(p)).slice(0, SET_SIZE),
+  };
+}
+
 export function themeCounts(
   puzzles: readonly PuzzleDef[],
 ): { theme: string; count: number }[] {
@@ -282,11 +309,65 @@ export function themeCounts(
 
 const isStr = (v: unknown): v is string => typeof v === "string" && v !== "";
 
+function parsePiece(value: unknown): Piece | null {
+  const { type, x, y, rotation } = (value ?? {}) as Record<string, number> & { type?: Tetromino };
+  if (!TYPES.includes(type as Tetromino) || ![x, y, rotation].every(Number.isInteger)) return null;
+  if (rotation < 0 || rotation > 3 || x < -3 || x > WIDTH + 2) return null;
+  return { type: type as Tetromino, x, y, rotation: rotation as Rotation };
+}
+
+/** Only the outside is checked here: the puzzle still works when the rest fails. */
+function parseCoach(value: unknown): CoachView | null {
+  const { view, msPerPiece, best, own } = (value ?? {}) as Partial<CoachView>;
+  const known = Number.isFinite(best) && (own === null || Number.isFinite(own));
+  const usable = view && typeof view === "object" && known && Number.isFinite(msPerPiece) && msPerPiece! > 0;
+  return usable ? { view, msPerPiece: msPerPiece!, best: best!, own: own! } : null;
+}
+
+function parseGoal(value: unknown): Goal | null {
+  const { kind, any, coach } = (value ?? {}) as { kind?: unknown; any?: unknown; coach?: unknown };
+  // Older saves graded on the original flags; they now use the band goal.
+  if (kind === "band" || kind === "noFlag") return { kind: "band", atLeast: "good" };
+  if (kind !== "place" || !Array.isArray(any) || !any.length) return null;
+  const spots = any.map((v) => {
+    const { piece, spin } = (v ?? {}) as { piece?: unknown; spin?: unknown };
+    const landing = parsePiece(piece);
+    const known = spin === null || spin === "mini" || spin === "full";
+    return landing && known ? { piece: landing, spin: spin as Spin } : null;
+  });
+  const seen = parseCoach(coach);
+  return spots.includes(null)
+    ? null
+    : { kind, any: spots.filter((spot) => spot !== null), ...(seen && { coach: seen }) };
+}
+
+/** Whether every accepted landing can be played, so that the puzzle works. */
+function playable({ rows, queue, hold }: Position, goal: Goal) {
+  if (goal.kind !== "place") return true;
+  const board = toFast(boardFromRows(rows));
+  const types = [queue[0], hold ?? queue[1]];
+  return goal.any.every(({ piece, spin }) =>
+    types.includes(piece.type) &&
+    fastMoves(board, piece.type).some(
+      (move) => move.spin === spin && footprint(move.piece) === footprint(piece),
+    ),
+  );
+}
+
+/** Null for a damaged one, which must not take the others with it. */
 function parsePuzzle(value: unknown): PuzzleDef | null {
+  try {
+    return puzzleFrom(value);
+  } catch {
+    return null;
+  }
+}
+
+function puzzleFrom(value: unknown): PuzzleDef | null {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string, unknown>;
   const pos = p.position as Record<string, unknown> | undefined;
-  const goal = p.goal as Record<string, unknown> | undefined;
+  const goal = parseGoal(p.goal);
   if (![p.id, p.title, p.prompt, p.explanation].every(isStr)) return null;
   if (!Array.isArray(p.themes) || p.themes.length === 0 || !p.themes.every(isStr))
     return null;
@@ -299,34 +380,17 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     hold: hold as Tetromino | null,
     ...(Number.isInteger(pos.b2b) && { b2b: pos.b2b as number }),
     ...(Number.isInteger(pos.combo) && { combo: pos.combo as number }),
+    ...(Array.isArray(pos.incoming) && { incoming: pos.incoming as Position["incoming"] }),
+    ...(pos.opener === true && { opener: true }),
+    ...(typeof pos.multiplier === "number" && { multiplier: pos.multiplier }),
   };
-  if (validatePosition(position).length) return null;
-  if (
-    !goal ||
-    (goal.kind !== "band" && goal.kind !== "noFlag")
-  )
-    return null;
+  if (!goal || validatePosition(position).length || !playable(position, goal)) return null;
   if (p.pieceLimit !== 1 || p.source !== "session") return null;
   const guide: Piece[] = [];
   for (const g of Array.isArray(p.guide) ? p.guide : []) {
-    const q = g as Record<string, unknown>;
-    if (
-      !TYPES.includes(q?.type as Tetromino) ||
-      !Number.isInteger(q.x) ||
-      !Number.isInteger(q.y) ||
-      !Number.isInteger(q.rotation) ||
-      (q.rotation as number) < 0 ||
-      (q.rotation as number) > 3 ||
-      (q.x as number) < -3 ||
-      (q.x as number) > WIDTH + 2
-    )
-      return null;
-    guide.push({
-      type: q.type as Tetromino,
-      x: q.x as number,
-      y: q.y as number,
-      rotation: q.rotation as Rotation,
-    });
+    const piece = parsePiece(g);
+    if (!piece) return null;
+    guide.push(piece);
   }
   return {
     id: p.id as string,
@@ -336,11 +400,12 @@ function parsePuzzle(value: unknown): PuzzleDef | null {
     ...(isStr(p.hint) && { hint: p.hint }),
     explanation: p.explanation as string,
     position,
-    // Older saves graded on the original flags; they now use the band goal.
-    goal: { kind: "band", atLeast: "good" },
+    goal,
     pieceLimit: 1,
+    ...(p.noMirror === true && { noMirror: true }),
     ...(p.dig === true && { dig: true as const }),
     ...(p.allowHold === false && { allowHold: false }),
+    ...(p.solved === true && { solved: true as const }),
     guide,
     source: "session",
   };
@@ -447,4 +512,16 @@ export function reconcileHarvest(
     processed: [...stored.processed, ...todo.map((r) => r.id)],
   });
   return puzzles;
+}
+
+/** Marks a puzzle from your own games as solved, for good, once it is. */
+export function keepResult(
+  storage: Pick<Storage, "getItem" | "setItem">,
+  { id }: PuzzleDef,
+  status: PuzzleStatus,
+) {
+  if (status !== "solved") return;
+  const stored = readStored(storage);
+  const puzzles = stored.puzzles.map((p) => (p.id === id ? { ...p, solved: true as const } : p));
+  writeStored(storage, { ...stored, puzzles });
 }

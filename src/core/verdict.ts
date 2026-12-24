@@ -59,12 +59,16 @@ export type Verdict = Spot & {
   yours: Spot;
   /** Only the moves that go as planned whatever garbage rises meanwhile. */
   best: Line;
+  /** The first moves that are as good as the best one, itself first. */
+  good: LineMove[];
   /** The last of those is a quad that may clear new garbage too, for more. */
   more: boolean;
   mine: Line;
   loss: number;
   /** Attack the whole better plan makes more than mine, sure or not. */
   missed: number;
+  /** What mine adds to the score of the drill, if it has one; null if it tops out. */
+  own: number | null;
   facts: Fact[];
 };
 
@@ -77,8 +81,10 @@ const DONE_ABOVE = 500;
  * `WIDE` misses next to nothing; for a fourth it is not enough.
  */
 const FINISH_SOON = 3;
-/** Score gaps under these are noise; less visible facts need a wider one. */
-const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
+/** A loss up to this is as good as the best move; the rest is noise. */
+export const AS_GOOD = 0.5;
+/** Less visible facts need a wider gap in score. */
+const [MEDIUM_GAP, LARGE_GAP] = [1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
 const PAYOFF_ATTACK = 4;
 /** A payoff further off than this piece index is too vague to plan for. */
@@ -204,7 +210,7 @@ function reached({ cheese, ends }: Seen, board: FastBoard, lines: number) {
 }
 
 /** Pieces the run still has room for, this one included. */
-function piecesLeft({ ends, msPerPiece }: Seen) {
+export function piecesLeft({ ends, msPerPiece }: Pick<Seen, "ends" | "msPerPiece">) {
   const { pieces = Infinity, ms = Infinity } = ends ?? {};
   return Math.max(1, Math.min(pieces, 1 + Math.floor(ms / msPerPiece)));
 }
@@ -458,7 +464,7 @@ export function factsFor(
   }
 
   // Everything below compares what the two first moves did.
-  if (loss <= SMALL_GAP) return facts;
+  if (loss <= AS_GOOD) return facts;
   // The two plans next to each other, for as long as both are sure.
   const both = Math.min(sure.length, mineSure);
   const [ours, theirs] = [mine.moves.slice(0, both), sure.slice(0, both)];
@@ -573,13 +579,13 @@ function goalAt(state: Seen, { moves }: Line) {
   return done && (!state.ends?.scores || count === 1) ? count : Infinity;
 }
 
-/** Null when the move cannot be scored or every line tops out. */
-function compare(
+/** My plan next to the best one. Null when the move cannot be scored or every line tops out. */
+function besides(
   state: Seen,
-  { landing: piece, held, spin, index }: Placement,
+  { landing: piece, held, spin }: Placement,
   opts: Partial<SearchOptions>,
   mineOpts = opts,
-): Verdict | null {
+) {
   const move = { piece, held, spin };
   const mine = scoreMove(state, move, mineOpts);
   if (!mine) return null;
@@ -593,24 +599,40 @@ function compare(
   const asSoon = first < Infinity && first <= goalAt(state, top);
   const best = top.score > mine.score && !asSoon ? top : mine;
   if (best.score < DEAD_BELOW) return null;
+  // When only the best line reaches the goal soon, the loss is in pieces: up to
+  // where mine does, or at least one more than was searched.
+  const later = best.score > DONE_ABOVE && Math.abs(mine.score) < DONE_ABOVE;
+  const until = first < Infinity ? first : mine.moves.length + 1;
+  const loss = later ? until - best.moves.length : best.score - mine.score;
+  return { move, mine, best, lines, loss, own: alive ? own : null };
+}
+
+function compare(
+  state: Seen,
+  placement: Placement,
+  opts: Partial<SearchOptions>,
+  mineOpts = opts,
+): Verdict | null {
+  const found = besides(state, placement, opts, mineOpts);
+  if (!found) return null;
+  const { move, mine, best, lines, loss, own } = found;
   const longest = mineOpts.depth ?? DEFAULT_OPTIONS.depth;
   const others = (pieces: number) =>
     linesAfter(state, move, { ...mineOpts, depth: Math.min(pieces, longest) })
       .filter((line) => line.score >= DEAD_BELOW)
       .map((line) => line.moves);
   const facts = factsFor(state, mine, best, others);
-  // When only the best line reaches the goal soon, the loss is in pieces: up to
-  // where mine does, or at least one more than was searched.
-  const later = best.score > DONE_ABOVE && Math.abs(mine.score) < DONE_ABOVE;
-  const until = first < Infinity ? first : mine.moves.length + 1;
-  const loss = later ? until - best.moves.length : best.score - mine.score;
   // The text says where the player's piece went, not which clear it made.
   const yours = spot(state.board, { ...mine.moves[0], spin: null });
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
+  const good = [best, ...lines.filter((line) => line !== best)]
+    .filter((line) => best.score - line.score <= AS_GOOD)
+    .map((line) => line.moves[0]);
   const missed = total(inTime(state, best.moves)) - total(inTime(state, mine.moves));
-  return { ...theirs, yours, index, best: shown, more, mine, loss, missed, facts };
+  const result = { best: shown, good, more, mine, loss, missed, own, facts };
+  return { ...theirs, yours, index: placement.index, ...result };
 }
 
 /**
@@ -644,7 +666,7 @@ export function judge(
   if (view.ends?.scores === "rules") return null;
   const { state, opts: within } = untilEnd(view, msPerPiece, opts);
   const first = compare(state, placement, within);
-  if (!first || first.loss <= SMALL_GAP) return first;
+  if (!first || first.loss <= AS_GOOD) return first;
   const again = (more: Partial<SearchOptions>) =>
     compare(state, placement, more, { ...more, width: WIDE });
   if (!first.facts.length) {
@@ -656,4 +678,25 @@ export function judge(
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };
+}
+
+/** What to beat with another move from the same view: `best` and `own` of a verdict. */
+export type Mark = { best: number; own: number | null };
+
+/**
+ * Whether the coach finds a move as good as the best one: next to the plan it
+ * beat the mistake with, or in the search that `judge` starts with. Its wider
+ * ones take too long to wait for, so only a move that does better in the drill
+ * gets them: fewer plans are left that could beat it.
+ */
+export function isAsGood(view: PlayerView, placement: Placement, msPerPiece: number, mark: Mark) {
+  const { state, opts } = untilEnd(view, msPerPiece, {});
+  const { landing: piece, held, spin } = placement;
+  const line = scoreMove(state, { piece, held, spin }, { ...opts, width: WIDE });
+  if (!line) return false;
+  const [score, own] = [scored(state, line), mark.own ?? -Infinity];
+  if (score < own) return false;
+  const near = (loss = Infinity) => loss <= AS_GOOD;
+  return near(mark.best - line.score) || near(besides(state, placement, opts)?.loss) ||
+    (score > own && near(judge(view, placement, msPerPiece)?.loss));
 }

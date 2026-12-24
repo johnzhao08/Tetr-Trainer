@@ -1,9 +1,9 @@
 import { restoreBoth } from "../core/backup";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { loadPuzzleStore, reconcileHarvest } from "../core/harvest";
+import { keepResult, loadPuzzleStore, reconcileHarvest } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
-import type { PuzzleDef } from "../core/puzzle";
+import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
 
@@ -25,6 +25,12 @@ export function readPuzzles(progress: Progress): PuzzleDef[] {
   } catch {
     return [];
   }
+}
+
+/** Remembers that a puzzle from your own games is solved, once it is. */
+export function writeResult(def: PuzzleDef, status: PuzzleStatus) {
+  const s = storage();
+  if (s) keepResult(s, def, status);
 }
 
 export function readProgress(): Progress {

@@ -26,14 +26,14 @@ const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).
 const tsd = { ...line.moves[1], piece: { type: "T", x: 4, y: 0, rotation: 2 },
   spin: "full", lines: 2, attack: 4 } as const;
 const verdict: Verdict = {
-  index: 0, loss: 3, missed: 0, best: { ...line, moves: [line.moves[0], tsd] }, mine: line, more: false, tucked: false, row: null,
+  index: 0, loss: 3, missed: 0, own: 0, best: { ...line, moves: [line.moves[0], tsd] }, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
   yours: { tucked: false, row: null },
   facts: [{ kind: "wastedT", at: 1, kept: false }],
 };
 const report = (done: number, total: number, list: Verdict[]): CoachReport =>
   ({ done, total, summary: summarize(list), views: [view] });
 const coach = (r: CoachReport) => html(createElement(CoachSummary, {
-  coach: r, onRetryFrom: noop,
+  coach: r, onRetryFrom: noop, onPractise: () => "saved" as const,
 }));
 
 it("says which piece it is reading while it works", () => {
@@ -62,7 +62,7 @@ it("shows leaks and moments with both boards and the three sentences", () => {
   expect(out).toMatch(/You (used|spun) the T/);
   expect(out).toMatch(/<strong>(Put|Spin|Hold)/);
   expect(out).toContain("The best plan found gets a T-spin double 1 piece later.");
-  for (const label of ["Show the line", "Retry from here"])
+  for (const label of ["Show the line", "Retry from here", "Practise this later"])
     expect(out).toContain(label);
 });
 
@@ -90,8 +90,7 @@ it("replaces placement quality and key moments where the coach applies", () => {
   const out = results("clean-stacking", "clean-100");
   expect(out).toContain("What you missed");
   expect(out).not.toContain("Key moments");
-  // A saved puzzle is graded by the old rules, which can reject this advice.
-  expect(out).not.toContain("Practise this later");
+  expect(out).toContain("Practise this later");
   expect(out).not.toContain("Placement quality");
 });
 

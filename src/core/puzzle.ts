@@ -1,15 +1,27 @@
+import type { Spin } from "./attack";
 import { collides, spawn } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import { findTsdSlots, reviewPlacement } from "./coach";
 import type { Band, CoachFlag } from "./coach";
 import { reviewDig, withDig } from "./dig";
 import type { DrillReview } from "./dig";
+import { footprint } from "./fastMoves";
 import { Game } from "./game";
+import { defaultOptions } from "./incoming";
 import type { Placement } from "./game";
+import type { PlayerView } from "./playerView";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
+import { isAsGood } from "./verdict";
+import type { Mark } from "./verdict";
+
+/** What the coach knew besides the board, and what a move has to match. */
+export type CoachView = Mark & {
+  view: Omit<PlayerView, "board">;
+  msPerPiece: number;
+};
 
 export type Goal =
   /** A T-spin clearing exactly `lines`. Full spins only unless `full: false`. */
@@ -30,6 +42,11 @@ export type Goal =
   | { kind: "buildSlot"; slot: "tsd" }
   /** No placement earns one of these coach flags. */
   | { kind: "noFlag"; kinds: CoachFlag["kind"][] }
+  /**
+   * Land the piece on one of these spots, with that spin if it clears lines, or
+   * on any other that scores as well as `best` from what the coach saw.
+   */
+  | { kind: "place"; any: { piece: Piece; spin: Spin }[]; coach?: CoachView }
   /** Every placement is rated `atLeast` or better by the coach. */
   | { kind: "band"; atLeast: Band };
 
@@ -57,6 +74,8 @@ export type PuzzleDef = {
   credit?: string;
   /** Harvested from the player's own drill runs, not a built-in puzzle. */
   source?: "session";
+  /** One of those that the player has solved. */
+  solved?: true;
   /** Set when the mirrored position is not solvable (kick asymmetry). */
   noMirror?: boolean;
 };
@@ -94,6 +113,8 @@ export function goalLabel(goal: Goal): string {
       return "End with a T-spin double slot";
     case "noFlag":
       return `No ${goal.kinds.join(" or ")} flags`;
+    case "place":
+      return "The coach's move, or one just as good";
     case "band":
       return `Coach rates it ${goal.atLeast} or better`;
     case "chain":
@@ -120,6 +141,13 @@ export function finalStepError(goal: Goal): string | null {
 }
 
 function spinMatches(g: Goal, p: Placement): boolean {
+  if (g.kind === "place")
+    return g.any.some(
+      ({ piece, spin }) =>
+        piece.type === p.type &&
+        footprint(piece) === footprint(p.landing) &&
+        (!p.cleared || spin === p.spin),
+    );
   if (g.kind === "tspin")
     return (
       p.type === "T" &&
@@ -206,7 +234,11 @@ class PuzzleGame extends Game {
     private readonly position?: Position,
     allowHold = true,
   ) {
-    super(seed, settings);
+    super(seed, settings, {
+      ...defaultOptions(),
+      openerPhase: position?.opener ? 1 : 0,
+      garbageMultiplier: position?.multiplier ?? 1,
+    });
     this.noHold = !allowHold;
     // Game.restart runs before these fields exist; run it again now.
     this.restart(seed);
@@ -225,7 +257,9 @@ class PuzzleGame extends Game {
     s.hold = p.hold ?? null;
     s.b2b = p.b2b ?? -1;
     s.combo = p.combo ?? -1;
-    for (const lines of p.incoming ?? []) this.receive(lines, 0);
+    for (const packet of p.incoming ?? [])
+      if (typeof packet === "number") this.receive(packet, 0);
+      else this.receive(packet.later, Infinity);
     if (collides(s.board, s.active!)) {
       s.active = null;
       s.status = "over";
@@ -249,6 +283,8 @@ export class PuzzleSession {
   private discarded = 0;
   private lockedAt: number[] = [];
   private finishedMs = 0;
+  /** The puzzle's goal, plus the landings the coach has accepted since. */
+  private goal: Goal;
 
   constructor(
     readonly def: PuzzleDef,
@@ -260,6 +296,7 @@ export class PuzzleSession {
     if (errors.length) throw new Error(`Puzzle ${def.id}: ${errors[0]}`);
     const finalError = finalStepError(def.goal);
     if (finalError) throw new Error(`Puzzle ${def.id}: ${finalError}`);
+    this.goal = def.goal;
     this.game = new PuzzleGame(seed, settings, def.position, def.allowHold);
     this.game.listenToLocks(({ before, after, placement }) => {
       const base = reviewPlacement(before, after, {
@@ -282,7 +319,7 @@ export class PuzzleSession {
   }
   get progress(): GoalProgress {
     const { game, def } = this;
-    return evaluateGoal(def.goal, {
+    return evaluateGoal(this.goal, {
       log: game.log,
       reviews: this.reviews,
       b2b: game.state.b2b,
@@ -341,6 +378,21 @@ export class PuzzleSession {
     this.failReason = null;
   }
 
+  /** Adds the landing to the accepted ones when the coach finds it as good. */
+  private askCoach() {
+    const { goal } = this;
+    const move = this.game.log[0];
+    if (goal.kind !== "place" || !goal.coach || !move || this.progress.solved) return;
+    const { view, msPerPiece } = goal.coach;
+    const board = boardFromRows(this.def.position.rows);
+    try {
+      if (!isAsGood({ ...view, board }, move, msPerPiece, goal.coach)) return;
+    } catch {
+      return; // Damaged data only costs the landings that are not listed.
+    }
+    this.goal = { ...goal, any: [...goal.any, { piece: move.landing, spin: move.spin }] };
+  }
+
   private evaluate() {
     if (this.status !== "playing") return;
     const { def, game } = this;
@@ -350,6 +402,7 @@ export class PuzzleSession {
       this.failReason = reason;
       this.endedAt = this.clock();
     };
+    this.askCoach();
     const progress = this.progress;
     if (progress.solved) return finish("solved");
     if (game.state.status === "over") return finish("failed", "topOut");
@@ -407,6 +460,10 @@ export class PuzzleSession {
     const names = matched
       .filter((i) => i >= 0)
       .map((i) => placementLabel(game.log[i]));
+    if (def.goal.kind === "place" && game.log.length)
+      return this.status === "solved"
+        ? "that is the better move."
+        : "there is a better move here.";
     if (this.status === "solved" && def.credit) {
       const { pieces } = game.state;
       return `${names.join(", then ")} in ${pieces} piece${pieces === 1 ? "" : "s"}.`;

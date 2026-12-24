@@ -8,11 +8,9 @@ import { toFast } from "./fastBoard";
 import type { PlayerView } from "./playerView";
 import { pushedIn } from "./search";
 import type { Line } from "./search";
-import { spot } from "./verdict";
+import { AS_GOOD, spot } from "./verdict";
 import type { Fact, Verdict } from "./verdict";
 
-/** A loss up to this is as good as the best move. */
-const AS_GOOD = 0.5;
 /** Mistakes this close together are one mistake. */
 const NEAR = 3;
 const MOMENTS = 5;
@@ -71,7 +69,7 @@ export function summarize(verdicts: readonly (Verdict | null)[]): Summary {
 
 export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 /** Lower case inside a sentence, but not the name of a piece. */
-const inline = (label: string) =>
+export const inline = (label: string) =>
   /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
 
 /** The top of the summary; `pieces` is how many the run placed. */

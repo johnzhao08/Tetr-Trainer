@@ -12,7 +12,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { PuzzlePanel } from "./PuzzlePanel";
 import { PuzzleResult } from "./PuzzleResult";
-import { readProgress, writeProgress } from "./progressStorage";
+import { readProgress, writeProgress, writeResult } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
 import { useTrainer } from "./useTrainer";
@@ -97,6 +97,8 @@ export function PuzzleRun({
   const status = session.status;
   const playing = status === "playing";
   const hinted = useRef(false);
+  // Match puzzles and the coach's moments have an answer of their own.
+  const oldCoach = !def.credit && def.goal.kind !== "place";
   const finished = useRef(false);
   // A new puzzle starts at the top, where its goal is.
   useEffect(() => {
@@ -117,13 +119,14 @@ export function PuzzleRun({
       return;
     }
     // Puzzles from your own games are practice, not rated history.
+    if (def.source === "session") writeResult(def, status);
     if (playing || def.source === "session") {
       runId.current = null;
       return;
     }
     runId.current ??= newSessionId();
     writeProgress(recordSession(readProgress(), session.record(runId.current, Date.now())));
-  }, [playing, session, def.source, onFinish]);
+  }, [playing, status, session, def, onFinish]);
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus({ preventScroll: true });
   }, [playing, settingsOpen, state.pieces]);
@@ -152,7 +155,7 @@ export function PuzzleRun({
           pieces={state.pieces}
           seconds={Math.floor(state.elapsedMs / 1000)}
           // The coach grades stacking, which would mislead on a spin setup.
-          review={def.credit ? undefined : session.reviews.at(-1)}
+          review={oldCoach ? session.reviews.at(-1) : undefined}
           hintShown={hintShown}
           onHint={() =>
             act(() => {
