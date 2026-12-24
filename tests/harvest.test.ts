@@ -200,7 +200,7 @@ describe("harvest review fixes", () => {
     // The same positions in a hold-allowed drill do not set the flag.
     const p = harvestRecord(sloppy(11, "h", 1))[0];
     expect(p.allowHold).toBeUndefined();
-  }, 60_000);
+  });
 
   it("grades a harvested puzzle by the coach band, not the original flags", () => {
     const puzzles = harvestRecord(sloppy(11, "g", 1));
@@ -224,7 +224,7 @@ describe("harvest review fixes", () => {
     }
     expect(solved).toBeGreaterThan(0);
     expect(failed).toBeGreaterThan(0);
-  }, 60_000);
+  });
 
   it("themes dig flags from cheese reviews", () => {
     const meta = { id: "d", drillTitle: "t" };
@@ -280,7 +280,7 @@ describe("harvest review fixes", () => {
     // A failed write leaves sessions unprocessed so the next load retries.
     const bad = { getItem: () => null, setItem: () => { throw new Error("x"); } };
     expect(reconcileHarvest(bad, [a]).length).toBeGreaterThan(0);
-  }, 60_000);
+  });
 
   it("grades cheese drills with the dig penalty", () => {
     const cheese = findDrill("cheese-10")!.drill;
@@ -318,5 +318,5 @@ describe("harvest review fixes", () => {
       });
     }
     expect(checked).toBeGreaterThan(0);
-  }, 60_000);
+  });
 });
