@@ -3,11 +3,12 @@ import { emptyHistory, keepReview, loadHistory } from "../core/coachHistory";
 import type { CoachHistory, HistoryEntry } from "../core/coachHistory";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { keepResult, loadPuzzleStore, reconcileHarvest } from "../core/harvest";
+import { keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
 import { loadPlayer, NO_PLAYER, savePlayer } from "../core/player";
 import type { Player } from "../core/player";
 import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
+import type { PuzzleReview } from "../core/puzzleSchedule";
 import { keepPasses } from "../core/skills";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
@@ -21,21 +22,21 @@ export function storage(): Storage | null {
   }
 }
 
-/** Your puzzles, after harvesting any replayable sessions not yet processed. */
+/** Your puzzles, after harvesting any replayable sessions not yet processed. New ones are due now. */
 export function readPuzzles(progress: Progress): PuzzleDef[] {
   const s = storage();
   if (!s) return [];
   try {
-    return reconcileHarvest(s, progress.sessions);
+    return yourPuzzles(s, progress.sessions, Date.now());
   } catch {
     return [];
   }
 }
 
-/** Remembers that a puzzle from your own games is solved, once it is. */
-export function writeResult(def: PuzzleDef, status: PuzzleStatus) {
+/** Keeps an answer to a puzzle from your own games; true when it was saved. */
+export function writeResult(def: PuzzleDef, status: PuzzleStatus, review?: PuzzleReview): boolean {
   const s = storage();
-  if (s) keepResult(s, def, status);
+  return s ? keepResult(s, def, status, review) : false;
 }
 
 /** With the passes its runs have earned, also when it was saved without them. */
