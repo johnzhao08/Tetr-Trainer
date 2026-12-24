@@ -105,7 +105,7 @@ export function rankLine(
           : [];
       case "attack":
         return def.opener
-          ? `${def.opener} rank players who got past such an opener made ${PAST_OPENING[matchRank(def.opener)]} lines of attack in their first 35 pieces. You made ${you}.`
+          ? `When ${def.opener} rank players got past such an opener, half the time they made ${PAST_OPENING[matchRank(def.opener)]} or more lines of attack in 35 pieces. You made ${you} in ${metrics.pieces}.`
           : [];
       default:
         return [];

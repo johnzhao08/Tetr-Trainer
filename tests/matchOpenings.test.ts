@@ -8,6 +8,7 @@ import { Opponent } from "../src/core/opponent";
 import type { ScriptedClear } from "../src/core/opponent";
 import { forPlayer, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
+import { playGreedy } from "./support/greedy";
 
 const drill = () => findDrill("survive-opener")!.drill;
 
@@ -106,7 +107,7 @@ describe("the drill against them", () => {
     expect(run.game.state.incoming.map((e) => e.lines)).toEqual([attack]);
     run.restart(5);
     expect(run.opening).toEqual(pickOpening("A", 5));
-    expect(run.game.state.opponent).toMatchObject({ clock: 0, size: OPENINGS.A[5].clears[0][1], surge: true });
+    expect(run.game.state.opponent).toMatchObject({ clock: 0, size: OPENINGS.A[5].clears[0][1], wait: OPENINGS.A[5].clears[0][0], surge: true });
   });
 
   it("is passed by staying alive for 35 pieces and failed by topping out", () => {
@@ -121,6 +122,11 @@ describe("the drill against them", () => {
     }
     expect(run.status).toBe("failed");
     expect(run.endReason).toBe("topOut");
+    const alive = session(5);
+    playGreedy(alive, 34);
+    expect(alive.status).toBe("playing");
+    playGreedy(alive, 1);
+    expect([alive.status, alive.endReason]).toEqual(["complete", "pieces"]);
   });
 
   it("explains the opponent and compares with those who got past one", () => {
@@ -128,8 +134,8 @@ describe("the drill against them", () => {
     const rules = constraintLines(def).join(" ");
     expect(rules).toContain("The opponent repeats the attacks of a real A rank player");
     expect(rules).not.toContain("APM");
-    expect(rankLine(def, { attack: 6 }, "A")).toEqual([
-      "A rank players who got past such an opener made 10 lines of attack in their first 35 pieces. You made 6.",
+    expect(rankLine(def, { attack: 6, pieces: 12 }, "A")).toEqual([
+      "When A rank players got past such an opener, half the time they made 10 or more lines of attack in 35 pieces. You made 6 in 12.",
     ]);
   });
 });
