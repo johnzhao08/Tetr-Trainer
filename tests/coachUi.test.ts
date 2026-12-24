@@ -26,7 +26,7 @@ const line = searchLines(toSearch(view, 500), { depth: 2, width: 2, moves: 2 }).
 const tsd = { ...line.moves[1], piece: { type: "T", x: 4, y: 0, rotation: 2 },
   spin: "full", lines: 2, attack: 4 } as const;
 const verdict: Verdict = {
-  index: 0, loss: 3, missed: 0, best: { ...line, moves: [line.moves[0], tsd] }, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
+  index: 0, loss: 3, missed: 0, own: 0, best: { ...line, moves: [line.moves[0], tsd] }, good: [line.moves[0]], mine: line, more: false, tucked: false, row: null,
   yours: { tucked: false, row: null },
   facts: [{ kind: "wastedT", at: 1, kept: false }],
 };

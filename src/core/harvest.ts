@@ -198,9 +198,13 @@ function signature(def: PuzzleDef): string {
 /** A moment the player chose to keep from the coach's summary. */
 export const isSaved = ({ goal }: PuzzleDef) => goal.kind === "place";
 
+const openFirst = (puzzles: readonly PuzzleDef[]) =>
+  [...puzzles.filter((p) => !p.solved), ...puzzles.filter((p) => p.solved)];
+
 /**
  * Newest first; duplicates by id or by look keep the newest. At most `max` of
- * the mistakes that runs add, and as many of the moments the player saved.
+ * the mistakes that runs add, and as many of the moments the player saved. Of
+ * those the solved ones make room first.
  */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
@@ -210,17 +214,16 @@ export function mergePuzzles(
   const ids = new Set<string>();
   const looks = new Set<string>();
   const out: PuzzleDef[] = [];
-  const room = { saved: max, added: max };
   for (const def of [...fresh, ...existing]) {
-    const kind = isSaved(def) ? "saved" : "added";
     const look = signature(def);
-    if (!room[kind] || ids.has(def.id) || looks.has(look)) continue;
+    if (ids.has(def.id) || looks.has(look)) continue;
     ids.add(def.id);
     looks.add(look);
     out.push(def);
-    room[kind]--;
   }
-  return out;
+  const added = out.filter((def) => !isSaved(def));
+  const over = [...added.slice(max), ...openFirst(out.filter(isSaved)).slice(max)];
+  return out.filter((def) => !over.includes(def));
 }
 
 /** Puzzles from one record's replay, latest placement first. */
@@ -285,7 +288,7 @@ export function harvestPuzzles(
 export function practiceSets(puzzles: readonly PuzzleDef[]) {
   const saved = puzzles.filter(isSaved);
   return {
-    saved: [...saved.filter((p) => !p.solved), ...saved.filter((p) => p.solved)].slice(0, SET_SIZE),
+    saved: openFirst(saved).slice(0, SET_SIZE),
     mistakes: puzzles.filter((p) => !isSaved(p)).slice(0, SET_SIZE),
   };
 }
@@ -313,9 +316,10 @@ function parsePiece(value: unknown): Piece | null {
 
 /** Only the outside is checked here: the puzzle still works when the rest fails. */
 function parseCoach(value: unknown): CoachView | null {
-  const { view, msPerPiece, best } = (value ?? {}) as Partial<CoachView>;
-  const usable = view && typeof view === "object" && Number.isFinite(best) && msPerPiece! > 0;
-  return usable ? { view, msPerPiece: msPerPiece!, best: best! } : null;
+  const { view, msPerPiece, own } = (value ?? {}) as Partial<CoachView>;
+  const known = own === null || Number.isFinite(own);
+  const usable = view && typeof view === "object" && known && msPerPiece! > 0;
+  return usable ? { view, msPerPiece: msPerPiece!, own: own! } : null;
 }
 
 function parseGoal(value: unknown): Goal | null {

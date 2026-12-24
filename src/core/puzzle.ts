@@ -14,13 +14,13 @@ import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
-import { isAsGood } from "./verdict";
+import { AS_GOOD, judge } from "./verdict";
 
-/** What the coach knew besides the board, and what its best line scored. */
+/** What the coach knew besides the board, and what the mistake scored in the drill. */
 export type CoachView = {
   view: Omit<PlayerView, "board">;
   msPerPiece: number;
-  best: number;
+  own: number | null;
 };
 
 export type Goal =
@@ -378,15 +378,20 @@ export class PuzzleSession {
     this.failReason = null;
   }
 
-  /** Adds the landing to the accepted ones when the coach finds it as good. */
+  /**
+   * Adds the landing to the accepted ones when the coach would have found no
+   * fault with it in the run, and it did no worse there than the mistake.
+   */
   private askCoach() {
     const { goal } = this;
     const move = this.game.log[0];
     if (goal.kind !== "place" || !goal.coach || !move || this.progress.solved) return;
-    const { view, msPerPiece, best } = goal.coach;
+    const { view, msPerPiece, own } = goal.coach;
     const board = boardFromRows(this.def.position.rows);
     try {
-      if (!isAsGood({ ...view, board }, move, msPerPiece, best)) return;
+      const verdict = judge({ ...view, board }, move, msPerPiece);
+      const fine = verdict && verdict.loss <= AS_GOOD;
+      if (!fine || (own !== null && verdict.own! < own)) return;
     } catch {
       return; // Damaged data only costs the landings that are not listed.
     }

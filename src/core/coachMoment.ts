@@ -6,6 +6,7 @@ import { aClear, advice, FACT_LABELS, FACT_TIPS, ordinal } from "./coachText";
 import { addPuzzles, rowsOf } from "./harvest";
 import type { MomentResult } from "./harvest";
 import { garbageMultiplierAt, isReady } from "./incoming";
+import type { PlayerView, RunEnd } from "./playerView";
 import { validatePosition } from "./position";
 import type { Position } from "./position";
 import type { PuzzleDef } from "./puzzle";
@@ -13,7 +14,24 @@ import { DEFAULT_OPTIONS } from "./search";
 import { piecesLeft } from "./verdict";
 import type { Verdict } from "./verdict";
 
-/** How the run ends, when that decides what the best move is. */
+const SCORED: Partial<Record<NonNullable<RunEnd["scores"]>, string>> = {
+  holes: "the gaps it adds",
+  lasting: "the gaps that stay",
+  chain: "its longest back-to-back chain",
+  cancel: "the garbage it cancels",
+  tsd: "its T-spin doubles",
+};
+
+/** What counts in the run, when that is not simply attack. */
+function aim(ends: PlayerView["ends"] = {}) {
+  const { scores, first, garbage, clean } = ends;
+  if (first) return ` Only the attack of ${first === 1 ? "this piece" : `your next ${first} pieces`} counts.`;
+  if (scores && SCORED[scores]) return ` This run is scored on ${SCORED[scores]}.`;
+  if (garbage) return " Here you want the garbage gone in few pieces.";
+  return clean ? " Here you want every gap open in few pieces." : "";
+}
+
+/** What counts and how the run ends, as far as that decides what the best move is. */
 function ending({ view: { ends }, msPerPiece }: CoachEntry, { facts }: Verdict) {
   const { pieces = Infinity, lines, garbage } = ends ?? {};
   if (facts.some(({ kind }) => kind === "finish")) {
@@ -21,9 +39,10 @@ function ending({ view: { ends }, msPerPiece }: CoachEntry, { facts }: Verdict) 
     return ` The run ends once ${garbage ? "the garbage is gone" : "no gap is left"}.`;
   }
   const left = piecesLeft({ ends, msPerPiece });
-  if (left > DEFAULT_OPTIONS.depth) return "";
-  if (left < pieces) return ` At your speed, time runs out after ${left === 1 ? "it" : `${left} pieces`}.`;
-  return pieces === 1 ? " The run ends with it." : ` The run ends after ${pieces} pieces.`;
+  const about = aim(ends);
+  if (left > DEFAULT_OPTIONS.depth) return about;
+  if (left < pieces) return `${about} At your speed, time runs out after ${left === 1 ? "it" : `${left} pieces`}.`;
+  return about + (pieces === 1 ? " The run ends with it." : ` The run ends after ${pieces} pieces.`);
 }
 
 /** A nudge toward the coach's move, which the tip for the mistake may not fit. */
@@ -81,7 +100,7 @@ export function puzzleFromMoment(
     goal: {
       kind: "place",
       any: verdict.good.map(({ piece, spin }) => ({ piece, spin })),
-      coach: { view: seen, msPerPiece: entry.msPerPiece, best: verdict.best.score },
+      coach: { view: seen, msPerPiece: entry.msPerPiece, own: verdict.own },
     },
     pieceLimit: 1,
     guide: [verdict.best.moves[0].piece],

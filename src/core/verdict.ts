@@ -66,6 +66,8 @@ export type Verdict = Spot & {
   loss: number;
   /** Attack the whole better plan makes more than mine, sure or not. */
   missed: number;
+  /** What mine adds to the score of the drill, if it has one; null if it tops out. */
+  own: number | null;
   facts: Fact[];
 };
 
@@ -600,7 +602,8 @@ function compare(
     .filter((line) => best.score - line.score <= AS_GOOD)
     .map((line) => line.moves[0]);
   const missed = total(best.moves) - total(mine.moves);
-  return { ...theirs, yours, index, best: shown, good, more, mine, loss, missed, facts };
+  const result = { best: shown, good, more, mine, loss, missed, own: alive ? own : null, facts };
+  return { ...theirs, yours, index, ...result };
 }
 
 /**
@@ -622,18 +625,6 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
       pieces <= FINISH_SOON && reached(state, board, lines);
   else if (left === depth) state.finalPieces = left;
   return { state, opts: within };
-}
-
-/** Whether a placement is as good as a line that scored `best` from the same view. */
-export function isAsGood(
-  view: PlayerView,
-  { landing: piece, held, spin }: Pick<Placement, "landing" | "held" | "spin">,
-  msPerPiece: number,
-  best: number,
-) {
-  const { state, opts } = untilEnd(view, msPerPiece, {});
-  const line = scoreMove(state, { piece, held, spin }, { ...opts, width: WIDE });
-  return !!line && best - line.score <= AS_GOOD;
 }
 
 /** How `placement` compares with the best line found from the same view. */
