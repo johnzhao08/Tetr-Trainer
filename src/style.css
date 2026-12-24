@@ -1121,7 +1121,7 @@ kbd {
 .pace.ahead { color: var(--accent); }
 .pace.behind { color: #ef7184; }
 .pace, .violations { margin: 0; }
-.coach-slot { min-height: 52px; }
+.best-move { margin: 8px 0 0; min-height: 1.5em; text-align: center; font-weight: 600; }
 .coach-chip { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 4px 10px; border-radius: 12px; border: 1px solid currentColor; font-size: 12px; }
 .coach-chip span { color: #d9dce1; }
 .band-best { color: #41cce3; }

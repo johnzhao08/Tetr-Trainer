@@ -37,7 +37,7 @@ export function useTrainer(
    * `pps` is a metronome pace that overrides the saved one, such as a drill's
    * pacer. `onRestart` replaces the game's own restart, key and button alike.
    */
-  options: { pps?: number; onRestart?: () => void } = {},
+  options: { pps?: number; onBestMove?: () => void; onRestart?: () => void } = {},
   /** Stops game keys, for a dialog the screen owns. */
   suspended = false,
 ) {
@@ -62,14 +62,14 @@ export function useTrainer(
     [game],
   );
   // In a ref: resubscribing the keys mid-play would drop held input.
-  const onRestart = useRef(options.onRestart);
+  const latest = useRef(options);
   useEffect(() => {
-    onRestart.current = options.onRestart;
+    latest.current = options;
   });
   // Game time owed to the simulation, shared by frames and input events.
   const pacer = useRef(newPacer(0));
   const restart = useCallback(() => {
-    if (onRestart.current) return onRestart.current();
+    if (latest.current.onRestart) return latest.current.onRestart();
     game.restart(newSeed());
     resetPacer(pacer.current, performance.now());
     refresh();
@@ -191,6 +191,7 @@ export function useTrainer(
       if (action === "restart") restart();
       else if (action === "pause") togglePause();
       else if (action === "undo") undo();
+      else if (action === "bestMove") latest.current.onBestMove?.();
       else {
         game.keyDown(action);
         refresh();

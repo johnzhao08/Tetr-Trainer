@@ -86,9 +86,10 @@ function Moment({
   verdict,
   view,
   ...actions
-}: Actions & { verdict: Verdict; view: PlayerView }) {
+}: Partial<Actions> & { verdict: Verdict; view: PlayerView }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
+  const { onRetryFrom, onPractise } = actions;
   const number = verdict.index + 1;
   const boards = ([["You", verdict.mine], ["Better", verdict.best]] as const).map(
     ([name, line]) => ({ name, rows: boardRows(view.board, line.moves[0].piece) }),
@@ -115,14 +116,26 @@ function Moment({
       <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide the line" : "Show the line"}
       </button>{" "}
-      <MomentActions index={verdict.index} {...actions} />
+      {onRetryFrom && onPractise && (
+        <MomentActions
+          index={verdict.index}
+          onRetryFrom={onRetryFrom}
+          onPractise={onPractise}
+        />
+      )}
       {open && <LineViewer view={view} line={verdict.best} />}
     </li>
   );
 }
 
-/** What the coach found in a finished run; fills in while it is still reading. */
-export function CoachSummary({ coach, ...actions }: Actions & { coach: CoachReport }) {
+/**
+ * What the coach found in a run; fills in while it is still reading. Without
+ * the actions, as in freeplay, moments can only be looked at.
+ */
+export function CoachSummary({
+  coach,
+  ...actions
+}: Partial<Actions> & { coach: CoachReport }) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
   return (

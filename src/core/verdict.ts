@@ -656,6 +656,20 @@ function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOpti
   return { state, opts: within };
 }
 
+/** The first move of the best line, and what it takes to describe it. */
+export type Best = Spot & { move: LineMove };
+
+/** Null when nothing can be placed. */
+export function bestFrom(
+  view: PlayerView,
+  msPerPiece: number,
+  opts: Partial<SearchOptions> = {},
+): Best | null {
+  const { state, opts: within } = untilEnd(view, msPerPiece, opts);
+  const move = searchLines(state, within).lines[0]?.moves[0];
+  return move ? { ...spot(state.board, move), move } : null;
+}
+
 /** How `placement` compares with the best line found from the same view. */
 export function judge(
   view: PlayerView,

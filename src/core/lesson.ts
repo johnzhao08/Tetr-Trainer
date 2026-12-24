@@ -137,6 +137,7 @@ export function stepDone(
   return sessionsFor(progress, id).some(
     (s) =>
       s.completed &&
+      !s.assisted &&
       (s.metrics[primary] ?? -Infinity) >= step.target &&
       (s.metrics.holesPer100 ?? Infinity) <= LESSON_HOLE_CAP,
   );

@@ -1,15 +1,25 @@
-import { useEffect, useRef, useState } from "react";
-import { coachable, summarize } from "../core/coachSummary";
-import type { DrillRun } from "../core/drillRun";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CoachLog } from "../core/coachLog";
+import { summarize } from "../core/coachSummary";
+import type { PlayerView } from "../core/playerView";
+import type { Best } from "../core/verdict";
 import { createJudge } from "./coachClient";
 import type { CoachReport } from "./CoachSummary";
 
-/** Judges the run's placements one at a time, while it is played and after. */
-export function useCoach(run: DrillRun): CoachReport {
+export type AskBest = (view: PlayerView, msPerPiece: number) => Promise<Best | null>;
+
+/**
+ * Judges the logged placements one at a time, while they are played and after,
+ * and finds the best move on request. Neither happens unless `wanted`.
+ */
+export function useCoach(
+  log: CoachLog,
+  wanted: boolean,
+  playing: boolean,
+): { report: CoachReport; askBest?: AskBest } {
   const [, setJudged] = useState(0);
   const judge = useRef<ReturnType<typeof createJudge> | null>(null);
   const busy = useRef(false);
-  const wanted = coachable(run.session.def);
   useEffect(() => {
     if (!wanted) return;
     const created = createJudge();
@@ -25,25 +35,36 @@ export function useCoach(run: DrillRun): CoachReport {
     const current = judge.current;
     if (!current) return;
     // Judging takes too long to do it here during play; the results can wait.
-    if (!current.offThread() && run.session.status === "playing")
-      return current.drop();
+    if (playing && !current.offThread()) {
+      if (busy.current) current.dropJudging();
+      return;
+    }
     if (busy.current) return;
-    const entry = run.coach.next();
+    const entry = log.next();
     if (!entry) return;
     busy.current = true;
     const { view, placement, msPerPiece } = entry;
     void current.judge(view, placement, msPerPiece).then((verdict) => {
       if (judge.current !== current) return;
       busy.current = false;
-      if (verdict !== undefined) run.coach.settle(entry, verdict);
+      if (verdict !== undefined) log.settle(entry, verdict);
       setJudged((n) => n + 1);
     });
   });
-  const { entries } = run.coach;
-  return {
+  const askBest = useCallback<AskBest>(
+    (view, msPerPiece) =>
+      judge.current?.best(view, msPerPiece) ?? Promise.resolve(null),
+    [],
+  );
+  const { entries } = log;
+  // By placement index, since a long game drops its oldest entries.
+  const views: PlayerView[] = [];
+  for (const e of entries) views[e.placement.index] = e.view;
+  const report = {
     done: entries.filter((e) => e.verdict !== undefined).length,
     total: entries.length,
     summary: summarize(entries.map((e) => e.verdict ?? null)),
-    views: entries.map((e) => e.view),
+    views,
   };
+  return { report, ...(wanted && { askBest }) };
 }

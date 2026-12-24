@@ -10,6 +10,7 @@ export const ACTIONS = [
   "restart",
   "undo",
   "pause",
+  "bestMove",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Settings = {
@@ -42,6 +43,7 @@ export const LABELS: Record<Action, string> = {
   restart: "Restart",
   undo: "Undo",
   pause: "Pause / resume",
+  bestMove: "Show the best move",
 };
 export const DEFAULTS: Settings = {
   das: 110,
@@ -61,6 +63,7 @@ export const DEFAULTS: Settings = {
     restart: "KeyR",
     undo: "Backspace",
     pause: "Escape",
+    bestMove: "KeyB",
   },
   metronome: { enabled: false, pps: 1.5, volume: 0.5, accent: true },
 };
@@ -101,6 +104,11 @@ export function isBindable(code: string): boolean {
     code,
   );
 }
+/** Actions added after keymaps were first saved, with the keys tried first. */
+const ADDED_ACTIONS = [
+  ["undo", ["Backspace", "KeyU"]],
+  ["bestMove", ["KeyB", "KeyH"]],
+] as const;
 export function normalizeSettings(value: unknown): Settings {
   const result = defaultSettings();
   if (!value || typeof value !== "object") return result;
@@ -118,13 +126,13 @@ export function normalizeSettings(value: unknown): Settings {
   result.metronome = normalizeMetronome(source.metronome);
   if (source.bindings && typeof source.bindings === "object") {
     const bindings = { ...(source.bindings as Record<string, unknown>) };
-    // Upgrade saved controls without overwriting an existing Backspace assignment.
-    if (!Object.hasOwn(bindings, "undo")) {
-      bindings.undo = [
-        "Backspace",
-        "KeyU",
-        ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (letter) => `Key${letter}`),
-      ].find((code) => !Object.values(bindings).includes(code));
+    // Upgrade saved controls without overwriting an existing assignment.
+    for (const [action, preferred] of ADDED_ACTIONS) {
+      if (Object.hasOwn(bindings, action)) continue;
+      const letters = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (l) => `Key${l}`);
+      bindings[action] = [...preferred, ...letters].find(
+        (code) => !Object.values(bindings).includes(code),
+      );
     }
     // Saved keymaps are atomic: corrupt/duplicate bindings must never strand an action.
     const codes = ACTIONS.map((action) => bindings[action]);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { createFreeplay } from "./ui/useTrainer";
 import { FreeplayScreen } from "./ui/FreeplayScreen";
-import type { PlacementReview } from "./core/coach";
+import { CoachLog, FREEPLAY_KEPT } from "./core/coachLog";
 import type { Pressure } from "./ui/FreeplayStats";
 import { HandlingWizard } from "./ui/HandlingWizard";
 import { HomeScreen } from "./ui/HomeScreen";
@@ -37,7 +37,7 @@ export default function App() {
   const [view, setView] = useState<View>({ kind: "home" });
   const [freeplay, setFreeplay] = useState<Game | null>(null);
   // Kept here so it survives leaving and re-entering freeplay.
-  const [reviews, setReviews] = useState<PlacementReview[]>([]);
+  const [coachLog] = useState(() => new CoachLog(FREEPLAY_KEPT));
   const [pressure, setPressure] = useState<Pressure>("off");
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -78,8 +78,7 @@ export default function App() {
     return (
       <FreeplayScreen
         session={freeplay}
-        reviews={reviews}
-        onReviews={setReviews}
+        coachLog={coachLog}
         pressure={pressure}
         onPressure={setPressure}
         onHome={() => {

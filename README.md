@@ -9,7 +9,7 @@ The app is a staged curriculum of scored drills, built on the plan in [reports/C
 - **Your level.** The top card estimates your rank from the PPS and APP of your recent saved runs and jumps to the first unpassed drill of the recommended stage. Efficiency (APP) matters most below the median rank; speed (PPS) matters most from SS upward.
 - **Saved progress.** Finished drills are saved in this browser. The Your data section exports progress as JSON (download or clipboard), imports it back with validation, and resets it. Freeplay is never saved.
 - **Season 2 scoring.** Attack, B2B charging and Surge follow TETRA LEAGUE Season 2 ([GAMEPLAY_SPEC.md](GAMEPLAY_SPEC.md)). Drills report PPS, APP, APM, finesse and related metrics.
-- **Optional pressure.** Some drills add league gravity and a scripted attacker. Freeplay has a Pressure selector (off, league gravity, gravity plus a 30 APM opponent) and a stats panel with the coach chip for your last placement.
+- **Optional pressure.** Some drills add league gravity and a scripted attacker. Freeplay has a Pressure selector (off, league gravity, gravity plus a 30 APM opponent) and an optional stats panel. In drills and freeplay, B shows the best move (that run then counts toward nothing), and the coach sums up your mistakes afterwards.
 - **Side track: openers.** TKI, DT Cannon, T-spin triple entry and the perfect clear opener are optional and matter less than midgame play. The PCO is low priority because all clears send 5 lines in Season 2.
 - **Reference.** The T-spin kick puzzles and finesse fundamentals are unscored warm-ups.
 

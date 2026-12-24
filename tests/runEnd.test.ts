@@ -15,9 +15,10 @@ import { STARTS } from "../src/core/matchStarts";
 import { toSearch } from "../src/core/playerView";
 import type { PlayerView } from "../src/core/playerView";
 import { boardFromRows } from "../src/core/position";
+import { searchLines } from "../src/core/search";
 import type { Line, LineMove } from "../src/core/search";
 import { defaultSettings } from "../src/core/settings";
-import { factsFor, judge } from "../src/core/verdict";
+import { bestFrom, factsFor, judge } from "../src/core/verdict";
 
 type Seen = { view: PlayerView; placement: Placement };
 /** A drill that also lists what every lock saw. */
@@ -416,6 +417,22 @@ it("does not ask to save something for after the run", () => {
   const gap = [line(0, move(piece("S", 1, 0)), move(FLAT)), line(2, move(piece("O", 5, 0)), spin)] as const;
   expect(facts(...gap, rows, { ends: { pieces: 3 } })).toEqual(["hole"]);
   expect(facts(...gap, rows, { ends: { pieces: 2 } })).toEqual([]);
+});
+
+it("shows a best move for the pieces the run still has", () => {
+  const { session } = watch("match-spike");
+  session.game.tick(0);
+  expect(session.game.view()!.ends).toEqual({ pieces: 7 });
+  // Real turns, as if each were the last piece: then only its attack counts.
+  let changed = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const view = watch("match-spike", undefined, seed).session.game.view()!;
+    const last = bestFrom({ ...view, ends: { pieces: 1 } }, 500)!.move;
+    const all = searchLines(toSearch(view, 500), { depth: 1 }).lines;
+    expect(last.attack).toBe(Math.max(...all.map((l) => l.moves[0].attack)));
+    if (JSON.stringify(bestFrom(view, 500)!.move) !== JSON.stringify(last)) changed++;
+  }
+  expect(changed).toBeGreaterThan(0);
 });
 
 const garbageIn = ({ moves }: Line) => moves.reduce((sum, m) => sum + m.garbage, 0);

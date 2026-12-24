@@ -15,6 +15,8 @@ export type PlayerView = {
   hold: Tetromino | null;
   /** False only when the rules forbid hold; a turn starts with it ready. */
   canHold: boolean;
+  /** Set only mid-turn after a hold: `canHold` is then false for this turn alone. */
+  noHold?: boolean;
   queue: Tetromino[];
   /** What the 7-bag can still deal after the previews, in TYPES order. */
   unseen: readonly Tetromino[];
@@ -114,6 +116,9 @@ function leftInBag(order: readonly Tetromino[]): readonly Tetromino[] {
   return bag.length < TYPES.length ? TYPES.filter((t) => !bag.includes(t)) : TYPES;
 }
 
+/** What the game's mode shows and allows. */
+type Mode = { noHold: boolean; previews: number; runEnd?: RunEnd };
+
 /**
  * `state` just before a lock, at game time `ms`, with this turn's hold undone.
  * `placed` lists the pieces locked so far.
@@ -123,7 +128,7 @@ export function playerView(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  mode: { noHold: boolean; previews: number; runEnd?: RunEnd },
+  mode: Mode,
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -134,18 +139,48 @@ export function playerView(
     // From an empty hold, the piece that came out was the next preview.
     if (hold === null) queue = [active, ...queue];
   }
+  const canHold = !mode.noHold && (state.canHold || state.usedHold);
+  const turn = { current, hold, queue, canHold, held: false };
+  return viewOf(state, placed, ms, options, mode, turn);
+}
+
+/** `state` as it stands mid-turn, with any hold this turn left in place. */
+export function liveView(
+  state: GameState,
+  placed: Placed,
+  ms: number,
+  options: GameOptions,
+  mode: Mode,
+): PlayerView {
+  const { hold, queue, usedHold: held } = state;
+  const canHold = !mode.noHold && state.canHold;
+  const turn = { current: state.active!.type, hold, queue, canHold, held };
+  const view = viewOf(state, placed, ms, options, mode, turn);
+  return held && !mode.noHold ? { ...view, noHold: false } : view;
+}
+
+/** `held`: the current piece came out of hold this turn. */
+function viewOf(
+  state: GameState,
+  placed: Placed,
+  ms: number,
+  options: GameOptions,
+  mode: Mode,
+  { held, ...turn }: Pick<PlayerView, "current" | "hold" | "queue" | "canHold"> & { held: boolean },
+): PlayerView {
+  const { current, hold, queue } = turn;
   const previews = queue.slice(0, mode.previews);
   // Pieces added by hand break the bags, so then nothing can be counted.
   const total = placed.length + 1 + (hold ? 1 : 0) + queue.length;
-  const order = dealtOrder(placed, hold, [current, ...previews]);
+  const order = dealtOrder([...placed, { type: current, held }], hold, previews);
   const { board, b2b, combo, pieces } = state;
   const { openerPhase, garbageCap } = options;
   const { garbageMultiplier, garbageIncrease, garbageMarginMs } = options;
   const { cheese: spec } = options;
   return {
-    ...{ board, current, hold, b2b, combo, pieces, openerPhase, garbageCap },
+    ...turn,
+    ...{ board, b2b, combo, pieces, openerPhase, garbageCap },
     queue: previews,
-    canHold: !mode.noHold && (state.canHold || state.usedHold),
     unseen: total === state.dealt ? leftInBag(order) : TYPES,
     incoming: state.incoming.map((entry) => ({ ...entry })),
     lockedAt: ms,
@@ -167,7 +202,7 @@ export const toSearch = (
 ): Seen => ({
   ...view,
   board: toFast(board),
-  noHold: !view.canHold,
+  noHold: view.noHold ?? !view.canHold,
   lockAt,
   msPerPiece,
 });

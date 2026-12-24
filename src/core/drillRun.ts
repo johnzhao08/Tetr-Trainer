@@ -23,6 +23,8 @@ export type Outcome = {
   newBest: boolean;
   /** Undo or retry-from-here was used, so the run does not count. */
   assisted: boolean;
+  /** The best move was shown, so the run does not count either. */
+  peeked?: true;
   saved: boolean;
 };
 
@@ -34,9 +36,12 @@ export type DrillRun = {
   before: Board[];
   /** True once undo or retry-from-here rewound the run. */
   assisted: boolean;
+  /** True once the best move was shown; only a restart clears it. */
+  peeked: boolean;
   /** Placements for the coach, rewound along with the run. */
   coach: CoachLog;
   retryFrom(index: number): void;
+  markPeeked(): void;
 };
 
 export function createRun(
@@ -49,6 +54,7 @@ export function createRun(
     session,
     before: [],
     assisted: false,
+    peeked: false,
     coach: new CoachLog(),
     controller: drillController(session, {
       onRewind: () => {
@@ -59,8 +65,12 @@ export function createRun(
         run.before.length = 0;
         run.coach.truncate(0);
         run.assisted = false;
+        run.peeked = false;
       },
     }),
+    markPeeked() {
+      run.peeked = true;
+    },
     retryFrom(index) {
       if (index < 0 || index >= session.game.state.pieces) return;
       session.retryFrom(index);
@@ -83,9 +93,9 @@ export function createRun(
 }
 
 /**
- * Saves a finished run. A run that used undo or retry-from-here is saved with
- * completed: false: it is kept in history but never counts toward gates or
- * bests, because it replayed positions with hindsight.
+ * Saves a finished run. A run that used undo, retry-from-here or the best move
+ * is saved as assisted and not completed: it is kept in history but counts
+ * toward nothing, because the player had help.
  */
 export function finishRun(
   storage: (Pick<Storage, "getItem" | "setItem">) | null,
@@ -105,7 +115,10 @@ export function finishRun(
   const key = session.def.primary;
   const priorBest = drillBest(base, session.def);
   const record = session.record(id, now);
-  if (run.assisted) record.completed = false;
+  if (run.assisted || run.peeked) {
+    record.completed = false;
+    record.assisted = true;
+  }
   const value = record.metrics[key];
   const higher = betterOf(key, session.def.better) === "higher";
   const newBest =
@@ -121,5 +134,7 @@ export function finishRun(
     } catch {
       // Puzzles are a bonus.
     }
-  return { progress, priorBest, newBest, assisted: run.assisted, saved };
+  const { assisted, peeked } = run;
+  const marks = { assisted, ...(peeked && { peeked: true as const }) };
+  return { progress, priorBest, newBest, ...marks, saved };
 }

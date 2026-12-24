@@ -1,10 +1,9 @@
-import type { PlacementReview } from "../core/coach";
 import type { GameState } from "../core/game";
 import { METRIC_INFO } from "../core/progress";
 import { termLabel } from "../core/glossary";
 import type { GlossaryId } from "../core/glossary";
 import { competitiveMetrics } from "../core/stats";
-import { CoachChip, SURGE_AT } from "./DrillHud";
+import { SURGE_AT } from "./DrillHud";
 import { MetricGrid } from "./MetricGrid";
 import type { MetricItem } from "./MetricGrid";
 
@@ -23,12 +22,10 @@ export const PRESSURE_LABELS: Record<Pressure, string> = {
 export function FreeplayStats({
   state,
   elapsedMs,
-  review,
   onToggle,
 }: {
   state: GameState & { elapsedMs: number };
   elapsedMs: number;
-  review: PlacementReview | undefined;
   /** Called after an explanation opens or closes. */
   onToggle?: () => void;
 }) {
@@ -55,7 +52,6 @@ export function FreeplayStats({
       <p className={surge ? "surge charged" : "surge"} aria-live="polite">
         {surge ? "Surge charged" : `Surge at B2B ${SURGE_AT}`}
       </p>
-      <CoachChip review={review} index={state.pieces - 1} />
     </section>
   );
 }
