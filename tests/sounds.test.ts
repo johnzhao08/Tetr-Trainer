@@ -99,17 +99,23 @@ describe("sounds", () => {
   });
 
   it("starts over with the next key when the browser refuses to start audio", async () => {
-    const { ctx } = fakeContext("suspended");
-    ctx.resume.mockRejectedValueOnce(new Error("not now"));
+    const [refused, next] = [fakeContext("suspended"), fakeContext()];
+    refused.ctx.resume.mockRejectedValueOnce(new Error("not now"));
+    refused.ctx.currentTime = 100;
     const close = vi.fn(async () => {});
-    const make = vi.fn(() => ({ ...ctx, close }) as never);
+    const make = vi.fn(() => ({ ...(make.mock.calls.length > 1 ? next : refused).ctx, close }) as never);
     const sounds = new Sounds(make);
-    sounds.unlock(on);
-    sounds.play(lock, on); // Would sound late, together with the next one.
+    sounds.sample(on);
+    sounds.play(loud, on); // Would sound late, together with the next one.
     await new Promise((done) => setTimeout(done));
     expect(close).toHaveBeenCalledTimes(1);
-    sounds.unlock(on);
+    // Nothing of the old one is left: not its volume, its voices or its clock.
+    sounds.sample(on);
     expect(make).toHaveBeenCalledTimes(2);
+    expect(next.levels).toEqual(refused.levels);
+    const alone = fakeContext();
+    new Sounds(() => alone.ctx as never).sample(on);
+    expect(next.voices).toEqual(alone.voices);
   });
 
   it("never lets overlapping sounds add up past full scale", () => {

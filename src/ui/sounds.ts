@@ -139,6 +139,10 @@ export class Sounds {
     this.noise = noiseBuffer(ctx);
     this.ctx = ctx;
     this.fresh = true;
+    // Another context starts silent, with its own clock.
+    this.level = 0;
+    this.live = [];
+    this.sampledAt = -Infinity;
   }
 
   private setVolume({ muted, volume }: SoundSettings) {
