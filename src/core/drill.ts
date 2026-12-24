@@ -1,4 +1,5 @@
 import type { Rank } from "./curriculum";
+import type { HardMoment } from "./hardMoments";
 import type { GameOptions } from "./incoming";
 import type { StartKind } from "./matchStarts";
 import type { MetricId } from "./progress";
@@ -17,6 +18,8 @@ export type DrillDef = {
   options?: Partial<GameOptions>;
   /** Start from a real match position of this kind, picked by the run's seed. */
   start?: StartKind;
+  /** Start from one of these stretches of the player's own matches, picked by the seed. */
+  moments?: readonly HardMoment[];
   /** The hold key does nothing; each attempt is a violation. */
   noHold?: boolean;
   /** Any 1-3 line clear, spins included, is a violation. */

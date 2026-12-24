@@ -4,6 +4,8 @@ import type { DrillDef } from "./drill";
 import { Game } from "./game";
 import type { Placement } from "./game";
 import { hasGarbage } from "./garbage";
+import { pickMoment } from "./hardMoments";
+import type { HardMoment } from "./hardMoments";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
@@ -62,6 +64,8 @@ export class DrillSession {
   game: Game;
   /** The real match position this run started from, for drills that have one. */
   start?: MatchStart;
+  /** The stretch of the player's own match it started from, for the drill that has them. */
+  moment?: HardMoment;
   status: DrillStatus = "playing";
   endReason: EndReason | null = null;
   /** The holes each placement made; always as long as game.log. */
@@ -130,8 +134,10 @@ export class DrillSession {
   private seeded(seed: number): Partial<GameOptions> {
     const { opponent, bot } = this.def.options ?? {};
     this.start = this.def.start && pickStart(this.def.start, seed);
+    this.moment = this.def.moments && pickMoment(this.def.moments, seed);
+    const start = this.start ?? this.moment;
     return {
-      ...(this.start && { start: this.start }),
+      ...(start && { start }),
       ...(opponent && { opponent: { ...opponent, seed: seed ^ 0x5bd1e995 } }),
       ...(bot && { bot: { ...bot, seed: seed ^ 0x2f6b9d1b } }),
     };
@@ -372,7 +378,7 @@ export class DrillSession {
 
   /** Pieces whose clear ended a live chain (counter 0 or more). */
   private get chainEnds(): Placement[] {
-    const start = this.start ?? this.def.options?.start;
+    const start = this.start ?? this.moment ?? this.def.options?.start;
     let chain = this.def.startB2b ?? start?.b2b ?? -1;
     return this.game.log.filter(({ b2b }) => {
       const ended = chain >= 0 && b2b < 0;

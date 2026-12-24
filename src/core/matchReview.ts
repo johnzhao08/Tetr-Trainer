@@ -17,7 +17,8 @@ export type RoundReview = {
   /** Null when nobody could win, as in a solo run, or when the file does not say. */
   won: boolean | null;
 } & (
-  | { pps: number; apm: number; log: CoachLog; play: PlayTotals }
+  /** `facing`: for each piece, the lines on their way when it came. */
+  | { pps: number; apm: number; log: CoachLog; play: PlayTotals; facing: readonly number[] }
   /** Why the coach leaves it out. */
   | { error: string }
 );
@@ -34,7 +35,11 @@ function reviewRound(game: ReplayGame, file: ReplayFile): RoundReview {
   for (const { view, placement } of played.turns) log.add(view, placement, placement.atMs);
   const minutes = Math.max(1, game.events.at(-1)!.frame) / FRAMES_PER_MINUTE;
   const attack = played.turns.reduce((sum, { placement }) => sum + placement.attack, 0);
-  return { ...about, pps: played.turns.length / minutes / 60, apm: attack / minutes, log, play: playTotals(played.turns) };
+  return {
+    ...about,
+    ...{ pps: played.turns.length / minutes / 60, apm: attack / minutes, log },
+    ...{ play: playTotals(played.turns), facing: played.turns.map((turn) => turn.facing) },
+  };
 }
 
 /** Several rounds as one; a round counts by how many of its pieces were judged. */

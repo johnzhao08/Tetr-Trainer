@@ -24,6 +24,8 @@ export type StartPosition = {
   combo: number;
   /** Queued garbage as [lines, ms until it can land]. */
   incoming?: [number, number][];
+  /** Garbage that comes during the game, as [lines, pieces placed by then]. */
+  later?: [number, number][];
 };
 
 export type GameOptions = {

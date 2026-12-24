@@ -833,6 +833,8 @@ export class Game {
         return;
       }
     }
+    for (const [lines, pieces] of this.options.start?.later ?? [])
+      if (pieces === this.state.pieces) this.receive(lines);
     this.spawnNext();
   }
   keyUp(action: Action) {

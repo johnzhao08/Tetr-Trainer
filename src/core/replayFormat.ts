@@ -27,7 +27,7 @@ const FULL = 4;
  * a pace cap (which delays locks). Survive starts carry queued garbage.
  */
 export function replayable(
-  def: Pick<DrillDef, "options" | "startIncoming" | "start">,
+  def: Pick<DrillDef, "options" | "startIncoming" | "start" | "moments">,
 ): boolean {
   const o = def.options;
   return (
@@ -37,12 +37,13 @@ export function replayable(
     o?.ppsCap === undefined &&
     !def.startIncoming?.length &&
     !o?.start?.incoming?.length &&
+    !def.moments &&
     def.start !== "survive"
   );
 }
 
 export function encodeReplay(
-  def: Pick<DrillDef, "options" | "startIncoming" | "start">,
+  def: Pick<DrillDef, "options" | "startIncoming" | "start" | "moments">,
   seed: number,
   log: readonly Placement[],
 ): Replay | undefined {
