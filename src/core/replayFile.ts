@@ -203,6 +203,7 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   if (!played.length) return { error: NO_ROUNDS };
   if (played.some(isTooLong)) return { error: TOO_LONG };
   const mode = text(root.gamemode, "custom");
-  const playedAt = Number.isFinite(Date.parse(text(root.ts, ""))) ? (root.ts as string) : "";
+  const date = new Date(text(root.ts, ""));
+  const playedAt = Number.isNaN(date.getTime()) ? "" : date.toISOString();
   return { mode, playedAt, players: played };
 }
