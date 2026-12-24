@@ -1,30 +1,8 @@
 import { conditions } from "../core/position";
 import { goalLabel } from "../core/puzzle";
 import type { GoalProgress, PuzzleDef } from "../core/puzzle";
-import type { Band } from "../core/coach";
-import type { DrillFlag } from "../core/dig";
 import { keyLabel } from "../core/settings";
 import type { Settings } from "../core/settings";
-
-const FLAG_NAMES = {
-  hole: "hole",
-  overhang: "overhang",
-  spike: "height spike",
-  "two-wide": "2-wide gap",
-  "i-dependency": "needs an I",
-  "lost-tsd": "lost T-spin slot",
-  high: "stack too high",
-  "next-hole-blocked": "next hole blocked", "cost-lines": "extra lines to dig",
-  "wasted-i": "wasted I", "hold-fit": "missed hold", "own-line": "own-line clear",
-} as const;
-type Review = { band: Band; flags: readonly DrillFlag[] };
-
-/** The coach's verdict on the last placement, as one short line. */
-export function coachChip(review: Review | undefined): string | null {
-  if (!review) return null;
-  const flags = review.flags.map((f) => FLAG_NAMES[f.kind]).join(", ");
-  return flags ? `Coach: ${review.band} (${flags})` : `Coach: ${review.band}`;
-}
 
 // Left column: what to do, how far along you are, and the hint.
 export function PuzzlePanel({
@@ -32,7 +10,6 @@ export function PuzzlePanel({
   progress,
   pieces,
   seconds,
-  review,
   hintShown,
   onHint,
   settings,
@@ -42,7 +19,6 @@ export function PuzzlePanel({
   progress: GoalProgress;
   pieces: number;
   seconds: number;
-  review: Review | undefined;
   hintShown: boolean;
   onHint: () => void;
   settings: Settings;
@@ -50,7 +26,6 @@ export function PuzzlePanel({
   rush?: boolean;
 }) {
   const b = settings.bindings;
-  const chip = coachChip(review);
   const timeLeft =
     def.timeMs === undefined ? null : Math.max(0, def.timeMs / 1000 - seconds);
   return (
@@ -76,11 +51,6 @@ export function PuzzlePanel({
         Pieces {pieces} / {def.pieceLimit}
         {timeLeft !== null && <> · {Math.ceil(timeLeft)}s left</>}
       </p>
-      {chip && (
-        <p className="puzzle-chip" role="status">
-          {chip}
-        </p>
-      )}
       {def.hint && (
         <>
           <button className="button" onClick={onHint} aria-expanded={hintShown}>

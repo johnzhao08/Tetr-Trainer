@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeBoard } from "../src/core/coach";
+import { analyzeBoard } from "../src/core/boardFacts";
 import { STAGES, STRETCH } from "../src/core/curriculum";
 import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";

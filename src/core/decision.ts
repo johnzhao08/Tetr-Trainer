@@ -2,7 +2,7 @@ import { lock } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import { attackFor } from "./attack";
 import type { Spin } from "./attack";
-import { analyzeBoard, reviewPlacement } from "./coach";
+import { analyzeBoard } from "./boardFacts";
 import {
   cancelIncoming,
   cancelRate,
@@ -20,6 +20,7 @@ import type { OpponentConfig } from "./opponent";
 import { boardFromRows } from "./position";
 import { nextRandom } from "./rng";
 import { findPlacements, findSpins } from "./spins";
+import { stackPenalty } from "./stackPenalty";
 
 // Break-or-keep decisions. The question is when to cash in a charged B2B
 // chain (breaking it releases Surge) and when to keep building it. The
@@ -82,7 +83,7 @@ export type LineResult = {
 };
 
 export type Policy = {
-  /** Lines of attack a coach penalty point costs. */
+  /** Lines of attack a point of stack penalty costs. */
   penalty: number;
   /** Lines of attack a row of stack height costs. */
   height: number;
@@ -170,7 +171,7 @@ const breaks = (c: Candidate) => c.lines > 0 && c.lines < 4 && c.spin === null;
 
 /**
  * The shared policy: most attack from the real table (a chain break already
- * includes its Surge), less coach penalty and height. Only the decision piece
+ * includes its Surge), less stack penalty and height. Only the decision piece
  * is constrained: `force` takes the biggest chain-breaking clear, or forbids
  * every chain-breaking placement.
  */
@@ -188,10 +189,7 @@ function choose(
   for (const c of candidates(board, type)) {
     const brk = breaks(c);
     if (force === "keep" && brk) continue;
-    const review = reviewPlacement(board, c.after, {
-      cleared: c.lines,
-      spin: c.spin !== null,
-    });
+    const penalty = stackPenalty(board, c.after, { cleared: c.lines, spin: c.spin !== null });
     const attack = attackFor({
       lines: c.lines,
       spin: c.spin,
@@ -202,7 +200,7 @@ function choose(
     });
     let value =
       attack.total -
-      policy.penalty * review.penalty -
+      policy.penalty * penalty -
       policy.height * analyzeBoard(c.after).maxHeight +
       nextRandom(noise) * policy.noise +
       (brk ? policy.breakBias : 0);

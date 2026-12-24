@@ -1,10 +1,8 @@
 import type { Board } from "./board";
-import { analyzeBoard, COACH_CONFIG, reviewPlacement } from "./coach";
-import type { Band } from "./coach";
-import { digText, isDigFlag, reviewDig, withDig } from "./dig";
-import type { DrillFlag, DrillReview } from "./dig";
+import { analyzeBoard, newHoles } from "./boardFacts";
 import type { DrillDef } from "./drill";
 import { Game } from "./game";
+import type { Placement } from "./game";
 import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
@@ -24,12 +22,7 @@ export type Violation = {
   kind: "hold" | "non-quad";
   reason: string;
 };
-export type KeyMoment = {
-  index: number;
-  band: Band;
-  flags: DrillFlag[];
-  label: string;
-};
+export type RuleBreak = Pick<Violation, "index" | "reason">;
 export type DrillStatus = "playing" | "complete" | "failed";
 export type EndReason =
   | "pieces"
@@ -42,26 +35,6 @@ export type EndReason =
   | "opponentKO"
   | "topOut"
   | "violations";
-
-function flagLabel(flag: DrillFlag): string {
-  if (isDigFlag(flag)) return digText(flag);
-  switch (flag.kind) {
-    case "hole":
-      return flag.count > 1 ? `${flag.count} new holes` : "New hole";
-    case "overhang":
-      return "Overhang to fill later";
-    case "spike":
-      return "Height spike";
-    case "two-wide":
-      return "2-wide gap";
-    case "i-dependency":
-      return "Needs an I piece";
-    case "lost-tsd":
-      return "Lost T-spin slot";
-    case "high":
-      return "Stack too high";
-  }
-}
 
 /** Garbage doubles only count early, while the cheese is still fresh. */
 export const EARLY_PIECES = 20;
@@ -91,8 +64,8 @@ export class DrillSession {
   start?: MatchStart;
   status: DrillStatus = "playing";
   endReason: EndReason | null = null;
-  /** reviews[i] grades placement i; it is always as long as game.log. */
-  reviews: DrillReview[] = [];
+  /** The holes each placement made; always as long as game.log. */
+  private holes: number[] = [];
   violations: Violation[] = [];
   // Game restores its clock to the undone lock, which still includes the time
   // spent on discarded attempts. `discarded` is subtracted to get drill time,
@@ -115,19 +88,7 @@ export class DrillSession {
     this.game.noHold = !!def.noHold;
     this.tellEnd();
     this.game.onLock = ({ before, after, placement }) => {
-      const base = reviewPlacement(before, after, {
-        cleared: placement.cleared,
-        spin: placement.spin !== null,
-      });
-      let review: DrillReview = base;
-      if (def.options?.cheese) {
-        const { hold, queue } = this.game.state;
-        review = withDig(
-          base,
-          reviewDig(before, after, placement, { hold, next: queue }),
-        );
-      }
-      this.reviews[placement.index] = review;
+      this.holes[placement.index] = newHoles(before, after, placement.cleared);
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
       this.befores[placement.index] = before;
       this.afters[placement.index] = after;
@@ -237,7 +198,7 @@ export class DrillSession {
     this.lockedAt = [];
     this.befores = [];
     this.afters = [];
-    this.reviews = [];
+    this.holes = [];
     this.violations = [];
     this.status = "playing";
     this.endReason = null;
@@ -259,7 +220,7 @@ export class DrillSession {
   // After a rewind: drop what belongs to undone placements and resume.
   private resync() {
     const pieces = this.game.state.pieces;
-    this.reviews.length = pieces;
+    this.holes.length = pieces;
     this.violations = this.violations.filter((v) => v.index < pieces);
     // The restored position is worth the drill time of the last kept lock.
     this.lockedAt.length = pieces;
@@ -332,23 +293,12 @@ export class DrillSession {
     const t = this.resultMs();
     const pieces = state.pieces;
     const c = competitiveMetrics(state.stats, pieces, t);
-    let holes = 0;
-    for (const review of this.reviews)
-      for (const flag of review.flags)
-        if (flag.kind === "hole") holes += flag.count;
+    const holes = this.holes.reduce((sum, made) => sum + made, 0);
     const tsds = log.filter(
       (p) => p.type === "T" && p.spin === "full" && p.cleared === 2,
     ).length;
-    // A break is a clear that ends a live chain (counter 0 or more).
-    let b2bBreaks = 0;
-    const start = this.start ?? this.def.options?.start;
-    let chain = this.def.startB2b ?? start?.b2b ?? -1;
-    for (const p of log) {
-      if (chain >= 0 && p.b2b < 0) b2bBreaks++;
-      chain = p.b2b;
-    }
     const out: Partial<Record<MetricId, number>> = {
-      b2bBreaks,
+      b2bBreaks: this.chainEnds.length,
       pps: c.pps,
       app: c.app,
       apm: c.apm,
@@ -420,46 +370,26 @@ export class DrillSession {
     };
   }
 
-  /**
-   * The worst placements and every violation, worst first (ties go to the
-   * earlier piece). Placements below an inaccuracy are skipped, and no two
-   * moments are within 3 pieces of each other.
-   */
-  keyMoments(n = 5): KeyMoment[] {
-    const moments = new Map<number, KeyMoment>();
-    const weight = new Map<number, number>();
-    this.reviews.forEach((review, index) => {
-      if (review.penalty < COACH_CONFIG.inaccuracyAt) return;
-      moments.set(index, {
-        index,
-        band: review.band,
-        flags: review.flags,
-        label: review.flags.map(flagLabel).join(", "),
-      });
-      weight.set(index, review.penalty);
+  /** Pieces whose clear ended a live chain (counter 0 or more). */
+  private get chainEnds(): Placement[] {
+    const start = this.start ?? this.def.options?.start;
+    let chain = this.def.startB2b ?? start?.b2b ?? -1;
+    return this.game.log.filter(({ b2b }) => {
+      const ended = chain >= 0 && b2b < 0;
+      chain = b2b;
+      return ended;
     });
-    for (const v of this.violations) {
-      const found = moments.get(v.index);
-      moments.set(v.index, {
-        index: v.index,
-        band: "blunder",
-        flags: found?.flags ?? [],
-        label: [v.reason, found?.label].filter(Boolean).join(", "),
-      });
-      weight.set(
-        v.index,
-        Math.max(weight.get(v.index) ?? 0, COACH_CONFIG.blunderAt),
-      );
-    }
-    const ranked = [...moments.values()].sort(
-      (a, b) => weight.get(b.index)! - weight.get(a.index)! || a.index - b.index,
-    );
-    const picked: KeyMoment[] = [];
-    for (const moment of ranked) {
-      if (picked.length >= n) break;
-      if (picked.every((m) => Math.abs(m.index - moment.index) > 3))
-        picked.push(moment);
-    }
-    return picked;
+  }
+
+  /** What went against the drill's rules, in piece order. */
+  get ruleBreaks(): RuleBreak[] {
+    const ends = this.def.primary === "b2bBreaks" ? this.chainEnds : [];
+    return [
+      ...this.violations.map(({ index, reason }) => ({ index, reason })),
+      ...ends.map(({ index, cleared }) => ({
+        index,
+        reason: `Cleared ${cleared} line${cleared > 1 ? "s" : ""} without a spin, which ended your back-to-back chain`,
+      })),
+    ].sort((a, b) => a.index - b.index);
   }
 }

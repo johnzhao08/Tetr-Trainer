@@ -82,10 +82,11 @@ it("opens a line at its first move", () => {
   expect(out).toContain("Next");
 });
 
-const results = (stageId: string, drillId: string) => {
+const results = (stageId: string, drillId: string, play: (session: DrillSession) => void = () => {}) => {
   const stage = STAGES.find((s) => s.id === stageId)!;
   const session = new DrillSession(
     stage.drills.find((d) => d.id === drillId)!, 1, defaultSettings());
+  play(session);
   session.status = "complete";
   const outcome: Outcome = { progress: emptyProgress(), priorBest: null,
     newBest: false, assisted: false, saved: true };
@@ -95,19 +96,37 @@ const results = (stageId: string, drillId: string) => {
   }));
 };
 
-it("replaces placement quality and key moments where the coach applies", () => {
-  const out = results("clean-stacking", "clean-100");
-  expect(out).toContain("What you missed");
-  expect(out).not.toContain("Key moments");
-  expect(out).toContain("Practise this later");
-  expect(out).not.toContain("Placement quality");
+const OLD = /Placement quality|Key moments|Blunder|Inaccuracy/;
+
+it("shows the coach's summary where its advice fits the rules", () => {
+  for (const id of ["clean-100", "no-hold-40l"]) {
+    const out = results("clean-stacking", id);
+    expect(out).toContain("What you missed");
+    expect(out).toContain("Practise this later");
+    expect(out).not.toMatch(OLD);
+    expect(out).not.toContain("Rule breaks");
+  }
 });
 
-it("keeps the old section where the rules forbid the advice", () => {
-  const out = results("clean-stacking", "quads-40l");
-  expect(out).not.toContain("What you missed");
-  expect(out).toContain("Key moments");
-  expect(out).toContain("Placement quality");
+it("lists broken rules, beside the coach or in its place", () => {
+  const hold = results("clean-stacking", "no-hold-40l", (s) => s.keyDown("hold"));
+  expect(hold).toContain("What you missed");
+  expect(hold).toContain("Rule breaks");
+  expect(hold).toContain("Used hold in a no-hold drill");
+  const quads = results("clean-stacking", "quads-40l", (s) =>
+    void s.violations.push({ index: 3, kind: "non-quad", reason: "Cleared 2 lines without a quad" }));
+  for (const text of ["Rule breaks", "Piece 4", "Cleared 2 lines without a quad", "Retry from here", "forbid moves it would advise"])
+    expect(quads).toContain(text);
+  expect(quads).not.toMatch(OLD);
+  expect(quads).not.toMatch(/What you missed|Practise this later/);
+  expect(results("clean-stacking", "quads-40l")).toContain("You broke no rule.");
+});
+
+it("does not say to hold where hold is not allowed", () => {
+  const tip = (canHold: boolean) => coach({ ...report(1, 1, [verdict]), views: [{ ...view, canHold }] });
+  expect(tip(true)).toContain("Hold the T until");
+  expect(tip(false)).not.toContain("Hold the T");
+  expect(tip(false)).toContain("Make a spin slot before the T comes");
 });
 
 it("stays silent during play", () => {

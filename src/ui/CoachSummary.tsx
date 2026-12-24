@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
-import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
+import { advice, FACT_LABELS, tipFor } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
 import { boardRows } from "../core/drillView";
 import type { MomentResult } from "../core/harvest";
@@ -33,10 +33,12 @@ const PRACTISE: Record<MomentResult, string> = {
 
 export function MomentActions({
   index,
+  kept = false,
   onRetryFrom,
   onPractise,
-}: Partial<Actions> & { index: number }) {
-  const [result, setResult] = useState<MomentResult>();
+}: Partial<Actions> & { index: number; kept?: boolean }) {
+  const [chosen, setResult] = useState<MomentResult>();
+  const result = kept ? "saved" : chosen;
   return (
     <>
       {onRetryFrom && (
@@ -90,8 +92,9 @@ export function LineViewer({ view, line }: { view: PlayerView; line: Line }) {
 function Moment({
   verdict,
   view,
+  kept,
   ...actions
-}: Partial<Actions> & { verdict: Verdict; view: PlayerView }) {
+}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
   const number = verdict.index + 1;
@@ -120,7 +123,7 @@ function Moment({
       <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide the line" : "Show the line"}
       </button>{" "}
-      <MomentActions index={verdict.index} {...actions} />
+      <MomentActions index={verdict.index} kept={kept} {...actions} />
       {open && <LineViewer view={view} line={verdict.best} />}
     </li>
   );
@@ -133,14 +136,18 @@ function Moment({
 export function CoachSummary({
   coach,
   rank,
+  kept = [],
   ...actions
 }: Partial<Actions> & {
   coach: CoachReport;
   /** The player's rank; the run is set beside the one above it. */
   rank?: Rank;
+  /** Placements that are saved as puzzles already. */
+  kept?: readonly number[];
 }) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
+  const canHold = views.some((view) => view.canHold);
   const beside = rank && besideRank(summary, rank);
   const [first, ...rest] = headline(summary, total);
   const lines = beside?.asGood ? [first, beside.asGood, ...rest] : [first, ...rest];
@@ -157,7 +164,7 @@ export function CoachSummary({
           <ul className="coach-leaks">
             {summary.leaks.map(({ kind, count }) => (
               <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}{" "}
+                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {tipFor(kind, canHold)}{" "}
                 {beside?.leaks[kind]}
               </li>
             ))}
@@ -166,7 +173,7 @@ export function CoachSummary({
       )}
       <ul className="coach-moments">
         {summary.moments.map((v) => (
-          <Moment key={v.index} verdict={v} view={views[v.index]} {...actions} />
+          <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} {...actions} />
         ))}
       </ul>
     </section>

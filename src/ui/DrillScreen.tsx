@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
 import { findDrill } from "../core/drillLookup";
@@ -11,10 +11,9 @@ import { forPlayer } from "../core/rankGoals";
 import { levelFor, playsAtPace } from "../core/skills";
 import type { Start } from "../core/skills";
 import { createRun, finishRun } from "../core/drillRun";
-import { saveCoachMoment } from "../core/coachMoment";
+import { saveCoachMoment, saveMistakes } from "../core/coachMoment";
 import { drillReview } from "../core/coachHistory";
 import { coachable } from "../core/coachSummary";
-import { saveMoment } from "../core/harvest";
 import type { MomentResult } from "../core/harvest";
 import type { Outcome } from "../core/drillRun";
 import { newSessionId } from "./sessionId";
@@ -28,7 +27,7 @@ import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readProgress, storage, writeReview } from "./progressStorage";
+import { readProgress, storage, whenLeft, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -137,6 +136,12 @@ export function DrillScreen({
   );
 }
 
+/** Saves what the coach has found so far; a run has an id once it is over. */
+function keepMistakes({ coach, session }: ReturnType<typeof createRun>, id: string | null): number[] {
+  const s = storage();
+  return s && id ? saveMistakes(s, coach, id, session.def.title) : [];
+}
+
 function DrillRun({
   def,
   stage,
@@ -205,6 +210,20 @@ function DrillRun({
     if (review) writeReview(runId.current, review);
   }, [read, run]);
 
+  const [kept, setKept] = useState<readonly number[]>([]);
+  useEffect(() => {
+    if (read) setKept(keepMistakes(run, runId.current));
+  }, [read, run]);
+  // Whoever leaves before all is read keeps what was found so far.
+  const keepEarly = useCallback(() => {
+    if (run.coach.next()) keepMistakes(run, runId.current);
+  }, [run]);
+  useEffect(() => whenLeft(keepEarly), [keepEarly]);
+  const goHome = () => {
+    keepEarly(); // The home screen reads your puzzles before this one is gone.
+    onHome(settings);
+  };
+
   // Buttons ignore game keys, so hand focus back to the board.
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus();
@@ -214,6 +233,8 @@ function DrillRun({
     board.current?.focus();
   };
   const retryFrom = (index: number) => {
+    keepEarly();
+    setKept([]);
     run.retryFrom(index);
     retried.current = true;
     setOutcome(null);
@@ -223,10 +244,7 @@ function DrillRun({
     const s = storage();
     if (!s || !runId.current) return "failed";
     try {
-      const entry = run.coach.entries[index];
-      if (coachable(def))
-        return saveCoachMoment(s, entry, `c-${runId.current}-${index}`, def.title);
-      return saveMoment(s, session.record(runId.current, Date.now()), index);
+      return saveCoachMoment(s, run.coach.entries[index], `c-${runId.current}-${index}`, def.title);
     } catch {
       return "failed";
     }
@@ -235,7 +253,7 @@ function DrillRun({
   const garbageOn = !!(def.options?.opponent || def.options?.bot || state.incoming.length);
   return (
     <>
-      <ModuleHeader title={def.title} onHome={() => onHome(settings)} onSettings={openSettings} />
+      <ModuleHeader title={def.title} onHome={goHome} onSettings={openSettings} />
       {playing ? (
         <main className="drill-layout drill-run">
           <DrillGoal session={session} state={state} stage={stage} goal={goal} />
@@ -308,12 +326,13 @@ function DrillRun({
           outcome={outcome}
           before={run.before}
           coach={coach.report}
+          kept={kept}
           onRetry={onRetry}
           onRetryFrom={retryFrom}
           onPractise={practise}
           onNext={onNext && ((id) => onNext(id, settings))}
           onStart={onStart && ((start) => onStart(start, settings))}
-          onHome={() => onHome(settings)}
+          onHome={goHome}
         />
       ) : null}
       {settingsOpen && (

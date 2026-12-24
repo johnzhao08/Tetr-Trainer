@@ -1,26 +1,22 @@
 import { spawn } from "./board";
 import type { Board, Tetromino } from "./board";
-import { reviewPlacement } from "./coach";
-import type { Band } from "./coach";
+import { CoachLog } from "./coachLog";
 import { Game } from "./game";
 import type { Placement } from "./game";
 import { trackProblem } from "./openers";
 import type { OpenerDef } from "./openers";
+import type { PlayerView } from "./playerView";
 import type { Action, Settings } from "./settings";
 
 /** Pieces of random play after the opener is built (two bags). */
 export const CONTINUATION_PIECES = 14;
 export type OpenerStage = "build" | "continue" | "done" | "failed";
-type LockInfo = { before: Board; after: Board; placement: Placement };
-
-const emptyBands = (): Record<Band, number> => ({
-  best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0,
-});
+type LockInfo = { after: Board; placement: Placement; view: PlayerView };
 
 /**
  * One opener attempt: the first bag is dealt in a fixed order, the build is
- * checked after every lock (fail-fast), then random bags are played and graded
- * by the coach with APP. Undo is off so the attempt stays honest.
+ * checked after every lock (fail-fast), then random bags are played, scored
+ * with APP and logged for the coach. Undo is off so the attempt stays honest.
  */
 export class OpenerRun extends Game {
   stage: OpenerStage = "build";
@@ -29,7 +25,9 @@ export class OpenerRun extends Game {
   buildPieces = 0;
   buildMs = 0;
   attack = 0;
-  bands = emptyBands();
+  continuationPieces = 0;
+  /** The continuation only: the build follows the shape of the opener. */
+  readonly coachLog = new CoachLog();
   private goalIndex = 0;
   private locks: LockInfo[] = [];
 
@@ -63,9 +61,6 @@ export class OpenerRun extends Game {
   get goalsMet() {
     return this.goalIndex;
   }
-  get continuationPieces() {
-    return Object.values(this.bands).reduce((a, b) => a + b, 0);
-  }
   get app() {
     const n = this.continuationPieces;
     return n ? this.attack / n : 0;
@@ -79,7 +74,9 @@ export class OpenerRun extends Game {
     this.buildPieces = 0;
     this.buildMs = 0;
     this.attack = 0;
-    this.bands = emptyBands();
+    this.continuationPieces = 0;
+    this.coachLog.truncate(0);
+    this.runEnd = undefined;
     this.goalIndex = 0;
     this.locks = [];
     const [first, ...rest] = [...this.bag, ...this.def.tail] as Tetromino[];
@@ -114,16 +111,13 @@ export class OpenerRun extends Game {
       this.end(this.stage === "build" ? "failed" : "done", "Topped out.");
   }
 
-  private process({ before, after, placement }: LockInfo, last: boolean) {
+  private process({ after, placement, view }: LockInfo, last: boolean) {
     const count = placement.index + 1;
     if (this.stage === "continue") {
-      const review = reviewPlacement(before, after, {
-        cleared: placement.cleared,
-        spin: placement.spin !== null,
-      });
-      this.bands[review.band]++;
+      this.coachLog.add(view, placement, placement.atMs);
+      this.continuationPieces++;
       this.attack += placement.attack;
-      if (count - this.buildPieces >= CONTINUATION_PIECES) this.end("done", null);
+      if (this.continuationPieces >= CONTINUATION_PIECES) this.end("done", null);
       return;
     }
     const goal = this.def.goals[this.goalIndex];
@@ -137,6 +131,8 @@ export class OpenerRun extends Game {
       this.stage = "continue";
       this.buildPieces = count;
       this.buildMs = placement.atMs;
+      // So that the coach plans no further than the last piece.
+      this.runEnd = { pieces: count + CONTINUATION_PIECES };
       return;
     }
     if (count >= this.def.pieceLimit)

@@ -32,8 +32,8 @@ export type Summary = {
 /** A summary without the placements, so that several can be added up. */
 export type Totals = Omit<Summary, "moments">;
 
-/** The rules of these drills forbid some of what the coach would advise. */
-export const coachable = (def: DrillDef) => !def.noHold && scoredOn(def) !== "rules";
+/** The others forbid clears that the coach would advise. */
+export const coachable = (def: DrillDef) => scoredOn(def) !== "rules";
 
 const toppedOut = (v: Verdict) => Number(v.facts[0].kind === "topOut");
 

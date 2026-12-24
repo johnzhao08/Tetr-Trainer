@@ -12,11 +12,13 @@ import type { Settings } from "../core/settings";
 import { dueItems } from "../core/review";
 import type { ReviewItem } from "../core/review";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
+import { CoachSummary } from "./CoachSummary";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readTraining, writeTraining } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { useCoach } from "./useCoach";
 import { useNow } from "./useNow";
 import { useTrainer } from "./useTrainer";
 
@@ -208,6 +210,7 @@ function OpenerAttempt({
   const [run] = useState(() => new OpenerRun(seed(), saved, def, item.bag));
   const { state, settings, settingsOpen, restart, togglePause, openSettings, closeSettings, applySettings } =
     useTrainer(run);
+  const coach = useCoach(run.coachLog, run.built, !run.over && state.status === "playing");
   const board = useRef<HTMLDivElement>(null);
   const recorded = useRef(false);
   useEffect(() => board.current?.focus(), []);
@@ -237,66 +240,73 @@ function OpenerAttempt({
       <ModuleHeader title={`${def.name}${item.mirror ? " (mirror)" : ""}`} onHome={() => onHome(settings)} onSettings={openSettings}>
         <button className="button" onClick={onBack}>First bags</button>
       </ModuleHeader>
-      <main className="drill-layout">
-        <section className="drill-instructions" aria-label="Opener attempt">
-          <h2>First bag {item.bag}</h2>
-          <p>
-            Build the shape from this exact order, using hold when a piece arrives early. The attempt ends the moment a
-            placement stops the opener from working.
-          </p>
-          <ol className="goal-list" aria-label="Goals">
-            {def.goals.map((goal, i) => (
-              <li key={i} className={i < run.goalsMet ? "goal-done" : undefined}>{goalLabel(goal)}</li>
-            ))}
-          </ol>
-          <label className="checkbox-row finesse-toggle">
-            <input type="checkbox" checked={showGuide} onChange={() => onShowGuide(!showGuide)} />
-            <span>Show the shape on the board</span>
-          </label>
-          <p className="key-help">
-            Hold <kbd>{keyLabel(b.hold)}</kbd> · Restart <kbd>{keyLabel(b.restart)}</kbd> ·{" "}
-            {building || !run.built
-              ? `Pieces ${state.pieces} / ${def.pieceLimit}`
-              : `Continuation ${run.continuationPieces} / ${CONTINUATION_PIECES} · APP ${run.app.toFixed(2)}`}
-          </p>
-        </section>
-        <section className="drill-play drill-with-queue" aria-label="Opener board">
-          <div className="arena">
-            <div className="hold-slot">
-              <div className="section-label">HOLD</div>
-              <PiecePreview type={state.hold} muted={!state.canHold} />
-            </div>
-            <div className="board-frame" ref={board} tabIndex={0} aria-label="Drill keyboard controls" onPointerDown={() => board.current?.focus()}>
-              <BoardCanvas
-                board={state.board}
-                active={state.active}
-                paused={!run.over && state.status !== "playing"}
-                guide={showGuide && building && state.lines === 0 ? guide : undefined}
-              />
-              {!run.over && state.status === "paused" && (
-                <div className="board-overlay">
-                  <h2>Paused</h2>
-                  <button className="button primary" onClick={togglePause}>Resume</button>
-                </div>
-              )}
-            </div>
-            <div className="next-slot">
-              <div className="section-label">NEXT</div>
-              {state.queue.slice(0, 5).map((type, i) => (
-                <div key={i} className="next-piece"><PiecePreview type={type} /></div>
+      <main>
+        <div className="drill-layout">
+          <section className="drill-instructions" aria-label="Opener attempt">
+            <h2>First bag {item.bag}</h2>
+            <p>
+              Build the shape from this exact order, using hold when a piece arrives early. The attempt ends the moment a
+              placement stops the opener from working.
+            </p>
+            <ol className="goal-list" aria-label="Goals">
+              {def.goals.map((goal, i) => (
+                <li key={i} className={i < run.goalsMet ? "goal-done" : undefined}>{goalLabel(goal)}</li>
               ))}
+            </ol>
+            <label className="checkbox-row finesse-toggle">
+              <input type="checkbox" checked={showGuide} onChange={() => onShowGuide(!showGuide)} />
+              <span>Show the shape on the board</span>
+            </label>
+            <p className="key-help">
+              Hold <kbd>{keyLabel(b.hold)}</kbd> · Restart <kbd>{keyLabel(b.restart)}</kbd> ·{" "}
+              {building || !run.built
+                ? `Pieces ${state.pieces} / ${def.pieceLimit}`
+                : `Continuation ${run.continuationPieces} / ${CONTINUATION_PIECES} · APP ${run.app.toFixed(2)}`}
+            </p>
+          </section>
+          <section className="drill-play drill-with-queue" aria-label="Opener board">
+            <div className="arena">
+              <div className="hold-slot">
+                <div className="section-label">HOLD</div>
+                <PiecePreview type={state.hold} muted={!state.canHold} />
+              </div>
+              <div className="board-frame" ref={board} tabIndex={0} aria-label="Drill keyboard controls" onPointerDown={() => board.current?.focus()}>
+                <BoardCanvas
+                  board={state.board}
+                  active={state.active}
+                  paused={!run.over && state.status !== "playing"}
+                  guide={showGuide && building && state.lines === 0 ? guide : undefined}
+                />
+                {!run.over && state.status === "paused" && (
+                  <div className="board-overlay">
+                    <h2>Paused</h2>
+                    <button className="button primary" onClick={togglePause}>Resume</button>
+                  </div>
+                )}
+              </div>
+              <div className="next-slot">
+                <div className="section-label">NEXT</div>
+                {state.queue.slice(0, 5).map((type, i) => (
+                  <div key={i} className="next-piece"><PiecePreview type={type} /></div>
+                ))}
+              </div>
             </div>
+            <div className="drill-result" role="status" aria-live="polite">
+              {run.stage === "failed" && `Build failed. ${run.reason}`}
+              {run.stage === "done" && <OpenerResult run={run} />}
+            </div>
+            <div className="board-actions">
+              {run.over && <button className="button primary" onClick={onRetry}>Try this bag again</button>}
+              {run.over && <button className="button" onClick={onBack}>Back to first bags</button>}
+              {!run.over && <button className="button" onClick={restart}>Restart</button>}
+            </div>
+          </section>
+        </div>
+        {run.stage === "done" && run.continuationPieces > 0 && (
+          <div className="drill-results">
+            <CoachSummary coach={coach.report} />
           </div>
-          <div className="drill-result" role="status" aria-live="polite">
-            {run.stage === "failed" && `Build failed. ${run.reason}`}
-            {run.stage === "done" && <OpenerResult run={run} />}
-          </div>
-          <div className="board-actions">
-            {run.over && <button className="button primary" onClick={onRetry}>Try this bag again</button>}
-            {run.over && <button className="button" onClick={onBack}>Back to first bags</button>}
-            {!run.over && <button className="button" onClick={restart}>Restart</button>}
-          </div>
-        </section>
+        )}
       </main>
       {settingsOpen && (
         <SettingsDialog
@@ -313,13 +323,11 @@ function OpenerAttempt({
   );
 }
 
-function OpenerResult({ run }: { run: OpenerRun }) {
-  const bands = Object.entries(run.bands).filter(([, n]) => n > 0);
+export function OpenerResult({ run }: { run: OpenerRun }) {
   return (
     <>
       Build succeeded in {(run.buildMs / 1000).toFixed(1)}s with {run.buildPieces} pieces. Continuation: APP{" "}
-      {run.app.toFixed(2)} over {run.continuationPieces} pieces
-      {bands.length > 0 && <> ({bands.map(([band, n]) => `${n} ${band}`).join(", ")})</>}.
+      {run.app.toFixed(2)} over {run.continuationPieces} pieces.
       {run.reason && ` ${run.reason}`}
     </>
   );
