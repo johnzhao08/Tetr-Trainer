@@ -8,11 +8,9 @@ import type { DrillDef } from "../src/core/drill";
 import { findDrill, gateText } from "../src/core/drillLookup";
 import { DrillSession } from "../src/core/drillSession";
 import {
-  bandCounts,
   boardRows,
   constraintLines,
   endText,
-  flagText,
   paceText,
   remaining,
 } from "../src/core/drillView";
@@ -97,20 +95,6 @@ describe("drillController", () => {
 });
 
 describe("view helpers", () => {
-  it("words flags and counts bands", () => {
-    expect(flagText({ kind: "hole", count: 1 })).toBe("Created a hole");
-    expect(flagText({ kind: "hole", count: 2 })).toBe("Created 2 holes");
-    expect(flagText({ kind: "two-wide", x: 0 })).toBe("2-wide well");
-    const review = (band: "best" | "blunder") =>
-      ({ band }) as import("../src/core/coach").PlacementReview;
-    expect(bandCounts([review("best"), review("best"), review("blunder")])).toEqual({
-      best: 2,
-      good: 0,
-      inaccuracy: 0,
-      mistake: 0,
-      blunder: 1,
-    });
-  });
   it("describes objective and constraints", () => {
     expect(endText({ pieces: 100 })).toBe("Place 100 pieces");
     expect(endText({ lines: 40, timeMs: 120000 })).toBe(

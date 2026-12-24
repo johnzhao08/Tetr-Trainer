@@ -159,8 +159,8 @@ it("names a clear and its attack, and stops after garbage rises", () => {
   expect([dig(4)[0].text, steps[0].text].map((t) => t.includes("garbage"))).toEqual([true, false]);
 });
 
-it("leaves out drills whose rules forbid the advice", () => {
+it("leaves out only the drills whose rules forbid what it would advise", () => {
   const def = (id: string) => findDrill(id)!.drill;
   const ids = ["quads-40l", "no-hold-40l", "mini-keeper", "clean-100"];
-  expect(ids.map((id) => coachable(def(id)))).toEqual([false, false, false, true]);
+  expect(ids.map((id) => coachable(def(id)))).toEqual([false, true, false, true]);
 });
