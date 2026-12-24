@@ -5,6 +5,7 @@ import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
+import { hash } from "./hash";
 import type { Progress } from "./progress";
 import type { ReplayFile } from "./replayFile";
 import { skillsFor, skillStatus, startFor } from "./skills";
@@ -124,9 +125,9 @@ export const reviewLog = (log: CoachLog, run: Run) =>
 /** The same for both players of a match, since only one of them is you. */
 export function replayId({ playedAt, players }: ReplayFile) {
   const seeds = players.map(({ games: [first] }) => first.options.seed);
-  const events = players.flatMap(({ games }) => games).reduce((sum, game) => sum + game.events.length, 0);
-  // Without a date, runs on the same pieces are told apart by how much happened in them.
-  return `replay-${playedAt || events}-${Math.min(...seeds)}`;
+  // Without a date, runs on the same pieces are told apart by what happened in them.
+  const when = playedAt || hash(JSON.stringify(players.map(({ games }) => games.map(({ events }) => events))));
+  return `replay-${when}-${Math.min(...seeds)}`;
 }
 
 /** A whole replay, on the day it was played; one without a date counts as played now. */

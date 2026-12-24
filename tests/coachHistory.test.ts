@@ -122,7 +122,10 @@ describe("what a review saves", () => {
     // Two runs on the same pieces, by files that do not say when, are still two.
     const [undated, other] = [{ ...SOLO, playedAt: "" }, structuredClone({ ...SOLO, playedAt: "" })];
     expect(replayId(other)).toBe(replayId(undated));
-    other.players[0].games[0].events.pop();
+    // One key pressed instead of another.
+    const { events } = other.players[0].games[0];
+    const at = events.findIndex(({ type, data }) => type === "keydown" && data.key === "moveRight");
+    events[at] = { ...events[at], type: "keydown", data: { key: "moveLeft", subframe: 0, hoisted: false } };
     expect(replayId(other)).not.toBe(replayId(undated));
     // Without a date, or with one still to come, it is as if played now.
     for (const playedAt of ["", "2999-01-01T00:00:00.000Z"])
