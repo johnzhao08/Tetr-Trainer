@@ -138,6 +138,39 @@ describe("sounds", () => {
     expect(voices.length).toBeGreaterThan(before);
   });
 
+  it.each<Cue[][]>([
+    [[{ kind: "spinClear" }, { kind: "combo", count: 2 }, { kind: "b2bKept" }]],
+    [[{ kind: "quad" }, { kind: "combo", count: 2 }, { kind: "b2bKept" }]],
+    [[{ kind: "clear", lines: 3 }, { kind: "combo", count: 2 }, { kind: "b2bBroken" }]],
+    [[{ kind: "quad" }, { kind: "allClear" }, { kind: "combo", count: 2 }]],
+  ])("lets every part of a clear be heard (%#)", (cues) => {
+    const { ctx, voices } = fakeContext();
+    const sounds = new Sounds(() => ctx as never);
+    sounds.unlock(on);
+    sounds.play([{ kind: "spin" }], on);
+    ctx.currentTime = 0.06;
+    voices.length = 0;
+    sounds.play([...lock, ...cues], on);
+    expect(voices.map((v) => v.peak)).toEqual([...lock, ...cues].flatMap(tonesFor).map((tone) => tone.peak));
+  });
+
+  it("plays no more of a tune once the game starts over", () => {
+    const { ctx, voices } = fakeContext();
+    const sounds = new Sounds(() => ctx as never);
+    sounds.stop(); // Nothing to stop yet.
+    sounds.unlock(on);
+    sounds.play([{ kind: "topOut" }], on);
+    ctx.currentTime = 0.15;
+    sounds.stop();
+    const heard = voices.filter((v) => v.stop > v.start);
+    expect(voices).toHaveLength(4);
+    expect(heard).toHaveLength(2);
+    // The rest no longer takes room from what comes next.
+    voices.length = 0;
+    sounds.play(lock, on);
+    expect(voices.map((v) => v.peak)).toEqual(lock.flatMap(tonesFor).map((tone) => tone.peak));
+  });
+
   it("plays one short sample while the slider moves, at the newest volume", () => {
     const { ctx, voices, levels } = fakeContext();
     const sounds = new Sounds(() => ctx as never);

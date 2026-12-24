@@ -71,12 +71,14 @@ export function useTrainer(
   // Game time owed to the simulation, shared by frames and input events.
   const pacer = useRef(newPacer(0));
   const restart = useCallback(() => {
+    sounds.stop();
     if (latest.current.onRestart) return latest.current.onRestart();
     game.restart(newSeed());
     resetPacer(pacer.current, performance.now());
     refresh();
   }, [game, refresh]);
   const undo = useCallback(() => {
+    sounds.stop();
     game.undo();
     refresh();
   }, [game, refresh]);
@@ -152,6 +154,7 @@ export function useTrainer(
   }, [ticking, pace, volume, accent]);
   useEffect(
     () => () => {
+      sounds.stop();
       metronome.current?.dispose();
       metronome.current = null;
     },

@@ -14,8 +14,10 @@ export type Tone = {
 
 const semitones = (hz: number, n: number) => hz * 2 ** (n / 12);
 /** Notes one after the other, as semitones above `hz`. */
-const run = (hz: number, steps: number[], gap: number, rest: Omit<Tone, "from" | "at">): Tone[] =>
-  steps.map((n, i) => ({ ...rest, from: semitones(hz, n), at: i * gap }));
+const run = (hz: number, steps: number[], gap: number, { at = 0, ...rest }: Omit<Tone, "from">): Tone[] =>
+  steps.map((n, i) => ({ ...rest, from: semitones(hz, n), at: at + i * gap }));
+/** When the thump of the lock is over, so that there is room for more. */
+const AFTER_LOCK = 0.1;
 
 const TONES: Record<Exclude<Cue["kind"], "clear" | "combo">, Tone[]> = {
   move: [{ wave: "triangle", from: 330, length: 0.03, peak: 0.1 }],
@@ -28,9 +30,9 @@ const TONES: Record<Exclude<Cue["kind"], "clear" | "combo">, Tone[]> = {
   ],
   quad: run(392, [0, 7, 12, 16], 0.05, { wave: "triangle", length: 0.2, peak: 0.15 }),
   spinClear: run(494, [0, 5, 12], 0.045, { wave: "triangle", length: 0.18, peak: 0.18 }),
-  allClear: run(523, [0, 4, 7, 12, 16, 19], 0.07, { wave: "sine", length: 0.3, peak: 0.12 }),
-  b2bKept: [{ wave: "sine", from: 1175, length: 0.14, peak: 0.08 }],
-  b2bBroken: [{ wave: "square", from: 294, to: 147, length: 0.2, peak: 0.07 }],
+  allClear: run(523, [0, 4, 7, 12, 16, 19], 0.07, { wave: "sine", at: 2 * AFTER_LOCK, length: 0.3, peak: 0.12 }),
+  b2bKept: [{ wave: "sine", from: 1175, at: AFTER_LOCK, length: 0.14, peak: 0.08 }],
+  b2bBroken: [{ wave: "square", from: 294, to: 147, at: AFTER_LOCK, length: 0.2, peak: 0.07 }],
   garbage: [{ wave: "noise", from: 0.35, to: 0.2, length: 0.18, peak: 0.24 }],
   topOut: run(330, [0, -4, -9, -16], 0.13, { wave: "triangle", length: 0.28, peak: 0.18 }),
 };
@@ -41,7 +43,7 @@ export function tonesFor(cue: Cue): Tone[] {
   if (cue.kind === "combo") {
     // It stops rising before it turns shrill.
     const from = semitones(587, Math.min(cue.count, 18));
-    return [{ wave: "sine", from, at: 0.05, length: 0.12, peak: 0.12 }];
+    return [{ wave: "sine", from, at: AFTER_LOCK, length: 0.12, peak: 0.12 }];
   }
   return TONES[cue.kind];
 }
@@ -73,7 +75,7 @@ export class Sounds {
   private fresh = false;
   private level = 0;
   private sampledAt = -Infinity;
-  private live: { start: number; end: number; peak: number }[] = [];
+  private live: { start: number; end: number; peak: number; node: AudioScheduledSourceNode }[] = [];
 
   constructor(private readonly makeContext = () => new AudioContext()) {}
 
@@ -89,6 +91,15 @@ export class Sounds {
 
   play(cues: readonly Cue[], settings: SoundSettings) {
     if (cues.length) this.safely(() => this.sound(cues, settings));
+  }
+
+  /** Drops the notes still to come, such as the rest of a tune, when the game starts over. */
+  stop() {
+    this.safely(() => {
+      const now = this.ctx?.currentTime ?? 0;
+      for (const { start, node } of this.live) if (start > now) node.stop(now);
+      this.live = this.live.filter(({ start }) => start <= now);
+    });
   }
 
   /** A game must go on without audio, so a failure only makes it silent. */
@@ -161,8 +172,8 @@ export class Sounds {
       .reduce((sum, v) => sum + v.peak, 0);
     const peak = Math.min(tone.peak, HEADROOM - taken);
     if (peak < 0.01) return;
-    this.live.push({ start, end, peak });
     const { node, pitch } = this.source(ctx, tone.wave);
+    this.live.push({ start, end, peak, node });
     pitch.setValueAtTime(tone.from, start);
     if (tone.to) pitch.exponentialRampToValueAtTime(tone.to, end);
     const gain = ctx.createGain();
