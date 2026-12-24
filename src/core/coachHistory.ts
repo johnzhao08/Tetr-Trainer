@@ -5,6 +5,8 @@ import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
+import { digsALot, parseFoe } from "./foes";
+import type { Foe } from "./foes";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
 import type { ReplayFile } from "./replayFile";
@@ -38,6 +40,8 @@ export type HistoryEntry = {
   attackMissed: number;
   /** Speed, finesse and attack in the rounds of a match. */
   play?: PlayTotals;
+  /** The opponent of a match, and your rounds against them. */
+  foe?: Foe;
 };
 export type CoachHistory = { version: 1; entries: HistoryEntry[] };
 
@@ -76,8 +80,9 @@ function parseEntry(value: unknown): HistoryEntry | null {
     if (!isCount(count) || count > judged) return null;
     leaks[kind] = count;
   }
-  const play = source.kind === "replay" ? parsePlay(value.play) : null;
-  return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }) };
+  // Only a match has these.
+  const [play, foe] = source.kind === "replay" ? [parsePlay(value.play), parseFoe(value.foe)] : [];
+  return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }), ...(foe && { foe }) };
 }
 
 /** Null when this is no coach history. Damaged entries are left out. */
@@ -140,11 +145,13 @@ export function replayId({ playedAt, players }: ReplayFile) {
  * now. `play` is empty for a solo run, which is another game than a match.
  */
 export function replayReview(
-  total: Totals, file: ReplayFile, now: number, play = noPlay(),
+  total: Totals, file: ReplayFile, now: number, play = noPlay(), foe: Foe | null = null,
 ): HistoryEntry | null {
   const played = Date.parse(file.playedAt);
-  const entry = toEntry(total, { id: replayId(file), at: played < now ? played : now, source: { kind: "replay" } });
-  if (!entry || SITUATIONS.every((s) => !play[s].pieces)) return entry;
+  const run = toEntry(total, { id: replayId(file), at: played < now ? played : now, source: { kind: "replay" } });
+  if (!run) return null;
+  const entry = { ...run, ...(foe && { foe }) };
+  if (SITUATIONS.every((s) => !play[s].pieces)) return entry;
   const whole = structuredClone(play);
   for (const situation of SITUATIONS) whole[situation].ms = Math.round(whole[situation].ms);
   return { ...entry, play: whole };
@@ -182,6 +189,24 @@ const since = ({ entries }: CoachHistory, now: number, days: number) =>
 export function recentPlay(history: CoachHistory, now: number): { matches: number; play: PlayTotals } {
   const plays = since(history, now, 28).flatMap(({ play }) => (play ? [play] : []));
   return { matches: plays.length, play: addPlay(plays) };
+}
+
+type Rounds = { won: number; lost: number };
+export type FoeReport = { matches: number; diggers: Rounds & { matches: number }; others: Rounds };
+
+/** Your rounds of the last 4 weeks, those against players who dig a lot for this rank apart. */
+export function againstDiggers(history: CoachHistory, now: number, rank: Rank): FoeReport {
+  const foes = since(history, now, 28).flatMap(({ foe }) => (foe ? [foe] : []));
+  const sum = (list: Foe[]): Rounds => ({
+    won: list.reduce((n, f) => n + f.won, 0),
+    lost: list.reduce((n, f) => n + f.lost, 0),
+  });
+  const diggers = foes.filter((f) => digsALot(f, rank));
+  return {
+    matches: foes.length,
+    diggers: { matches: diggers.length, ...sum(diggers) },
+    others: sum(foes.filter((f) => !digsALot(f, rank))),
+  };
 }
 
 export function leakReport(history: CoachHistory, now: number): LeakReport {

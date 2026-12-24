@@ -5,6 +5,8 @@ import { CoachLog } from "./coachLog";
 import type { CoachEntry } from "./coachLog";
 import { summarize } from "./coachSummary";
 import type { Totals } from "./coachSummary";
+import { foeOf } from "./foes";
+import type { Foe } from "./foes";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
 import type { PlayedGame } from "./replayTurns";
@@ -63,8 +65,11 @@ export function addUp(summaries: readonly Totals[]): Totals {
 export class MatchReview {
   readonly rounds: readonly RoundReview[];
   readonly solo: boolean;
+  /** Null when it was no match of two. */
+  readonly foe: Foe | null;
   constructor(file: ReplayFile, player: ReplayPlayer) {
     this.solo = file.solo;
+    this.foe = foeOf(file, player);
     this.rounds = player.games.map((game) => reviewRound(game, file));
   }
   private logs = (rounds = this.rounds) => rounds.flatMap((r) => ("log" in r ? [r.log] : []));

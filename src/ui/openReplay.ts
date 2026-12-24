@@ -45,7 +45,7 @@ export function countReplay({ file, match, counted }: OpenReplay, now: number): 
   const { done, total } = match.progress();
   if (counted && done < total) return true;
   const id = replayId(file);
-  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play()) : null);
+  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play(), match.foe) : null);
   return writeMoments(id, counted ? findMoments(match.rounds, file, now) : []) && review;
 }
 

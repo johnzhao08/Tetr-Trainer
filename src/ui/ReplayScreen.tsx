@@ -6,8 +6,10 @@ import type { Rank } from "../core/curriculum";
 import { findMoments } from "../core/hardMoments";
 import type { MomentResult } from "../core/harvest";
 import type { MatchReview, RoundReview } from "../core/matchReview";
+import { rankOf } from "../core/situations";
 import type { Start } from "../core/skills";
 import { CoachSummary } from "./CoachSummary";
+import { FoeSection } from "./FoeSection";
 import { FoundMoments } from "./HardMoments";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
@@ -124,6 +126,7 @@ function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Spe
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
       {sprint && <SprintSection {...sprint} rank={rank} />}
       {!solo && <SpeedSection play={match.play()} rank={rank} onStart={onStart} />}
+      {!solo && match.foe && <FoeSection foe={match.foe} rank={rank ?? rankOf(match.play())} onStart={onStart} />}
       {!solo && moments && <FoundMoments moments={moments} onStart={onStart} />}
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>

@@ -2,14 +2,17 @@ import { useMemo, useState } from "react";
 import { REFERENCE, SIDE_TRACK } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
 import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
+import { recentPlay } from "../core/coachHistory";
 import { chosenRank } from "../core/player";
 import type { Player } from "../core/player";
+import { rankOf } from "../core/situations";
 import type { Start } from "../core/skills";
 import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
 import { DataSection } from "./DataSection";
+import { RecentFoes } from "./FoeSection";
 import { YourMoments } from "./HardMoments";
 import { MiniBoard } from "./MiniBoard";
 import { GlossarySection } from "./GlossarySection";
@@ -134,6 +137,12 @@ export function HomeScreen({
                   onStart={onStart}
                 />
                 <MatchSpeed history={readCoachHistory()} rank={player.rank} now={now} onStart={onStart} />
+                <RecentFoes
+                  history={readCoachHistory()}
+                  now={now}
+                  rank={player.rank ?? rankOf(recentPlay(readCoachHistory(), now).play)}
+                  onStart={onStart}
+                />
                 <YourMoments moments={readMoments()} onStart={onStart} />
                 <TrendsSection progress={progress} />
               </>
