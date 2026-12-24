@@ -7,7 +7,7 @@ import type { MatchReview, RoundReview } from "../core/matchReview";
 import { CoachSummary } from "./CoachSummary";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
-import { openFile, startReview } from "./openReplay";
+import { newest, openFile, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
 import { storage } from "./progressStorage";
 import { reportOf } from "./useCoach";
@@ -23,7 +23,10 @@ function speed(round: RoundReview) {
 /** Judges the match while it is on screen, the picked round first. */
 function useJudges(match: MatchReview, picked: number) {
   const [, setJudged] = useState(0);
-  useEffect(() => judgeAll(match, picked, () => setJudged((n) => n + 1)), [match, picked]);
+  // A ref, so another round does not stop the judges at work.
+  const first = useRef(picked);
+  useEffect(() => void (first.current = picked), [picked]);
+  useEffect(() => judgeAll(match, () => first.current, () => setJudged((n) => n + 1)), [match]);
 }
 
 type Picking = { match: MatchReview; picked: number; onPick: (at: number) => void };
@@ -97,14 +100,14 @@ export function ReplayScreen({ replay, onReplay, onHome, onSettings }: {
   onSettings: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const latest = useRef(0);
+  const [opening] = useState(newest);
+  // A file still opening must not replace one picked on a later visit.
+  useEffect(() => opening.drop, [opening]);
   const [status, setStatus] = useState<{ error?: string; busy?: boolean }>({});
-  /** Only the last file or player picked counts, however long each takes. */
   const load = async (work: Promise<OpenReplay | { error: string }>) => {
-    const mine = ++latest.current;
     setStatus({ busy: true });
-    const result = await work;
-    if (mine !== latest.current) return;
+    const result = await opening.take(work);
+    if (!result) return;
     if ("error" in result) return setStatus({ error: result.error });
     setStatus({});
     onReplay(result);

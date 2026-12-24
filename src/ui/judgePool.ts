@@ -11,8 +11,8 @@ export const poolSize = (cores = 2) => Math.min(4, Math.max(1, cores - 1));
 /** Judges every open piece until done, or until the returned function is called. */
 export function judgeAll(
   review: MatchReview,
-  /** The round to do first. */
-  picked: number,
+  /** The round to do first, asked again for every piece. */
+  picked: () => number,
   onJudged: () => void,
   size = poolSize(navigator.hardwareConcurrency),
   make: () => Judge = createJudge,
@@ -25,7 +25,7 @@ export function judgeAll(
     while (!stopped) {
       // Judges without a worker share the main thread, where one is enough.
       if (!judge.offThread() && working.size > 1) break;
-      const ticket = review.next(picked, busy);
+      const ticket = review.next(picked(), busy);
       if (!ticket) break;
       const { log, entry } = ticket;
       busy.add(entry);

@@ -7,7 +7,7 @@ import { MAX_SIZE } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
 import type { Verdict } from "../src/core/verdict";
 import { MomentActions } from "../src/ui/CoachSummary";
-import { openFile, startReview } from "../src/ui/openReplay";
+import { newest, openFile, startReview } from "../src/ui/openReplay";
 import type { OpenReplay } from "../src/ui/openReplay";
 import { ReplayScreen } from "../src/ui/ReplayScreen";
 import { MATCH as file, replayText, SOLO, threeRounds } from "./support/replays";
@@ -46,6 +46,36 @@ describe("opening a file", () => {
     // Each player's puzzles have names of their own.
     const [a, b] = await Promise.all(file.players.map((who) => startReview(two, who)));
     expect((a as OpenReplay).id).not.toBe((b as OpenReplay).id);
+  });
+});
+
+describe("two files at once", () => {
+  /** Work that ends when told to. */
+  const slow = () => {
+    let done!: (value: string) => void;
+    return { work: new Promise<string>((r) => (done = r)), done: (value: string) => done(value) };
+  };
+
+  it("takes only the last one picked, however long each takes", async () => {
+    const queue = newest();
+    const [a, b] = [slow(), slow()];
+    const results = [queue.take(a.work), queue.take(b.work)];
+    b.done("b");
+    a.done("a");
+    expect(await Promise.all(results)).toEqual([null, "b"]);
+  });
+
+  it("forgets a file still opening when the screen is left", async () => {
+    const [left, here] = [newest(), newest()];
+    const [a, b] = [slow(), slow()];
+    const old = left.take(a.work);
+    left.drop();
+    const now = here.take(b.work);
+    b.done("b");
+    a.done("a");
+    expect(await Promise.all([old, now])).toEqual([null, "b"]);
+    // The same screen can be used again after it.
+    expect(await left.take(Promise.resolve("c"))).toBe("c");
   });
 });
 

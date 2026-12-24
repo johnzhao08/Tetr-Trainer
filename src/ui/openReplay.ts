@@ -31,6 +31,20 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
   }
 }
 
+/** Only the last work taken counts, however long each takes, and none after `drop`. */
+export function newest() {
+  let last = 0;
+  return {
+    /** The result, or null when it no longer counts. */
+    async take<T>(work: Promise<T>): Promise<T | null> {
+      const mine = ++last;
+      const result = await work;
+      return mine === last ? result : null;
+    },
+    drop: () => void last++,
+  };
+}
+
 /** With one player the review starts at once; otherwise they say who they are first. */
 export async function openFile(picked: Pick<File, "size" | "text">): Opened {
   if (picked.size > MAX_SIZE) return { error: TOO_BIG };
