@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { headline, lineBoards, plural } from "../core/coachSummary";
+import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
 import type { Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, FACT_TIPS } from "../core/coachText";
+import type { Rank } from "../core/curriculum";
 import { boardRows } from "../core/drillView";
 import type { MomentResult } from "../core/harvest";
 import type { PlayerView } from "../core/playerView";
@@ -131,24 +132,33 @@ function Moment({
  */
 export function CoachSummary({
   coach,
+  rank,
   ...actions
-}: Partial<Actions> & { coach: CoachReport }) {
+}: Partial<Actions> & {
+  coach: CoachReport;
+  /** The player's rank; the run is set beside the one above it. */
+  rank?: Rank;
+}) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
+  const beside = rank && besideRank(summary, rank);
+  const [first, ...rest] = headline(summary, total);
+  const lines = beside?.asGood ? [first, beside.asGood, ...rest] : [first, ...rest];
   return (
     <section className="coach-summary" aria-labelledby="coach-title">
       <h3 id="coach-title">Coach</h3>
       {reading && <p role="status">Reading piece {done + 1} of {total}</p>}
       {/* "No clear mistakes" must wait until every piece has been read. */}
       {(!reading || summary.moments.length > 0) &&
-        headline(summary, total).map((text) => <p key={text}>{text}</p>)}
+        lines.map((text) => <p key={text}>{text}</p>)}
       {summary.leaks.length > 0 && (
         <>
           <h4>What you missed</h4>
           <ul className="coach-leaks">
             {summary.leaks.map(({ kind, count }) => (
               <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}
+                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {FACT_TIPS[kind]}{" "}
+                {beside?.leaks[kind]}
               </li>
             ))}
           </ul>
