@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { attackFor } from "../src/core/attack";
 import { cells, lock, TYPES } from "../src/core/board";
 import type { Board } from "../src/core/board";
 import { readReplay } from "../src/core/replayFile";
@@ -151,6 +152,73 @@ describe("playing a replay", () => {
     }
   });
 
+  it("plays a round the same after the opponent has left", () => {
+    const raw = JSON.parse(readFileSync(new URL("fixtures/league-round.ttrm.json", import.meta.url), "utf8"));
+    raw.replay.rounds[0][0].active = false;
+    const read = readReplay(JSON.stringify(raw));
+    if ("error" in read) throw new Error(read.error);
+    expect(play(read.players[0].games[0])).toEqual(rounds[1].played);
+  });
+
+  it("refuses a round that ends on another board or with other clears", () => {
+    const [{ game }] = rounds;
+    const end = game.events.at(-1)!;
+    const board = structuredClone((end.data as { game: { board: (string | null)[][] } }).game.board);
+    const refused = { error: expect.stringMatching(/replayed exactly/) };
+    const ending = (data: unknown) => playGame({ ...game, events: [...game.events.slice(0, -1), { ...end, data }] }, match);
+    expect(ending({ game: { board } })).toHaveProperty("turns");
+    board.at(-1)![0] = board.at(-1)![0] ? null : "gb";
+    expect(ending({ game: { board } })).toEqual(refused);
+    // Not every file has one.
+    expect(ending({})).toHaveProperty("turns");
+    const clears = game.stats!.clears as Record<string, number>;
+    const other = { ...game.stats, clears: { ...clears, quads: clears.quads + 1 } };
+    expect(playGame({ ...game, stats: other }, match)).toEqual(refused);
+    // Without an opponent id there is still attack to compare.
+    const alone = { ...game, opponents: [], stats: { ...game.stats, garbage: {} } };
+    expect(playGame(alone, match)).toEqual(refused);
+    // A run that went on after its goal.
+    const [far] = solo.players[0].games;
+    expect(playGame({ ...far, options: { ...far.options, objective_count: 20 } }, solo)).toEqual(refused);
+  });
+
+  it("gives up on a round with more pieces or garbage than any real one", () => {
+    const [{ game }] = rounds;
+    const many = (event: object) => Array.from({ length: 60_000 }, () => ({ frame: 0, ...event })) as ReplayGame["events"];
+    const start = performance.now();
+    const drops = many({ type: "keydown", data: { key: "hardDrop", subframe: 0 } });
+    expect(playGame({ ...game, events: drops }, match)).toHaveProperty("error");
+    const packet = { type: "garbage", amt: 1, gameid: 2, iid: 1, ackiid: 0, cid: 1, size: 1, frame: 0 };
+    const garbage = many({ type: "ige", data: { type: "interaction", data: packet } });
+    expect(playGame({ ...game, events: garbage }, match)).toHaveProperty("error");
+    // Dropping on after the end of the round, with counts to match.
+    const piecesplaced = 4000;
+    const waiting = garbage.slice(0, 900);
+    const stats = { ...game.stats, piecesplaced, lines: 0, holds: 0, clears: {}, garbage: { attack: 0, cleared: 0 } };
+    expect(playGame({ ...game, stats, events: [...waiting, ...drops.slice(0, piecesplaced)] }, match)).toHaveProperty("error");
+    // It took over half a minute without a limit.
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  it("gives the attack the rest of the app would give", () => {
+    for (const { view, placement } of rounds.flatMap((r) => r.played.turns)) {
+      const { cleared: lines, spin, garbageCleared, allClear = false } = placement;
+      const { total } = attackFor({ lines, spin, b2b: view.b2b, combo: view.combo, garbageCleared: garbageCleared > 0, allClear });
+      expect(placement.attack).toBe(total);
+    }
+  });
+
+  it("counts the keys of each piece", () => {
+    for (const [i, { game, played }] of rounds.entries()) {
+      const pressed = game.events.filter((e) => e.type === "keydown").length;
+      const counted = played.turns.reduce((n, t) => n + t.placement.keys, 0);
+      // The last ones belong to a piece that never locked.
+      expect(counted, `player ${i}`).toBeLessThanOrEqual(pressed);
+      expect(counted, `player ${i}`).toBeGreaterThan(pressed - 8);
+      expect(played.turns.every((t) => t.placement.optimalKeys === t.placement.keys)).toBe(true);
+    }
+  });
+
   it("refuses a round that does not add up to what TETR.IO counted", () => {
     const [{ game }] = rounds;
     const other = { ...game, options: { ...game.options, seed: game.options.seed + 1 } };
@@ -159,6 +227,16 @@ describe("playing a replay", () => {
     expect(playGame(off, match)).toEqual({ error: expect.stringMatching(/replayed exactly/) });
     // Nothing to compare with: it cannot be trusted either.
     expect(playGame({ ...game, stats: null }, match)).toHaveProperty("error");
+  });
+
+  it("takes no other confirmation for that of garbage", () => {
+    const { game, played } = rounds[1];
+    const sent = game.events.findIndex(({ type, data }) => type === "ige" && (data as { type: string }).type === "interaction");
+    const { data } = game.events[sent].data as { data: object };
+    const odd = { type: "ige", data: { type: "interaction_confirm", data: { ...data, type: "other" } } };
+    // After the real one, or it would be overwritten anyway.
+    const events = [...game.events, { ...odd, frame: game.events.at(-1)!.frame }];
+    expect(play({ ...game, events }).turns.map((t) => t.view.incoming)).toEqual(played.turns.map((t) => t.view.incoming));
   });
 
   it("does not throw on events that make no sense", () => {

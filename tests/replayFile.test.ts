@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MAX_FRAMES, MAX_ROUNDS, MAX_SIDES, MAX_SIZE, playable, readReplay } from "../src/core/replayFile";
+import { MAX_EVENTS, MAX_FRAMES, MAX_ROUNDS, MAX_SIDES, MAX_SIZE, readReplay } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
+import { playable } from "../src/core/replayRules";
 
 const load = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
 /** One round of a real S rank match, December 2026, without names or ids. */
@@ -57,7 +58,8 @@ describe("reading a replay file", () => {
     });
     const { players } = file(text);
     expect(players.map((p) => p.games.map((g) => g.round))).toEqual([[0], [0, 1]]);
-    expect(players[1].games[1].opponents).toEqual([]);
+    // One who left may have sent garbage before.
+    expect(players[1].games[1].opponents).toEqual([1]);
   });
 
   it("says what is wrong with a file it cannot use", () => {
@@ -85,6 +87,10 @@ describe("reading a replay file", () => {
         (g.events = [{ frame: 0, type: "keydown", data: { key: "moveRight", subframe } }])),
       ...[-1, 0.5, 1e30, "4"].map((amt) => (g: Record<string, unknown>) =>
         (g.events = [{ frame: 0, type: "ige", data: { type: "interaction", data: { type: "garbage", amt } } }])),
+      ...[0, 2, "1"].map((size) => (g: Record<string, unknown>) =>
+        (g.events = [{ frame: 0, type: "ige", data: { type: "interaction", data: { type: "garbage", amt: 1, size } } }])),
+      ...[{ length: 1e12 }, "12", [null], Array(MAX_SIDES + 1).fill(1)].map((targets) => (g: Record<string, unknown>) =>
+        (g.events = [{ frame: 0, type: "ige", data: { type: "target", data: { targets } } }])),
       (g) => (g.options = { seed: "1" }),
       (g) => delete g.options,
     ];
@@ -117,6 +123,9 @@ describe("reading a replay file", () => {
     expect(error(repeat(MAX_FRAMES / 2, ([round]) => times(2, round)))).toBeNull();
     expect(error(repeat(MAX_FRAMES / 2, ([round]) => times(3, round)))).toMatch(long);
     expect(error(" ".repeat(MAX_SIZE + 1))).toMatch(long);
+    const events = (n: number) => changed(MATCH, (raw) => (raw.replay.rounds[0][0].replay.events = times(n, { frame: 0, type: "x" })));
+    expect(error(events(MAX_EVENTS))).toBeNull();
+    expect(error(events(MAX_EVENTS + 1))).toMatch(long);
   });
 
   it("survives any missing or odd value at the top", () => {
@@ -154,7 +163,11 @@ describe("which games the coach can judge", () => {
       { bagtype: "14-bag" }, { boardwidth: 6 }, { boardheight: 24 }, { usebombs: true },
       { kickset: "SRS" }, { display_hold: false }, { infinite_hold: true }, { nextcount: 3 }, { allow180: false },
       { garbagecap: 4 }, { garbagecapmax: 1 }, { garbagecapincrease: 1 }, { garbageabsolutecap: 4 },
-      { garbagespeed: 60 }, { garbagemultiplier: 2 }, { garbageincrease: 0.1 }, { garbagemargin: 0 },
+      { g: 20 }, { locktime: 5 }, { lockresets: 0 }, { gravitymay20g: false }, { allow_harddrop: false },
+      { garbagespeed: 60 }, { garbagemultiplier: 2 },
+      // Whatever else a file names, known or not, unless it is known to change nothing.
+      { display_next: false }, { invisible: true }, { stock: 3 }, { are: 18 }, { nolockout: false },
+      { garbageattackcap: 12 }, { garbageentry: "delayed" }, { room_handling: true }, { something_new: 1 },
     ];
     for (const rule of other) {
       expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
@@ -164,13 +177,27 @@ describe("which games the coach can judge", () => {
     const attack = [
       { b2bcharging: false }, { spinbonuses: "T-spins" }, { combotable: "none" }, { allclear_garbage: 10 },
       { garbageholesize: 2 }, { openerphase: 0 }, { b2bcharge_base: 0 }, { allclear_b2b: 0 },
+      { allclears: false }, { passthrough: "full" }, { clutch: false }, { gincrease: 1 },
+      { garbageincrease: 0.1 }, { garbagemargin: 0 }, { messiness_change: 0 }, { hasgarbage: false }, { objective_type: "lines" },
       { garbagespecialbonus: false }, { roundmode: "rng" }, { garbageblocking: "none" },
     ];
-    for (const rule of attack)
-      expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
+    for (const rule of attack) expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
     expect(options(SOLO, { b2bcharging: false })).toBeNull();
-    // Left out, these are not what the league uses.
-    for (const rule of ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"])
-      expect(options(MATCH, { [rule]: undefined }), rule).toMatch(/other rules/);
+    expect(options(SOLO, { gincrease: 0.0035 })).toMatch(/other rules/);
+  });
+
+  it("turns down a match that does not say what the league always says", () => {
+    // TETR.IO leaves a rule out when it has its usual value, which is another one here.
+    const said = [
+      "b2bcharging", "b2bcharge_base", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus",
+      "gincrease", "gmargin", "garbageincrease", "garbagemargin", "spinbonuses", "allow180", "hasgarbage", "nolockout",
+    ];
+    for (const rule of said) expect(options(MATCH, { [rule]: undefined }), rule).toMatch(/other rules/);
+  });
+
+  it("takes a solo run only when it ends at a number of lines", () => {
+    expect(options(SOLO, { objective_count: 100 })).toBeNull();
+    for (const rule of [{ objective_type: undefined }, { objective_type: "time" }, { objective_count: undefined }, { objective_count: 0 }, { objective_count: 1.5 }])
+      expect(options(SOLO, rule), JSON.stringify(rule)).toMatch(/number of lines/);
   });
 });

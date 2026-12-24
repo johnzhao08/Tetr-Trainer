@@ -9,7 +9,7 @@ export type ReplayGame = {
   /** Null for a solo run. */
   won: boolean | null;
   options: Record<string, unknown> & { seed: number };
-  /** Game ids of the others in the round. */
+  /** Game ids of the others in the round, also of those who left. */
   opponents: number[];
   events: ReplayEvent[];
   /** What TETR.IO counted, to check the replay against. */
@@ -34,6 +34,8 @@ export const MAX_ROUNDS = 200;
 export const MAX_SIDES = 100;
 /** Three hours at 60 frames per second, for all rounds of a player together. */
 export const MAX_FRAMES = 648_000;
+/** Keys, attacks and the like, for all rounds of a player together; the longest league match has 25,000. */
+export const MAX_EVENTS = 100_000;
 /** Lines in one attack. */
 const MAX_LINES = 1000;
 /** The engine plays as many steps per frame as the repeat rate asks for. */
@@ -55,14 +57,16 @@ const text = (value: unknown, otherwise: string) =>
 const within = (value: unknown, low: number, high: number): value is number =>
   typeof value === "number" && value >= low && value <= high;
 
-/** Whether the engine can take in what happened: a key within its frame, or whole lines. */
+/** Whether the engine can take in what happened: a key within its frame, whole lines with one hole, or a list of players. */
 function isSound(type: string, data: unknown): boolean {
   if (type === "keydown" || type === "keyup") {
     const { subframe } = raw(data);
     return within(subframe, 0, 1) && subframe < 1;
   }
-  const { amt } = raw(raw(data).data);
-  return type !== "ige" || amt === undefined || (Number.isInteger(amt) && within(amt, 0, MAX_LINES));
+  if (type !== "ige") return true;
+  const { amt = 0, size = 1, targets = [] } = raw(raw(data).data);
+  if (!Number.isInteger(amt) || !within(amt, 0, MAX_LINES) || size !== 1) return false;
+  return Array.isArray(targets) && targets.length <= MAX_SIDES && targets.every(Number.isInteger);
 }
 
 /** How long a key is held before it repeats, and how fast; what is left out has a default. */
@@ -112,14 +116,16 @@ class Players {
   played = () => [...this.byId.values()].filter(({ games }) => games.length > 0);
 }
 
-const isTooLong = ({ games }: ReplayPlayer) =>
-  games.reduce((frames, { events }) => frames + events.at(-1)!.frame, 0) > MAX_FRAMES;
+function isTooLong({ games }: ReplayPlayer) {
+  const sum = (of: (game: ReplayGame) => number) => games.reduce((n, game) => n + of(game), 0);
+  return sum(({ events }) => events.at(-1)!.frame) > MAX_FRAMES || sum(({ events }) => events.length) > MAX_EVENTS;
+}
 
 function readRounds(rounds: unknown[], players: Players) {
   for (const [round, value] of rounds.entries()) {
-    const sides = list(value).map(raw).filter(({ active }) => active === true);
+    const sides = list(value).map(raw);
     const gameId = (side: Raw) => raw(raw(side.replay).options).gameid;
-    for (const side of sides) {
+    for (const side of sides.filter(({ active }) => active === true)) {
       const { id, username, alive, replay } = side;
       const opponents = sides
         .filter((other) => other !== side)
@@ -160,36 +166,4 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   const mode = text(root.gamemode, "custom");
   const playedAt = Number.isFinite(Date.parse(text(root.ts, ""))) ? (root.ts as string) : "";
   return { mode, playedAt, players: played };
-}
-
-/** Rules every game needs, with what TETR.IO uses when a file leaves one out. */
-const BASE_RULES = {
-  bagtype: "7-bag", kickset: "SRS+", boardwidth: 10, boardheight: 20,
-  usebombs: false, display_hold: true, infinite_hold: false, nextcount: 5, allow180: true,
-  garbagecap: 8, garbagecapmax: 40, garbagecapincrease: 0, garbageabsolutecap: 0, garbagespeed: 20,
-  garbagemultiplier: 1, garbageincrease: 0.008, garbagemargin: 10800,
-};
-/** Rules that decide what an attack is worth, so they only matter against others. */
-const ATTACK_RULES = {
-  b2bcharging: true, spinbonuses: "all-mini+", combotable: "multiplier",
-  allclear_garbage: 5, garbageholesize: 1, garbagetargetbonus: "none",
-  allclear_b2b: 1, b2bcharge_base: 3, b2bcharge_at: 4, openerphase: 14,
-  garbagespecialbonus: true, garbageblocking: "combo blocking", roundmode: "down",
-};
-/** Left out of a file, these are not what the league uses. */
-const OFF_BY_DEFAULT = ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"];
-
-/** Why the coach cannot judge a game, or null when it can. */
-export function playable({ options, opponents }: ReplayGame, mode: string): string | null {
-  if (options.zenith === true || options.bagtype === "zenith" || mode.startsWith("zenith"))
-    return "Quick Play cannot be replayed yet. Use a TETRA LEAGUE match or a 40 lines run.";
-  if (options.levels === true || options.masterlevels === true || mode === "blitz")
-    return "Blitz cannot be replayed yet, because its gravity follows levels. Use a TETRA LEAGUE match or a 40 lines run.";
-  const rules = { ...BASE_RULES, ...(opponents.length && ATTACK_RULES) };
-  const differs = Object.entries(rules).some(
-    ([rule, value]) => (options[rule] ?? (OFF_BY_DEFAULT.includes(rule) ? undefined : value)) !== value,
-  );
-  return differs
-    ? "This was played with other rules than TETRA LEAGUE has now, and the coach only knows those."
-    : null;
 }
