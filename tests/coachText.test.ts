@@ -82,15 +82,15 @@ it("explains a missed payoff, later or right away", () => {
     did: "You put the S in columns 7 to 9.",
     instead: "Put the O in columns 1 to 2",
     why: "That sets up a T-spin double on your 3rd piece from here, worth 4 " +
-      "lines of attack. With your move, the best plan found makes 0 lines " +
-      "of attack over the first 4 pieces.",
+      "lines of attack, while the best plan found with your move makes 0 " +
+      "lines over the first 4 pieces.",
   });
   const now = { ...fact, at: 0, mine: 1 };
   expect(say(now, [{ ...S, held: true }], [tsd])).toMatchObject({
     did: "You held and put the S in columns 7 to 9.",
     why: "That gets you a T-spin double right away, worth 4 lines of " +
-      "attack. With your move, the best plan found makes 1 line of attack " +
-      "over the first piece.",
+      "attack, while the best plan found with your move makes 1 line over " +
+      "the first piece.",
   });
 });
 
@@ -106,13 +106,13 @@ it("says exactly where the player's own piece went", () => {
 it("names the Surge when that is where the attack comes from", () => {
   const triple = move("I", 0, { lines: 3, attack: 24, surge: 22 });
   expect(say({ kind: "payoff", at: 0, attack: 24, mine: 0 }, [S, O], [triple]).why)
-    .toContain("a triple right away, worth 24 lines of attack with the Surge it releases.");
+    .toContain("a triple right away, worth 24 lines of attack with the Surge it releases, while");
 });
 
 it("names the all clear when that is where the attack comes from", () => {
   const empty = move("O", 8, { lines: 2, attack: 6, allClear: true });
   expect(say({ kind: "payoff", at: 0, attack: 6, mine: 0 }, [O, O], [empty]).why)
-    .toContain("a double right away, worth 6 lines of attack with the all clear.");
+    .toContain("a double right away, worth 6 lines of attack with the all clear, while");
   expect(say({ kind: "smallClear", lines: 1, attack: 0, at: 0 }, [single], [empty]).why)
     .toBe("This clears a double instead, worth 6 lines of attack with the all clear.");
 });
@@ -122,8 +122,8 @@ it("says when new garbage could make a clear worth more", () => {
   const v = { facts: [fact], yours: { tucked: false, row: null }, mine: { moves: [O, O] },
     best: { moves: [O, quad] }, tucked: false, row: null };
   const why = (more: boolean) => advice({ ...v, more } as unknown as Verdict)!.why;
-  expect(why(true)).toContain("a quad on your 2nd piece from here, worth 4 lines of attack or more.");
-  expect(why(false)).toContain("worth 4 lines of attack. With");
+  expect(why(true)).toContain("a quad on your 2nd piece from here, worth 4 lines of attack or more, while");
+  expect(why(false)).toContain("worth 4 lines of attack, while");
 });
 
 it("tells a spin from the same landing without one", () => {

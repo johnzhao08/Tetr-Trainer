@@ -289,15 +289,17 @@ export function factsFor(
   const loaded = ({ surge }: LineMove) =>
     surge > 0 && mine.moves.every((move) => !broke(move) || move.surge >= surge);
   const { count: mineSure, more } = certain(state, mine.moves);
-  // Whether the better plan sends as much as mine in all.
-  const atLeast = total(best.moves) >= total(mine.moves);
+  // How much more the better plan sends in all.
+  const gain = (moves: readonly LineMove[]) => total(best.moves) - total(moves);
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
   const soon = mine.moves.slice(0, at + 2);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
     const attack = total(sure.slice(0, at + 2));
     const without = (moves: readonly LineMove[]) =>
       moves.every((move) => move.attack < PAYOFF_ATTACK) && attack - total(moves) >= ATTACK_GAP;
-    if (atLeast && !loaded(sure[at]) && always(at + 2, without))
+    // What comes a few pieces later is late, not missed.
+    const missed = always(mine.moves.length, (moves) => gain(moves) >= ATTACK_GAP);
+    if (missed && !loaded(sure[at]) && always(at + 2, without))
       facts.push({ kind: "payoff", at, attack, mine: total(soon) });
   }
 
@@ -315,7 +317,7 @@ export function factsFor(
     // Keeping it is worth something unless the plan ends it for no more, or I
     // cashed in its Surge and send more in all.
     const used = at < 0 || !broke(sure[at]) || (!!sure[at].surge && ahead(sure, always, at));
-    if (used && (!my.surge || atLeast)) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
+    if (used && (!my.surge || gain(mine.moves) >= 0)) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
   }
   if (wasted(my) && !wasted(their)) {
     const spins = (m: LineMove, i: number) =>

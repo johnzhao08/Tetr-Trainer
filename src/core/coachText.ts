@@ -83,14 +83,14 @@ const worthOf = ({ attack, surge, allClear }: LineMove) =>
  */
 function reach(moves: LineMove[], at: number, lead: string, more: boolean): string {
   const least = more && at === moves.length - 1 ? " or more" : "";
-  return `${lead} ${aClear(moves[at])} ${whenAt(at)}, worth ${worthOf(moves[at])}${least}.`;
+  return `${lead} ${aClear(moves[at])} ${whenAt(at)}, worth ${worthOf(moves[at])}${least}`;
 }
 
 function keepsChain(at: number | null, best: LineMove[], more: boolean) {
   if (at === null) return "This clears no line, so the chain stays alive.";
   if (at === 0) return `This clears ${aClear(best[0])} and keeps the chain alive.`;
   // The chain ends there, for the Surge.
-  if (best[at].b2b < 0) return reach(best, at, "This keeps the chain for", more);
+  if (best[at].b2b < 0) return `${reach(best, at, "This keeps the chain for", more)}.`;
   return `This keeps the chain alive for ${aClear(best[at])} ${whenAt(at)}.`;
 }
 
@@ -117,11 +117,10 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       ];
     case "payoff": {
       const lead = fact.at ? "That sets up" : "That gets you";
-      const made = attackLines(fact.mine);
-      const then = `With your move, the best plan found makes ${made}`;
+      const then = `the best plan found with your move makes ${count(fact.mine, "line")}`;
       const pieces = Math.min(fact.at + 2, mine.length);
       const over = `over the first ${pieces === 1 ? "piece" : `${pieces} pieces`}`;
-      return [put, `${reach(best, fact.at, lead, more)} ${then} ${over}.`];
+      return [put, `${reach(best, fact.at, lead, more)}, while ${then} ${over}.`];
     }
     case "tanked":
       return [
@@ -157,7 +156,7 @@ function explain(fact: Fact, { mine: { moves: mine }, best: { moves: best }, you
       return [
         `You cleared ${count(fact.lines, "line")} for ${fact.attack} attack.`,
         fact.at
-          ? reach(best, fact.at, "This reaches", more)
+          ? `${reach(best, fact.at, "This reaches", more)}.`
           : `This clears ${aClear(best[0])} instead, worth ${worthOf(best[0])}.`,
       ];
     case "hole":
