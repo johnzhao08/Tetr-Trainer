@@ -1,4 +1,4 @@
-// Which rank the player is, what the goals aim at, and the way into freeplay.
+// Which rank the player is, what the goals aim at, and the ways into freeplay and replays.
 import { RANK_BENCHMARKS } from "../core/curriculum";
 import { recentSkill } from "../core/level";
 import { chosenRank } from "../core/player";
@@ -13,12 +13,14 @@ export function RankBar({
   onPlayer,
   freeplayActive,
   onFreeplay,
+  onReplay,
 }: {
   player: Player;
   progress: Progress;
   onPlayer: (player: Player) => void;
   freeplayActive: boolean;
   onFreeplay: () => void;
+  onReplay: () => void;
 }) {
   const rank = chosenRank(player, progress);
   const estimate = recentSkill(progress) ? playerRank(progress) : "B until you play";
@@ -39,6 +41,7 @@ export function RankBar({
         <Icon name="play" />
         {freeplayActive ? "Resume freeplay" : "Play freeplay"}
       </button>
+      <button className="button" onClick={onReplay}>Review a replay</button>
     </div>
   );
 }

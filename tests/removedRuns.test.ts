@@ -53,7 +53,7 @@ describe("saved results of the removed structure runs", () => {
     for (const { id: tab } of HOME_TABS) {
       const html = renderToString(createElement(HomeScreen, {
         tab, onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop,
-        freeplayActive: false, onFreeplay: noop, onOpen: noop, instantSoftDrop: false,
+        freeplayActive: false, onFreeplay: noop, onReplay: noop, onOpen: noop, instantSoftDrop: false,
         onReviewOpener: noop, onHandling: noop, onDecision: noop, onDrill: noop, onVision: noop,
         onSpinVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop, onSettings: noop,
       }));

@@ -1852,3 +1852,12 @@ time {
 .results-head > .button { align-self: flex-start; justify-self: start; }
 .rank-bar select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
+
+/* Replay review */
+.replay-open { display: grid; gap: 12px; }
+.replay-open > p { margin: 0; max-width: 620px; font-size: 14px; line-height: 1.6; }
+.replay-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.replay-progress progress { width: min(100%, 260px); accent-color: var(--accent); }
+.replay-rounds { display: flex; gap: 10px; padding: 4px 4px 12px; overflow-x: auto; }
+.replay-rounds .drill-card { flex: 0 0 170px; }
+.replay-rounds .drill-card[aria-pressed="true"] { border-color: var(--accent); }

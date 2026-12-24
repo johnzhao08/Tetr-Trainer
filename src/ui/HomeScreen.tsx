@@ -33,6 +33,7 @@ export function HomeScreen({
   onStart,
   freeplayActive,
   onFreeplay,
+  onReplay,
   onOpen,
   instantSoftDrop,
   onReviewOpener,
@@ -53,6 +54,7 @@ export function HomeScreen({
   onStart: (start: Start) => void;
   freeplayActive: boolean;
   onFreeplay: () => void;
+  onReplay: () => void;
   onOpen: (id: string) => void;
   instantSoftDrop: boolean;
   onReviewOpener: (item: string) => void;
@@ -85,6 +87,7 @@ export function HomeScreen({
           onPlayer={onPlayer}
           freeplayActive={freeplayActive}
           onFreeplay={onFreeplay}
+          onReplay={onReplay}
         />
           <HomeTabs tab={tab} onTab={onTab} badges={{ progress: due }}>
             {tab === "skills" && (

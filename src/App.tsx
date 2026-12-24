@@ -13,6 +13,8 @@ import { DrillScreen } from "./ui/DrillScreen";
 import { VisionScreen } from "./ui/VisionScreen";
 import { LessonScreen } from "./ui/LessonScreen";
 import { PuzzleScreen } from "./ui/PuzzleScreen";
+import type { OpenReplay } from "./ui/openReplay";
+import { ReplayScreen } from "./ui/ReplayScreen";
 import { SpinVisionScreen } from "./ui/SpinVisionScreen";
 import type { Game } from "./core/game";
 import type { PuzzleDef } from "./core/puzzle";
@@ -27,6 +29,7 @@ import { readPlayer, writePlayer } from "./ui/progressStorage";
 type View =
   | { kind: "home" }
   | { kind: "freeplay" }
+  | { kind: "replay" }
   | { kind: "handling" }
   | { kind: "decision" }
   | { kind: "module"; id: string; item?: string }
@@ -41,6 +44,8 @@ export default function App() {
   const [freeplay, setFreeplay] = useState<Game | null>(null);
   // Kept here so it survives leaving and re-entering freeplay.
   const [coachLog] = useState(() => new CoachLog(FREEPLAY_KEPT));
+  // Also kept here, with what the coach has read so far.
+  const [replay, setReplay] = useState<OpenReplay | null>(null);
   const [pressure, setPressure] = useState<Pressure>("off");
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -155,6 +160,33 @@ export default function App() {
         onHome={goHome}
       />
     );
+  const settingsDialog = settingsOpen && (
+    <SettingsDialog
+      settings={settings}
+      seed={freeplay?.state.seed ?? 0}
+      onApply={(next) => {
+        applySettings(next);
+        setSettingsOpen(false);
+      }}
+      onHandling={() => {
+        setSettingsOpen(false);
+        setView({ kind: "handling" });
+      }}
+      onClose={() => setSettingsOpen(false)}
+    />
+  );
+  if (view.kind === "replay")
+    return (
+      <>
+        <ReplayScreen
+          replay={replay}
+          onReplay={setReplay}
+          onHome={() => goHome()}
+          onSettings={() => setSettingsOpen(true)}
+        />
+        {settingsDialog}
+      </>
+    );
   return (
     <div className="app-shell">
       <HomeScreen
@@ -168,6 +200,7 @@ export default function App() {
           if (!freeplay) setFreeplay(createFreeplay());
           setView({ kind: "freeplay" });
         }}
+        onReplay={() => setView({ kind: "replay" })}
         onOpen={open}
         instantSoftDrop={settings.instantSoftDrop}
         onReviewOpener={(item) => {
@@ -184,21 +217,7 @@ export default function App() {
         onLesson={(id) => setView({ kind: "lesson", id })}
         onSettings={() => setSettingsOpen(true)}
       />
-      {settingsOpen && (
-        <SettingsDialog
-          settings={settings}
-          seed={freeplay?.state.seed ?? 0}
-          onApply={(next) => {
-            applySettings(next);
-            setSettingsOpen(false);
-          }}
-          onHandling={() => {
-            setSettingsOpen(false);
-            setView({ kind: "handling" });
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
+      {settingsDialog}
     </div>
   );
 }

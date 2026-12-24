@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from "react";
+import type { DragEvent } from "react";
+import { saveCoachMoment } from "../core/coachMoment";
+import { headline, plural } from "../core/coachSummary";
+import type { MomentResult } from "../core/harvest";
+import type { MatchReview, RoundReview } from "../core/matchReview";
+import { CoachSummary } from "./CoachSummary";
+import { judgeAll } from "./judgePool";
+import { ModuleHeader } from "./ModuleHeader";
+import { openFile, startReview } from "./openReplay";
+import type { OpenReplay } from "./openReplay";
+import { storage } from "./progressStorage";
+import { reportOf } from "./useCoach";
+
+function speed(round: RoundReview) {
+  if ("error" in round) return "Left out";
+  const pieces = `${round.pps.toFixed(2)} pieces per second`;
+  // A solo run has nobody to attack.
+  if (round.won === null) return pieces;
+  return `${round.won ? "Won" : "Lost"}: ${pieces}, ${Math.round(round.apm)} attack per minute`;
+}
+
+/** Judges the match while it is on screen, the picked round first. */
+function useJudges(match: MatchReview, picked: number) {
+  const [, setJudged] = useState(0);
+  useEffect(() => judgeAll(match, picked, () => setJudged((n) => n + 1)), [match, picked]);
+}
+
+type Picking = { match: MatchReview; picked: number; onPick: (at: number) => void };
+
+function MatchOverview({ match, picked, onPick }: Picking) {
+  const { done, total } = match.progress();
+  const sum = match.total();
+  const reading = done < total;
+  return (
+    <section className="level-section" aria-labelledby="match-total">
+      <h2 id="match-total">Whole match</h2>
+      {reading && (
+        <p className="replay-progress">
+          <progress value={done} max={total} aria-label="Pieces read" />
+          {done} of {plural(total, "piece")} read
+        </p>
+      )}
+      {/* "No clear mistakes" must wait until every piece has been read. */}
+      {(!reading || sum.leaks.length > 0) &&
+        headline(sum, total).map((text) => <p key={text}>{text}</p>)}
+      <div className="replay-rounds" role="group" aria-label="Rounds">
+        {match.rounds.map((round, at) => (
+          <button key={at} className="drill-card" aria-pressed={at === picked} onClick={() => onPick(at)}>
+            <strong>Round {round.round}</strong>
+            <span>{speed(round)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PickedRound({ round, name, id }: { round: RoundReview; name: string; id: string }) {
+  if ("error" in round) return <p>{round.error}</p>;
+  const practise = (index: number): MomentResult => {
+    const s = storage();
+    const puzzleId = `c-${id}-${round.round}-${index}`;
+    return s ? saveCoachMoment(s, round.log.entries[index], puzzleId, name) : "failed";
+  };
+  return (
+    <>
+      <p>{speed(round)}</p>
+      <CoachSummary coach={reportOf(round.log)} onPractise={practise} />
+    </>
+  );
+}
+
+function MatchView({ id, ...picking }: Picking & { id: string }) {
+  const { match, picked } = picking;
+  useJudges(match, picked);
+  const round = match.rounds[picked];
+  const solo = round.won === null && match.rounds.length === 1;
+  const name = solo ? "your replay" : `your replay, round ${round.round}`;
+  return (
+    <>
+      {match.rounds.length > 1 && <MatchOverview {...picking} />}
+      <section className="level-section" aria-labelledby="picked-round">
+        <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
+        {/* Keyed, so an open line or a saved moment stays with its round. */}
+        <PickedRound key={picked} round={round} name={name} id={id} />
+      </section>
+    </>
+  );
+}
+
+export function ReplayScreen({ replay, onReplay, onHome, onSettings }: {
+  /** Kept by the app, so it survives leaving this screen. */
+  replay: OpenReplay | null;
+  onReplay: (replay: OpenReplay) => void;
+  onHome: () => void;
+  onSettings: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(0);
+  const [status, setStatus] = useState<{ error?: string; busy?: boolean }>({});
+  /** Only the last file or player picked counts, however long each takes. */
+  const load = async (work: Promise<OpenReplay | { error: string }>) => {
+    const mine = ++latest.current;
+    setStatus({ busy: true });
+    const result = await work;
+    if (mine !== latest.current) return;
+    if ("error" in result) return setStatus({ error: result.error });
+    setStatus({});
+    onReplay(result);
+  };
+  const onFile = (file: File | undefined) => file && void load(openFile(file));
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault(); // The browser would open the file itself.
+    onFile(e.dataTransfer.files[0]);
+  };
+  const players = replay?.file.players ?? [];
+  return (
+    <div className="app-shell" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+      <ModuleHeader title="Review a replay" onHome={onHome} onSettings={onSettings} />
+      <main className="home-layout">
+        <section className="level-section replay-open" aria-label="Replay file">
+          <p>
+            Open a .ttrm file from a match or a .ttr file from a solo run, or drop it here. It is
+            read in this browser and never uploaded.
+          </p>
+          <div className="data-actions">
+            <button className={replay ? "button" : "button primary"} onClick={() => input.current?.click()}>
+              {replay ? "Choose another file" : "Choose a file"}
+            </button>
+            {replay?.match && players.length > 1 && (
+              <button className="button quiet" onClick={() => onReplay({ ...replay, match: null })}>
+                Change player
+              </button>
+            )}
+          </div>
+          <input
+            ref={input}
+            type="file"
+            accept=".ttrm,.ttr"
+            hidden
+            aria-label="Replay file"
+            onChange={(e) => {
+              onFile(e.target.files?.[0]);
+              // So the same file can be chosen again.
+              e.target.value = "";
+            }}
+          />
+          {status.busy && <p role="status">Opening the replay...</p>}
+          {status.error && <p className="data-message error" role="alert">{status.error}</p>}
+        </section>
+        {replay && !replay.match && (
+          <section className="level-section" aria-labelledby="who">
+            <h2 id="who">Which player are you?</h2>
+            <div className="data-actions">
+              {players.map((player, at) => (
+                <button key={at} className="button" onClick={() => void load(startReview(replay, player))}>
+                  {player.name}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        {replay?.match && (
+          <MatchView
+            key={replay.id}
+            id={replay.id}
+            match={replay.match}
+            picked={replay.picked}
+            onPick={(picked) => onReplay({ ...replay, picked })}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

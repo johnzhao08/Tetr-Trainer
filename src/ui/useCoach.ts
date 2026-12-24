@@ -8,6 +8,19 @@ import type { CoachReport } from "./CoachSummary";
 
 export type AskBest = (view: PlayerView, msPerPiece: number) => Promise<Best | null>;
 
+/** What the coach has read of a run so far. */
+export function reportOf({ entries }: CoachLog): CoachReport {
+  // By placement index, since a long game drops its oldest entries.
+  const views: PlayerView[] = [];
+  for (const e of entries) views[e.placement.index] = e.view;
+  return {
+    done: entries.filter((e) => e.verdict !== undefined).length,
+    total: entries.length,
+    summary: summarize(entries.map((e) => e.verdict ?? null)),
+    views,
+  };
+}
+
 /**
  * Judges the logged placements one at a time, while they are played and after,
  * and finds the best move on request. Neither happens unless `wanted`.
@@ -56,15 +69,5 @@ export function useCoach(
       judge.current?.best(view, msPerPiece) ?? Promise.resolve(null),
     [],
   );
-  const { entries } = log;
-  // By placement index, since a long game drops its oldest entries.
-  const views: PlayerView[] = [];
-  for (const e of entries) views[e.placement.index] = e.view;
-  const report = {
-    done: entries.filter((e) => e.verdict !== undefined).length,
-    total: entries.length,
-    summary: summarize(entries.map((e) => e.verdict ?? null)),
-    views,
-  };
-  return { report, ...(wanted && { askBest }) };
+  return { report: reportOf(log), ...(wanted && { askBest }) };
 }
