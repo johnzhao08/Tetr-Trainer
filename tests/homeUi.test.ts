@@ -9,7 +9,7 @@ const noop = () => {};
 const home = (tab: HomeTab, freeplayActive = false) =>
   renderToString(
     createElement(HomeScreen, {
-      tab, onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive, onFreeplay: noop, onOpen: noop,
+      tab, onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive, onFreeplay: noop, onReplay: noop, onOpen: noop,
       instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
       onDrill: noop, onVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop,
       onSettings: noop, onSpinVision: noop,

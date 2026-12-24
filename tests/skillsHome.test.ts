@@ -55,7 +55,7 @@ function home(progress: Progress, tab: HomeTab = "skills", rank: Rank | null = n
   memory({ [PROGRESS_KEY]: JSON.stringify(progress) });
   return text(renderToString(createElement(HomeScreen, {
     tab, onTab: noop, player: { version: 1, rank }, onPlayer: noop, onStart: noop,
-    freeplayActive: false, onFreeplay: noop, onOpen: noop, instantSoftDrop: false,
+    freeplayActive: false, onFreeplay: noop, onReplay: noop, onOpen: noop, instantSoftDrop: false,
     onReviewOpener: noop, onHandling: noop, onDecision: noop, onDrill: noop,
     onVision: noop, onSpinVision: noop, onPuzzle: noop, onPuzzleSet: noop,
     onLesson: noop, onSettings: noop,

@@ -205,7 +205,7 @@ describe("your puzzles on the home screen", () => {
     vi.stubGlobal("localStorage", memory(puzzles));
     return renderToString(createElement(HomeScreen, {
       tab, onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive: false,
-      onFreeplay: noop, onOpen: noop, instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
+      onFreeplay: noop, onReplay: noop, onOpen: noop, instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
       onDrill: noop, onVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop, onSettings: noop, onSpinVision: noop,
     })).replace(/<!-- -->/g, "");
   };

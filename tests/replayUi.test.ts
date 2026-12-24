@@ -1,0 +1,133 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import App from "../src/App";
+import { MatchReview } from "../src/core/matchReview";
+import { MAX_SIZE } from "../src/core/replayFile";
+import type { ReplayFile } from "../src/core/replayFile";
+import type { Verdict } from "../src/core/verdict";
+import { MomentActions } from "../src/ui/CoachSummary";
+import { newest, openFile, startReview } from "../src/ui/openReplay";
+import type { OpenReplay } from "../src/ui/openReplay";
+import { ReplayScreen } from "../src/ui/ReplayScreen";
+import { MATCH as file, replayText, SOLO, threeRounds } from "./support/replays";
+
+const noop = () => {};
+const html = (node: ReturnType<typeof createElement>) => renderToString(node).replace(/<!-- -->/g, "");
+const [{ games: [game] }] = file.players;
+const screen = (replay: OpenReplay | null) =>
+  html(createElement(ReplayScreen, { replay, onReplay: noop, onHome: noop, onSettings: noop }));
+const open = (from: ReplayFile, match: MatchReview | null, picked = 0): OpenReplay =>
+  ({ id: "r", file: from, match, picked });
+
+describe("opening a file", () => {
+  it("asks for one, says that it is never uploaded and keeps Settings last in the header", () => {
+    for (const text of ["Choose a file", 'accept=".ttrm,.ttr"', "never uploaded"])
+      expect(screen(null)).toContain(text);
+    expect(screen(null).split("</header>")[0].split("<button").at(-1)).toContain("Settings");
+  });
+
+  it("says why a file cannot be used, and does not read one that is too big", async () => {
+    const gone = () => Promise.reject(new Error("gone"));
+    for (const [size, text, why] of [
+      [MAX_SIZE + 1, gone, "20 MB"],
+      [2, gone, "could not be read"],
+      [2, () => Promise.resolve("{}"), "not a TETR.IO replay"],
+    ] as const)
+      expect(await openFile({ size, text })).toEqual({ error: expect.stringContaining(why) });
+  });
+
+  it("waits for the player when there are two, and starts at once with one", async () => {
+    const read = (name: string) => openFile({ size: 9, text: () => Promise.resolve(replayText(name)) });
+    const two = (await read("league-round.ttrm.json")) as OpenReplay;
+    expect(two.match).toBeNull();
+    const one = (await read("forty-lines.ttr.json")) as OpenReplay;
+    expect(one.match!.rounds).toHaveLength(1);
+    // Each player's puzzles have names of their own.
+    const [a, b] = await Promise.all(file.players.map((who) => startReview(two, who)));
+    expect((a as OpenReplay).id).not.toBe((b as OpenReplay).id);
+  });
+});
+
+describe("two files at once", () => {
+  /** Work that ends when told to. */
+  const slow = () => {
+    let done!: (value: string) => void;
+    return { work: new Promise<string>((r) => (done = r)), done: (value: string) => done(value) };
+  };
+
+  it("takes only the last one picked, however long each takes", async () => {
+    const queue = newest();
+    const [a, b] = [slow(), slow()];
+    const results = [queue.take(a.work), queue.take(b.work)];
+    b.done("b");
+    a.done("a");
+    expect(await Promise.all(results)).toEqual([null, "b"]);
+  });
+
+  it("forgets a file still opening when the screen is left", async () => {
+    const [left, here] = [newest(), newest()];
+    const [a, b] = [slow(), slow()];
+    const old = left.take(a.work);
+    left.drop();
+    const now = here.take(b.work);
+    b.done("b");
+    a.done("a");
+    expect(await Promise.all([old, now])).toEqual([null, "b"]);
+    // The same screen can be used again after it.
+    expect(await left.take(Promise.resolve("c"))).toBe("c");
+  });
+});
+
+describe("the review", () => {
+  it("lets you say which player you are", () => {
+    const out = screen(open(file, null));
+    expect(out).toContain("Which player are you?");
+    for (const { name } of file.players) expect(out).toContain(`>${name}</button>`);
+  });
+
+  it("shows the match, its rounds and the picked round", () => {
+    const out = screen(open(file, threeRounds()));
+    for (const text of ["Whole match", "<progress", "0 of 70 pieces read", "Reading piece 1 of 35"])
+      expect(out).toContain(text);
+    expect(out).toMatch(/aria-pressed="true"[^>]*><strong>Round 1<\/strong>/);
+    expect(out).toContain(`${game.won ? "Won" : "Lost"}: 2.34 pieces per second, 80 attack per minute`);
+  });
+
+  it("says why the picked round was left out", () => {
+    const out = screen(open(file, threeRounds(), 1));
+    expect(out).toContain("Left out");
+    expect(out).toContain("other rules than TETRA LEAGUE");
+    expect(out).not.toContain(">Coach</h3>");
+  });
+
+  it("does not call a round clean before all of it is read", () => {
+    const review = threeRounds();
+    const good = { loss: 0, missed: 0, facts: [] } as unknown as Verdict;
+    const clean = () => screen(open(file, review)).split("No clear mistakes").length - 1;
+    const seen = [];
+    for (let ask; (ask = review.next(0, new Set())); ) {
+      ask.log.settle(ask.entry, { ...good, index: ask.entry.placement.index });
+      seen.push(clean());
+    }
+    // First the round on screen, and the match with its very last piece.
+    expect([seen[33], seen[34], seen[68], seen[69]]).toEqual([0, 1, 1, 2]);
+  });
+
+  it("shows a solo run without a match around it", () => {
+    const out = screen(open(SOLO, new MatchReview(SOLO, SOLO.players[0])));
+    expect(out).toContain("Your run");
+    expect(out).toContain("4.73 pieces per second");
+    expect(out).not.toMatch(/Whole match|Round 1|attack per minute/);
+  });
+});
+
+it("offers to practise a moment without a retry", () => {
+  const out = html(createElement(MomentActions, { index: 0, onPractise: () => "saved" as const }));
+  expect(out).toContain("Practise this later");
+  expect(out).not.toContain("Retry from here");
+});
+
+it("opens from the bar on the home screen", () => {
+  expect(html(createElement(App))).toMatch(/Play freeplay<\/button><button[^>]*>Review a replay/);
+});

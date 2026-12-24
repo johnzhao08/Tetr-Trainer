@@ -51,7 +51,7 @@ it("is on the progress tab, from the saved history", () => {
   vi.stubGlobal("localStorage", { getItem: (k: string) => (k === COACH_KEY ? saved : null), setItem: noop, removeItem: noop });
   const out = renderToString(createElement(HomeScreen, {
     tab: "progress", onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive: false,
-    onFreeplay: noop, onOpen: noop, instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
+    onFreeplay: noop, onReplay: noop, onOpen: noop, instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
     onDrill: noop, onVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop, onSettings: noop, onSpinVision: noop,
   })).replace(/<!-- -->/g, "");
   expect(out).toContain("Your leaks</h2>");

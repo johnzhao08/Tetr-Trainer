@@ -56,7 +56,7 @@ describe("spin vision screens", () => {
   it("opens from the Puzzles tab on home", () => {
     const html = renderToStaticMarkup(
       createElement(HomeScreen, {
-        tab: "puzzles", onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive: false, onFreeplay: noop, onOpen: noop,
+        tab: "puzzles", onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive: false, onFreeplay: noop, onReplay: noop, onOpen: noop,
         instantSoftDrop: false, onReviewOpener: noop, onHandling: noop, onDecision: noop,
         onDrill: noop, onVision: noop, onPuzzle: noop, onPuzzleSet: noop, onLesson: noop,
         onSettings: noop, onSpinVision: noop,

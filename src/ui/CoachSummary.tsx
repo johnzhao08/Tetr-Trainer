@@ -36,21 +36,25 @@ export function MomentActions({
   kept = false,
   onRetryFrom,
   onPractise,
-}: Actions & { index: number; kept?: boolean }) {
+}: Partial<Actions> & { index: number; kept?: boolean }) {
   const [chosen, setResult] = useState<MomentResult>();
   const result = kept ? "saved" : chosen;
   return (
     <>
-      <button className="button" onClick={() => onRetryFrom(index)}>
-        Retry from here
-      </button>{" "}
-      <button
-        className="button"
-        disabled={result === "saved" || result === "none"}
-        onClick={() => setResult(onPractise(index))}
-      >
-        {result ? PRACTISE[result] : "Practise this later"}
-      </button>
+      {onRetryFrom && (
+        <button className="button" onClick={() => onRetryFrom(index)}>
+          Retry from here
+        </button>
+      )}{" "}
+      {onPractise && (
+        <button
+          className="button"
+          disabled={result === "saved" || result === "none"}
+          onClick={() => setResult(onPractise(index))}
+        >
+          {result ? PRACTISE[result] : "Practise this later"}
+        </button>
+      )}
     </>
   );
 }
@@ -93,7 +97,6 @@ function Moment({
 }: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
-  const { onRetryFrom, onPractise } = actions;
   const number = verdict.index + 1;
   const boards = ([["You", verdict.mine], ["Better", verdict.best]] as const).map(
     ([name, line]) => ({ name, rows: boardRows(view.board, line.moves[0].piece) }),
@@ -120,22 +123,15 @@ function Moment({
       <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Hide the line" : "Show the line"}
       </button>{" "}
-      {onRetryFrom && onPractise && (
-        <MomentActions
-          index={verdict.index}
-          kept={kept}
-          onRetryFrom={onRetryFrom}
-          onPractise={onPractise}
-        />
-      )}
+      <MomentActions index={verdict.index} kept={kept} {...actions} />
       {open && <LineViewer view={view} line={verdict.best} />}
     </li>
   );
 }
 
 /**
- * What the coach found in a run; fills in while it is still reading. Without
- * the actions, as in freeplay, moments can only be looked at.
+ * What the coach found in a run; fills in while it is still reading. Each
+ * action shows only where it exists: freeplay has none, a replay no retry.
  */
 export function CoachSummary({
   coach,

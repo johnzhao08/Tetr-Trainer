@@ -1154,6 +1154,7 @@ kbd {
 .moment p { margin: 6px 0; }
 .pro-replay .mini-board { max-width: 200px; }
 .coach-summary { grid-column: 1 / -1; }
+.coach-summary > p, .level-section > p { line-height: 1.5; }
 .coach-leaks { margin: 0; padding-left: 18px; }
 .coach-moments { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 24px; align-content: start; }
 .coach-moment p { margin: 6px 0; }
@@ -1843,3 +1844,11 @@ time {
 .results-head > .button { align-self: flex-start; justify-self: start; }
 .rank-bar select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
+
+/* Replay review */
+.replay-open { display: grid; gap: 12px; }
+.replay-open > p { margin: 0; max-width: 620px; font-size: 14px; line-height: 1.6; }
+.replay-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.replay-progress progress { width: min(100%, 260px); accent-color: var(--accent); }
+.replay-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.replay-rounds .drill-card[aria-pressed="true"] { border-color: var(--accent); }
