@@ -56,7 +56,7 @@ describe("generateStack", () => {
   });
 });
 
-describe("questions", { timeout: 120_000 }, () => {
+describe("questions", () => {
   it("are deterministic", () => {
     for (const kind of VISION_KINDS)
       expect(generateQuestion(3, kind)).toEqual(generateQuestion(3, kind));
@@ -244,7 +244,7 @@ describe("questions", { timeout: 120_000 }, () => {
   });
 });
 
-describe("board sourcing", { timeout: 120_000 }, () => {
+describe("board sourcing", () => {
   const sourced = sourcedBoards();
   const isSourced = (b: Board) => sourced.some((s) => same(s.board, b));
   const NAMES = STRUCTURES.filter((s) => !["tsd", "tst"].includes(s.id));
