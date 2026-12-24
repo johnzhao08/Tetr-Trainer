@@ -17,7 +17,9 @@ import {
   saveSettings,
 } from "../core/settings";
 import type { Settings } from "../core/settings";
+import { cuesDuring } from "../core/soundCues";
 import { Metronome } from "./metronome";
+import { sounds } from "./sounds";
 function newSeed() {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
@@ -160,10 +162,13 @@ export function useTrainer(
     resetPacer(pace, performance.now());
     let frame = 0;
     const pressed = new Set<string>();
+    // Only keys and ticks sound; undo, restart and a screen's own changes do not.
+    const sounded = (act: () => void) =>
+      sounds.play(cuesDuring(game, act), game.settings.sounds);
     const advance = (now: number) => {
       const before = frameView(game);
       // Timing is advanced at both input events and render callbacks; input cannot move backwards in time.
-      game.tick(paceStep(pace, now));
+      sounded(() => game.tick(paceStep(pace, now)));
       if (frameChanged(before, frameView(game))) refresh();
     };
     const tick = (now: number) => {
@@ -187,13 +192,14 @@ export function useTrainer(
       event.preventDefault();
       if (event.repeat || pressed.has(event.code)) return;
       pressed.add(event.code);
+      sounds.unlock(game.settings.sounds);
       advance(performance.now());
       if (action === "restart") restart();
       else if (action === "pause") togglePause();
       else if (action === "undo") undo();
       else if (action === "bestMove") latest.current.onBestMove?.();
       else {
-        game.keyDown(action);
+        sounded(() => game.keyDown(action));
         refresh();
       }
     };
@@ -204,7 +210,8 @@ export function useTrainer(
       );
       if (action) {
         advance(performance.now());
-        game.keyUp(action);
+        // Letting go can turn the piece back to the other held direction.
+        sounded(() => game.keyUp(action));
         refresh();
       }
     };
