@@ -164,21 +164,20 @@ function metBy(l: SkillLevel, progress: Progress) {
   return runs.find((_, i) => met({ ...progress, sessions: runs.slice(0, i + 1) }));
 }
 
-const RANKS: readonly string[] = RANK_BENCHMARKS.map((b) => b.rank);
 const levelKey = (skill: Skill, index: number) => `${skill.id} ${index}`;
 
-/** Goals never get easier as the rank goes up, so a pass counts for all ranks below too. */
-const hasPass = ({ passes = [] }: Progress, level: string, rank: string) =>
-  passes.some((p) => p.level === level && RANKS.indexOf(p.rank) >= RANKS.indexOf(rank));
+/** At this rank, or at any when none is given. */
+const hasPass = ({ passes = [] }: Progress, level: string, rank?: Rank) =>
+  passes.some((p) => p.level === level && (!rank || p.rank === rank));
 
 /**
- * `progress` with every level that its runs pass written down, each for the
- * highest rank it is good for. Only so many runs are saved, so call this
- * whenever one is added.
+ * `progress` with every level that its runs pass written down, for each rank
+ * apart: a goal "at speed" for a higher rank leaves out runs that count lower
+ * down. Only so many runs are saved, so call this whenever one is added.
  */
 export function keepPasses(progress: Progress): Progress {
   const passes: Pass[] = [...(progress.passes ?? [])];
-  for (const { rank } of [...RANK_BENCHMARKS].reverse())
+  for (const { rank } of RANK_BENCHMARKS)
     for (const skill of skillsFor(rank))
       skill.levels.forEach((l, i) => {
         const level = levelKey(skill, i);
@@ -225,7 +224,7 @@ export function activeSkills(skills: Skill[], progress: Progress) {
   const ordered = skills.filter((s) => !ALWAYS_OPEN.includes(s.id));
   const status = new Map(ordered.map((s) => [s, skillStatus(s, progress)]));
   const passed = ordered.filter((s) =>
-    status.get(s)!.levels[0].passed || hasPass(progress, levelKey(s, 0), RANKS[0])).length;
+    status.get(s)!.levels[0].passed || hasPass(progress, levelKey(s, 0))).length;
   const open = ordered.slice(0, 2 + passed);
   const todo = open.filter((s) => !status.get(s)!.done)
     .sort((a, b) => share(status.get(a)!) - share(status.get(b)!));
