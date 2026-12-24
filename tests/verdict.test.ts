@@ -175,7 +175,7 @@ it("promises only what the hole of new garbage cannot change", () => {
   // Four rows ready for an I in column 10, and one garbage line on its way.
   const ready = Array<string>(4).fill("JJJJJJJJJ.");
   const input = (rows: string[], lines: number) => view(rows, { current: "O", hold: "Z",
-    queue: ["I", "J", "L", "S", "T"], incoming: lines ? [{ lines, readyAt: 0 }] : [] });
+    queue: ["I", "J", "L", "S", "O"], incoming: lines ? [{ lines, readyAt: 0 }] : [] });
   const cover = put(piece("O", 8, 4));
   const quad = judge(input(ready, 1), cover, 500)!;
   // With the hole under the well the I sinks and clears the new row as well.
@@ -403,12 +403,13 @@ it("reports a small clear that is not a spin", () => {
   expect(facts(line(0, single), now, rows)).toEqual([{ ...cleared, at: 0 }]);
 });
 
-it("calls no attack missed when my plan makes more in all", () => {
+it("calls no attack missed that my plan makes up for", () => {
   const mine = (attack: number) =>
     line(0, move(FLAT_I), move(FLAT_I), move(FLAT_I), move(FLAT_I, { attack, lines: 4 }));
   const best = line(3, move(FLAT_I), move(FLAT_I, { attack: 4, lines: 4 }));
-  expect([3, 4, 5].map((attack) => kinds(mine(attack), best)))
-    .toEqual([["payoff"], ["payoff"], []]);
+  // Two lines or less could come from timing alone.
+  expect([1, 2, 4, 5].map((attack) => kinds(mine(attack), best)))
+    .toEqual([["payoff"], [], [], []]);
 });
 
 it("knows when my plan only puts an attack off", () => {
@@ -636,6 +637,8 @@ it.each([
     { current: "J", hold: "Z", queue: [..."TOJZL"], b2b: 15 }, put(piece("Z", 8, 10, 2), true)],
   ["a Surge one piece later", [...G(4, ".........I"), ...G(2, ".......JOO"), "...S..JJLJ", "..SSS.LLLJ", "I.SSS.OOJJ", "IJ.S..OOSS", "IOOLS.ZZZI"],
     { current: "L", hold: "Z", queue: [..."ITZOL"], b2b: 7 }, put(piece("Z", 1, 4, 1), true)],
+  ["the same quad two pieces later", G(6, "JJJJJJJJJ."),
+    { current: "I", hold: "S", queue: [..."OITLZ"] }, put(piece("I", 2, 6, 2))],
 ] as [string, string[], Partial<PlayerView>, Placement][])(
   "calls no attack missed when my move still gets %s", (_, rows, over, placement) => {
     const v = judge(view(rows, { lockedAt: 20000, openerPhase: 0, ...over }), placement, 500)!;

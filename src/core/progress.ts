@@ -50,7 +50,7 @@ export type SessionRecord = {
   /** Drill runs only; kept for the newest REPLAYS_KEPT sessions. */
   replay?: Replay;
 };
-/** A skill level that was met with goals up to those of `rank`, and by which run. */
+/** A skill level that was met with the goals of `rank`, and by which run. */
 export type Pass = { level: string; rank: string; run: string };
 export type Progress = { version: 1; sessions: SessionRecord[]; passes?: Pass[] };
 
@@ -320,6 +320,8 @@ export const MAX_FREEPLAY = 200;
 export const SPIN_PREFIX = "spin:";
 /** Saved spin vision results, capped apart from drill history too. */
 export const MAX_SPIN = 360;
+/** Runs with help of each of the three kinds. They count toward nothing, so a few will do. */
+const MAX_HELPED = 60;
 
 export function emptyProgress(): Progress {
   return { version: 1, sessions: [] };
@@ -404,14 +406,13 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
   const bests = new Map<string, { run: SessionRecord; value: number }>();
   const drills: SessionRecord[] = [];
   const spins: SessionRecord[] = [];
-  let free = 0;
+  const free: SessionRecord[] = [];
   for (let i = sessions.length - 1; i >= 0; i--) {
     const s = sessions[i];
     if (s.drillId === FREEPLAY_ID) {
-      if (free++ < MAX_FREEPLAY) keep.add(s);
+      free.push(s);
       continue;
     }
-    // Runs with help count toward nothing, so they take no place of those that do.
     const kind = `${s.drillId} ${!!s.assisted}`;
     const count = seen.get(kind) ?? 0;
     seen.set(kind, count + 1);
@@ -425,8 +426,11 @@ function capCounts(sessions: SessionRecord[]): SessionRecord[] {
         bests.set(key, { run: s, value });
     }
   }
-  for (const s of drills.slice(0, MAX_TOTAL)) keep.add(s);
-  for (const s of spins.slice(0, MAX_SPIN)) keep.add(s);
+  // Runs with help take no place of those that count.
+  for (const [runs, most] of [[free, MAX_FREEPLAY], [drills, MAX_TOTAL], [spins, MAX_SPIN]] as const) {
+    for (const s of runs.filter((r) => !r.assisted).slice(0, most)) keep.add(s);
+    for (const s of runs.filter((r) => r.assisted).slice(0, MAX_HELPED)) keep.add(s);
+  }
   const old = new Set([...bests.values()].map(({ run }) => run).filter((s) => !keep.has(s)));
   return sessions
     .filter((s) => keep.has(s) || old.has(s))
@@ -563,7 +567,7 @@ export function best(
   );
 }
 
-/** Over the last `n` completed runs, leaving out those without the metric. */
+/** Over the last `n` completed runs, leaving out those without the metric and lone bests. */
 export function recentAverage(
   p: Progress,
   drillId: string,
@@ -571,7 +575,7 @@ export function recentAverage(
   n: number,
 ): number | null {
   if (!(n >= 1)) return null;
-  const runs = sessionsFor(p, drillId).filter((s) => s.completed && !s.assisted);
+  const runs = sessionsFor(p, drillId).filter((s) => s.completed && !s.assisted && !s.old);
   return averageOf(pick(runs.slice(0, Math.floor(n)), metric, true));
 }
 

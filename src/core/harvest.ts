@@ -204,7 +204,7 @@ const openFirst = (puzzles: readonly PuzzleDef[]) =>
 /**
  * Newest first; duplicates by id or by look keep the newest. At most `max` of
  * the mistakes that runs add, and as many of the moments the player saved. Of
- * those the solved ones make room first.
+ * those the solved ones make room first, also when they are saved once more.
  */
 export function mergePuzzles(
   fresh: readonly PuzzleDef[],
@@ -213,13 +213,14 @@ export function mergePuzzles(
 ): PuzzleDef[] {
   const ids = new Set<string>();
   const looks = new Set<string>();
+  const solved = new Set(existing.filter((p) => p.solved).map(signature));
   const out: PuzzleDef[] = [];
   for (const def of [...fresh, ...existing]) {
     const look = signature(def);
     if (ids.has(def.id) || looks.has(look)) continue;
     ids.add(def.id);
     looks.add(look);
-    out.push(def);
+    out.push(solved.has(look) && !def.solved ? { ...def, solved: true } : def);
   }
   const added = out.filter((def) => !isSaved(def));
   const over = [...added.slice(max), ...openFirst(out.filter(isSaved)).slice(max)];
@@ -318,7 +319,7 @@ function parsePiece(value: unknown): Piece | null {
 function parseCoach(value: unknown): CoachView | null {
   const { view, msPerPiece, best, own } = (value ?? {}) as Partial<CoachView>;
   const known = Number.isFinite(best) && (own === null || Number.isFinite(own));
-  const usable = view && typeof view === "object" && known && msPerPiece! > 0;
+  const usable = view && typeof view === "object" && known && Number.isFinite(msPerPiece) && msPerPiece! > 0;
   return usable ? { view, msPerPiece: msPerPiece!, best: best!, own: own! } : null;
 }
 
@@ -352,7 +353,16 @@ function playable({ rows, queue, hold }: Position, goal: Goal) {
   );
 }
 
+/** Null for a damaged one, which must not take the others with it. */
 function parsePuzzle(value: unknown): PuzzleDef | null {
+  try {
+    return puzzleFrom(value);
+  } catch {
+    return null;
+  }
+}
+
+function puzzleFrom(value: unknown): PuzzleDef | null {
   if (!value || typeof value !== "object") return null;
   const p = value as Record<string, unknown>;
   const pos = p.position as Record<string, unknown> | undefined;
