@@ -36,9 +36,10 @@ export function writeResult(def: PuzzleDef, status: PuzzleStatus) {
   if (s) keepResult(s, def, status);
 }
 
+/** With the passes its runs have earned, also when it was saved without them. */
 export function readProgress(): Progress {
   const s = storage();
-  return s ? loadProgress(s) : emptyProgress();
+  return s ? keepPasses(loadProgress(s)) : emptyProgress();
 }
 
 /** True when the progress was written to browser storage. */
