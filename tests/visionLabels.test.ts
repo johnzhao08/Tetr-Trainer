@@ -19,7 +19,7 @@ const html = (kind: VisionKind, seed: number, feedback = false) => {
   return { run, out };
 };
 
-describe("vision source labels", { timeout: 60_000 }, () => {
+describe("vision source labels", () => {
   it("labels generated positions and cites sourced ones", () => {
     let generated = 0;
     let sourced = 0;
