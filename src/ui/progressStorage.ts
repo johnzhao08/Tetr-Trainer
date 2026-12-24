@@ -1,4 +1,6 @@
 import { restoreBoth } from "../core/backup";
+import { emptyHistory, keepReview, loadHistory } from "../core/coachHistory";
+import type { CoachHistory, HistoryEntry } from "../core/coachHistory";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
@@ -71,6 +73,17 @@ export function writePlayer(player: Player): boolean {
   return s ? savePlayer(s, player) : false;
 }
 
+export function readCoachHistory(): CoachHistory {
+  const s = storage();
+  return s ? loadHistory(s) : emptyHistory();
+}
+
+/** Saves what the coach found in run `id`; null when the run does not count. */
+export function writeReview(id: string, entry: HistoryEntry | null) {
+  const s = storage();
+  if (s) keepReview(s, id, entry);
+}
+
 /** The stored puzzles and processed session ids, for backups. */
 export function readPuzzleStore(): PuzzleStore {
   const s = storage();
@@ -78,7 +91,9 @@ export function readPuzzleStore(): PuzzleStore {
 }
 
 /** Writes everything atomically; false (with storage rolled back) on any failure. */
-export function writeAll(progress: Progress, training: Training, puzzles: PuzzleStore, player?: Player): boolean {
+export function writeAll(
+  progress: Progress, training: Training, puzzles: PuzzleStore, player?: Player, coach?: CoachHistory,
+): boolean {
   const s = storage();
-  return s ? restoreBoth(s, { progress, training, puzzles, player }) : false;
+  return s ? restoreBoth(s, { progress, training, puzzles, player, coach }) : false;
 }
