@@ -5,6 +5,8 @@ import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { keepAnswer, keepResult, loadPuzzleStore, yourPuzzles } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
+import type { HardMoment } from "../core/hardMoments";
+import { keepMoments, loadMoments } from "../core/momentStore";
 import { loadPlayer, NO_PLAYER, savePlayer } from "../core/player";
 import type { Player } from "../core/player";
 import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
@@ -99,6 +101,17 @@ export function writeReview(id: string, entry: HistoryEntry | null) {
   if (s) keepReview(s, id, entry);
 }
 
+export function readMoments(): HardMoment[] {
+  const s = storage();
+  return s ? loadMoments(s) : [];
+}
+
+/** Saves the hard moments of one match in place of those it had. */
+export function writeMoments(replayId: string, moments: readonly HardMoment[]) {
+  const s = storage();
+  if (s) keepMoments(s, replayId, moments);
+}
+
 /** The stored puzzles and processed session ids, for backups. */
 export function readPuzzleStore(): PuzzleStore {
   const s = storage();
@@ -106,9 +119,7 @@ export function readPuzzleStore(): PuzzleStore {
 }
 
 /** Writes everything atomically; false (with storage rolled back) on any failure. */
-export function writeAll(
-  progress: Progress, training: Training, puzzles: PuzzleStore, player?: Player, coach?: CoachHistory,
-): boolean {
+export function writeAll(data: Parameters<typeof restoreBoth>[1]): boolean {
   const s = storage();
-  return s ? restoreBoth(s, { progress, training, puzzles, player, coach }) : false;
+  return s ? restoreBoth(s, data) : false;
 }

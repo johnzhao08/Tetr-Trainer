@@ -1,13 +1,10 @@
 import { useRef, useState } from "react";
 import { emptyData, exportBackup, importBackup } from "../core/backup";
-import type { CoachHistory } from "../core/coachHistory";
 import type { Progress } from "../core/progress";
 import { isTrainingEmpty } from "../core/training";
 import type { Training } from "../core/training";
 import { hasPuzzleData } from "../core/harvest";
-import type { PuzzleStore } from "../core/harvest";
-import type { Player } from "../core/player";
-import { readCoachHistory, readPlayer, readPuzzleStore, writeAll } from "./progressStorage";
+import { readCoachHistory, readMoments, readPlayer, readPuzzleStore, writeAll } from "./progressStorage";
 
 type Message = { kind: "ok" | "error"; text: string } | null;
 
@@ -31,26 +28,21 @@ export function DataSection({
     !isTrainingEmpty(training) ||
     hasPuzzleData(readPuzzleStore()) ||
     readPlayer().rank !== null ||
-    readCoachHistory().entries.length > 0;
-  const backup = () => exportBackup(progress, training, readPuzzleStore(), readPlayer(), readCoachHistory());
+    readCoachHistory().entries.length > 0 ||
+    readMoments().length > 0;
+  const backup = () =>
+    exportBackup(progress, training, readPuzzleStore(), readPlayer(), readCoachHistory(), readMoments());
 
-  const apply = (
-    next: Progress,
-    nextTraining: Training,
-    nextPuzzles: PuzzleStore,
-    okText: string,
-    player?: Player | null,
-    coach?: CoachHistory | null,
-  ): boolean => {
+  const apply = (data: Parameters<typeof writeAll>[0], okText: string): boolean => {
     // Storage is all-or-nothing; on failure the old data stays in place.
-    if (!writeAll(next, nextTraining, nextPuzzles, player ?? undefined, coach ?? undefined)) {
+    if (!writeAll(data)) {
       setMessage({
         kind: "error",
         text: "Browser storage is unavailable or full. Nothing was changed.",
       });
       return false;
     }
-    onChange(next, nextTraining);
+    onChange(data.progress, data.training);
     setMessage({ kind: "ok", text: okText });
     return true;
   };
@@ -84,9 +76,14 @@ export function DataSection({
     }
     const { accepted, skipped, trimmed } = result.progress;
     const ok = apply(
-      result.progress.progress,
-      result.training ?? training,
-      result.puzzles,
+      {
+        progress: result.progress.progress,
+        training: result.training ?? training,
+        puzzles: result.puzzles,
+        player: result.player ?? undefined,
+        coach: result.coach ?? undefined,
+        moments: result.moments ?? undefined,
+      },
       `Imported ${accepted} ${accepted === 1 ? "session" : "sessions"}, replacing your saved progress.` +
         (skipped > 0
           ? ` Skipped ${skipped} invalid or duplicate ${skipped === 1 ? "record" : "records"}.`
@@ -94,8 +91,6 @@ export function DataSection({
         (trimmed > 0
           ? ` Dropped ${trimmed} older ${trimmed === 1 ? "session" : "sessions"} past the storage limit.`
           : ""),
-      result.player,
-      result.coach,
     );
     if (ok) setText("");
   };
@@ -160,13 +155,12 @@ export function DataSection({
         </button>
         {confirming ? (
           <>
-            <span>Delete all saved progress, training, coach history and your rank?</span>
+            <span>Delete all saved progress, training, coach history, hard moments and your rank?</span>
             <button
               className="button danger"
               onClick={() => {
                 setConfirming(false);
-                const none = emptyData();
-                apply(none.progress, none.training, none.puzzles, "Progress reset.", none.player, none.coach);
+                apply(emptyData(), "Progress reset.");
               }}
             >
               Yes, reset

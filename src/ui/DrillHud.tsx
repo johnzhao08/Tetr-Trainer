@@ -30,7 +30,7 @@ export function DrillGoal({
 }: {
   session: DrillSession;
   state: GameState;
-  stage: Stage;
+  stage: Stage | null;
   /** The skill goal, which replaces the old stage gates. */
   goal?: string;
 }) {
@@ -41,7 +41,7 @@ export function DrillGoal({
     garbageCleared: state.stats.garbageCleared,
     elapsedMs: session.elapsedMs,
   });
-  const pass = drillGates(stage, def.id).map(gateText);
+  const pass = stage ? drillGates(stage, def.id).map(gateText) : [];
   return (
     <section className="drill-goal" aria-label="Goal">
       <div className="hud-objective">

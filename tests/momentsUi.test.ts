@@ -1,0 +1,124 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRun, finishRun } from "../src/core/drillRun";
+import { beats, HARD_MOMENTS } from "../src/core/hardMoments";
+import type { HardMoment } from "../src/core/hardMoments";
+import { loadMoments, saveMoments } from "../src/core/momentStore";
+import { emptyProgress } from "../src/core/progress";
+import { defaultSettings } from "../src/core/settings";
+import { DrillIntro } from "../src/ui/DrillIntro";
+import { DrillResults } from "../src/ui/DrillResults";
+import { DrillScreen } from "../src/ui/DrillScreen";
+import { FoundMoments, YourMoments } from "../src/ui/HardMoments";
+
+const noop = () => {};
+const html = (node: ReturnType<typeof createElement>) => renderToString(node).replace(/<!-- -->/g, "");
+const NOON = new Date(2026, 11, 20, 12).getTime();
+const hard = (id: string, over: Partial<HardMoment> = {}): HardMoment => ({
+  id, at: NOON, round: 3, rows: "XXXX.XXXXX", queue: "TIOSZJLTIOSZJLTIOSZJL", hold: null, b2b: -1, combo: -1,
+  incoming: [], later: [], then: { pieces: 14, attack: 9, dug: 4, lost: false }, ...over,
+});
+const LOST = { then: { pieces: 6, attack: 1, dug: 0, lost: true } };
+const memory = (...moments: HardMoment[]) => {
+  const m = new Map<string, string>();
+  const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  saveMoments(s, moments);
+  vi.stubGlobal("localStorage", s);
+  return s;
+};
+/** A run of three pieces, so that it ends alive. */
+function finished(moment: HardMoment, s: ReturnType<typeof memory>, before?: (run: ReturnType<typeof createRun>) => void) {
+  const run = createRun({ ...HARD_MOMENTS, end: { pieces: 3 }, moments: [moment] }, 1, defaultSettings());
+  before?.(run);
+  while (run.session.status === "playing") {
+    run.session.keyDown("hardDrop");
+    run.session.keyUp("hardDrop");
+  }
+  const outcome = finishRun(s, run, "run", NOON);
+  return { run, outcome };
+}
+const results = ({ run: { session }, outcome }: ReturnType<typeof finished>) =>
+  html(createElement(DrillResults, {
+    session, stage: null, outcome, before: [], onRetry: noop, onRepeat: noop, onRetryFrom: noop, onHome: noop, onPractise: () => "none" as const,
+  }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a run on a hard moment", () => {
+  it("marks it beaten, but not with help", () => {
+    const s = memory(hard("a", LOST), hard("b"));
+    expect(finished(hard("a", LOST), s, (run) => run.markPeeked()).outcome.beaten).toBe(false);
+    const undone = finished(hard("a", LOST), s, ({ session, controller }) => {
+      session.keyDown("hardDrop");
+      session.keyUp("hardDrop");
+      controller.undo();
+    });
+    expect(undone.outcome).toMatchObject({ assisted: true, beaten: false });
+    expect(loadMoments(s).some((m) => m.beaten)).toBe(false);
+    expect(finished(hard("a", LOST), s).outcome.beaten).toBe(true);
+    expect(loadMoments(s).map((m) => [m.id, !!m.beaten])).toEqual([["a", true], ["b", false]]);
+    // Three pieces without a line are not better than 9 lines sent.
+    expect(finished(hard("b"), s).outcome.beaten).toBe(false);
+    expect(beats(hard("b"), { survived: true, attack: 10, dug: 4 })).toBe(true);
+  });
+
+  it("shows you then and now, and what is left to beat", () => {
+    const s = memory(hard("a", LOST), hard("b"));
+    const won = results(finished(hard("a", LOST), s));
+    expect(won).toContain("You then and now");
+    expect(won).toContain("Then: 1 line of attack and 0 garbage lines dug in 6 pieces, and you lost the round.");
+    expect(won).toContain("Now: 0 lines of attack and 0 garbage lines dug in 3 pieces.");
+    expect(won).toContain("Beaten. 1 of 2 still to beat.");
+    const not = results(finished(hard("b"), s));
+    expect(not).toContain("Not beaten yet. Attack and garbage dug must add up to more than 13 lines.");
+    const helped = results(finished(hard("b"), s, (run) => run.markPeeked()));
+    expect(helped).toContain("You looked at the best move");
+    for (const out of [won, not, helped]) {
+      for (const text of ["Next board", "Same board again"]) expect(out).toContain(text);
+      // Nothing of the stages, and no best over boards that differ.
+      for (const text of ["Gates for", "Best before", "New best", "What passes"]) expect(out).not.toContain(text);
+    }
+  });
+});
+
+describe("where hard moments are found", () => {
+  const intro = (moments: HardMoment[]) =>
+    html(createElement(DrillIntro, { def: { ...HARD_MOMENTS, moments }, stage: null, progress: emptyProgress(), active: true, onStart: noop }));
+
+  it("has an intro that says when one is beaten", () => {
+    const out = intro([hard("a", { beaten: true }), hard("b"), hard("c")]);
+    expect(out).toContain("2 of 3 still to beat");
+    expect(out).toContain("more attack and garbage dug than you did then");
+    expect(out).toContain(">Start</button>");
+    for (const text of ["Gates for", "Personal best"]) expect(out).not.toContain(text);
+  });
+
+  it("says where they come from when there are none", () => {
+    memory();
+    const screen = html(createElement(DrillScreen, { id: HARD_MOMENTS.id, player: { version: 1, rank: null }, settings: defaultSettings(), onHome: noop }));
+    for (const out of [intro([]), screen, html(createElement(YourMoments, { moments: [], onStart: noop }))]) {
+      expect(out).toContain("Review a replay");
+      expect(out).not.toContain(">Start");
+    }
+  });
+
+  it("opens the drill with those of this browser", () => {
+    memory(hard("a", { beaten: true }));
+    const out = html(createElement(DrillScreen, { id: HARD_MOMENTS.id, player: { version: 1, rank: null }, settings: defaultSettings(), onHome: noop }));
+    expect(out).toContain("All beaten.");
+    expect(out).toContain(">Start</button>");
+  });
+
+  it("lists what a replay gave, and counts all on the Progress tab", () => {
+    const list = html(createElement(FoundMoments, { moments: [hard("r/3/31"), hard("r/5/20", LOST)], onStart: noop }));
+    expect(list).toContain("Round 3, from piece 32");
+    expect(list).toContain("9 lines of attack and 4 garbage lines dug in 14 pieces.");
+    expect(list).toContain("1 line of attack and 0 garbage lines dug in 6 pieces, and you lost the round.");
+    expect(list.match(/<svg[^>]*mini-board/g)).toHaveLength(2);
+    expect(list).toContain("Play your hard moments");
+    expect(html(createElement(FoundMoments, { moments: [], onStart: noop }))).toContain("no stretch that cost you much");
+    const all = html(createElement(YourMoments, { moments: [hard("a", { beaten: true }), hard("b")], onStart: noop }));
+    expect(all).toContain("1 of 2 still to beat");
+    expect(all).toContain("Play your hard moments");
+  });
+});

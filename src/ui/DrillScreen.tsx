@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Stage } from "../core/curriculum";
 import type { DrillDef } from "../core/drill";
+import { HARD_MOMENTS } from "../core/hardMoments";
+import type { HardMoment } from "../core/hardMoments";
 import { findDrill } from "../core/drillLookup";
 import { sourceText } from "../core/matchStarts";
 import { calibrateDrill } from "../core/calibrate";
@@ -25,9 +27,10 @@ import { DrillGoal, DrillHud, IncomingMeter } from "./DrillHud";
 import { Icon } from "./Icon";
 import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
+import { MomentSource } from "./HardMoments";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readProgress, storage, whenLeft, writeReview } from "./progressStorage";
+import { readMoments, readProgress, storage, whenLeft, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -36,6 +39,11 @@ import { useTrainer } from "./useTrainer";
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
+/** The drill and its stage. That of your hard moments has none, and brings `same` or those saved here. */
+function lookUp(id: string, same?: HardMoment): { drill: DrillDef; stage: Stage | null } | null {
+  if (id !== HARD_MOMENTS.id) return findDrill(id);
+  return { drill: { ...HARD_MOMENTS, moments: same ? [same] : readMoments() }, stage: null };
+}
 
 export function DrillScreen({
   id,
@@ -53,7 +61,7 @@ export function DrillScreen({
   onStart?: (start: Start, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
-  const found = findDrill(id);
+  const [found, setFound] = useState(() => lookUp(id));
   // 0 is the intro; each Start or Retry bumps it and remounts the run.
   const [attempt, setAttempt] = useState(0);
   const [current, setCurrent] = useState(settings);
@@ -117,8 +125,9 @@ export function DrillScreen({
           rank={rank}
           settings={current}
           onSettingsChange={setCurrent}
-          onRetry={() => {
+          onRetry={(same) => {
             setNow(look());
+            setFound(lookUp(id, same));
             setAttempt((n) => n + 1);
           }}
           onNext={onDrill}
@@ -154,11 +163,12 @@ function DrillRun({
   onHome,
 }: {
   def: DrillDef;
-  stage: Stage;
+  stage: Stage | null;
   rank: Rank;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
-  onRetry: () => void;
+  /** With a hard moment, that one again. */
+  onRetry: (same?: HardMoment) => void;
   onNext?: (id: string, settings: Settings) => void;
   onStart?: (start: Start, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
@@ -180,7 +190,7 @@ function DrillRun({
     pps: def.targetPps ?? def.options?.ppsCap,
     onBestMove: hint.press,
     // A fresh run like Retry, since the last one may have changed the rank.
-    onRestart: onRetry,
+    onRestart: () => onRetry(session.moment),
   });
   useBotPlanner(session.game);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -295,6 +305,7 @@ function DrillRun({
             </div>
             {coach.askBest && <BestMoveText best={hint.best} />}
             {session.start && <p className="step-note">{sourceText(session.start)}</p>}
+            {session.moment && <MomentSource moment={session.moment} />}
             <div className="board-actions">
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
                 <Icon name="undo" />
@@ -327,7 +338,8 @@ function DrillRun({
           before={run.before}
           coach={coach.report}
           kept={kept}
-          onRetry={onRetry}
+          onRetry={() => onRetry()}
+          onRepeat={() => onRetry(session.moment)}
           onRetryFrom={retryFrom}
           onPractise={practise}
           onNext={onNext && ((id) => onNext(id, settings))}
