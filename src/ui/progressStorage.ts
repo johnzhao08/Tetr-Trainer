@@ -3,7 +3,10 @@ import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { keepResult, loadPuzzleStore, reconcileHarvest } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
+import { loadPlayer, NO_PLAYER } from "../core/player";
+import type { Player } from "../core/player";
 import type { PuzzleDef, PuzzleStatus } from "../core/puzzle";
+import { keepPasses } from "../core/skills";
 import { emptyTraining, loadTraining, saveTraining } from "../core/training";
 import type { Training } from "../core/training";
 
@@ -33,15 +36,16 @@ export function writeResult(def: PuzzleDef, status: PuzzleStatus) {
   if (s) keepResult(s, def, status);
 }
 
+/** With the passes its runs have earned, also when it was saved without them. */
 export function readProgress(): Progress {
   const s = storage();
-  return s ? loadProgress(s) : emptyProgress();
+  return s ? keepPasses(loadProgress(s)) : emptyProgress();
 }
 
 /** True when the progress was written to browser storage. */
 export function writeProgress(progress: Progress): boolean {
   const s = storage();
-  return s ? saveProgress(s, progress) : false;
+  return s ? saveProgress(s, keepPasses(progress)) : false;
 }
 
 export function readTraining(): Training {
@@ -55,14 +59,19 @@ export function writeTraining(training: Training): boolean {
   return s ? saveTraining(s, training) : false;
 }
 
+export function readPlayer(): Player {
+  const s = storage();
+  return s ? loadPlayer(s) : NO_PLAYER;
+}
+
 /** The stored puzzles and processed session ids, for backups. */
 export function readPuzzleStore(): PuzzleStore {
   const s = storage();
   return s ? loadPuzzleStore(s) : { puzzles: [], processed: [] };
 }
 
-/** Writes all three atomically; false (with storage rolled back) on any failure. */
-export function writeAll(progress: Progress, training: Training, puzzles: PuzzleStore): boolean {
+/** Writes everything atomically; false (with storage rolled back) on any failure. */
+export function writeAll(progress: Progress, training: Training, puzzles: PuzzleStore, player?: Player): boolean {
   const s = storage();
-  return s ? restoreBoth(s, { progress, training, puzzles }) : false;
+  return s ? restoreBoth(s, { progress, training, puzzles, player }) : false;
 }

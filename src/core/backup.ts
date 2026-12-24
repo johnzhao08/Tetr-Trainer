@@ -6,8 +6,11 @@ import {
   writeStored,
 } from "./harvest";
 import type { PuzzleStore } from "./harvest";
+import { NO_PLAYER, parsePlayer, PLAYER_KEY, savePlayer } from "./player";
+import type { Player } from "./player";
 import {
   PROGRESS_KEY,
+  emptyProgress,
   exportProgress,
   importProgressCounted,
   saveProgress,
@@ -15,6 +18,7 @@ import {
 import type { ImportResult, Progress } from "./progress";
 import {
   TRAINING_KEY,
+  emptyTraining,
   exportTraining,
   importTraining,
   saveTraining,
@@ -25,11 +29,13 @@ import type { Training } from "./training";
 // progress, training and harvested-puzzle blobs. Format 2 (no puzzles) and old
 // progress-only files (version 1, with a `sessions` array) are still accepted;
 // neither carries puzzles, so those imports start the puzzle store empty and it
-// is harvested again from the imported sessions' replays.
+// is harvested again from the imported sessions' replays. The player was added
+// to format 3 later, so a backup may not have one.
 export function exportBackup(
   progress: Progress,
   training: Training,
   puzzles: PuzzleStore,
+  player?: Player,
 ): string {
   return JSON.stringify(
     {
@@ -37,6 +43,7 @@ export function exportBackup(
       progress: JSON.parse(exportProgress(progress)),
       training: JSON.parse(exportTraining(training)),
       puzzles: serializePuzzleStore(puzzles),
+      player,
     },
     null,
     2,
@@ -49,7 +56,17 @@ export type BackupResult = {
   training: Training | null;
   /** The puzzle store to write: empty for formats that carry none. */
   puzzles: PuzzleStore;
+  /** Null when the file has none: keep the current player. */
+  player: Player | null;
 };
+
+/** What a reset writes: nothing saved, and no picked rank. */
+export const emptyData = () => ({
+  progress: emptyProgress(),
+  training: emptyTraining(),
+  puzzles: emptyPuzzleStore(),
+  player: NO_PLAYER,
+});
 
 /** Null when nothing usable was found; a bad file never replaces data. */
 export function importBackup(text: string): BackupResult | null {
@@ -63,7 +80,9 @@ export function importBackup(text: string): BackupResult | null {
   const obj = parsed as Record<string, unknown>;
   if (obj.version !== 2 && obj.version !== 3) {
     const progress = importProgressCounted(text);
-    return progress ? { progress, training: null, puzzles: emptyPuzzleStore() } : null;
+    return progress
+      ? { progress, training: null, puzzles: emptyPuzzleStore(), player: null }
+      : null;
   }
   const puzzles = obj.version === 3 ? parsePuzzleStore(obj.puzzles) : emptyPuzzleStore();
   if (!puzzles) return null;
@@ -81,25 +100,28 @@ export function importBackup(text: string): BackupResult | null {
     return null;
   const progress = importProgressCounted(JSON.stringify(obj.progress));
   const training = importTraining(JSON.stringify(obj.training));
-  return progress && training ? { progress, training, puzzles } : null;
+  const player = parsePlayer(obj.player);
+  return progress && training ? { progress, training, puzzles, player } : null;
 }
 
 type RestoreStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
- * Writes progress, training and the puzzle store together. If any write fails, all keys go
- * back to what they held before, so storage is never half-restored.
+ * Writes progress, training, the puzzle store and, if given, the player
+ * together. If any write fails, all keys go back to what they held before, so
+ * storage is never half-restored.
  */
 export function restoreBoth(
   storage: RestoreStorage,
-  data: { progress: Progress; training: Training; puzzles: PuzzleStore },
+  data: { progress: Progress; training: Training; puzzles: PuzzleStore; player?: Player },
 ): boolean {
-  let before: [string | null, string | null, string | null];
+  let before: (string | null)[];
   try {
     before = [
       storage.getItem(PROGRESS_KEY),
       storage.getItem(TRAINING_KEY),
       storage.getItem(PUZZLES_KEY),
+      storage.getItem(PLAYER_KEY),
     ];
   } catch {
     return false;
@@ -107,7 +129,8 @@ export function restoreBoth(
   if (
     saveProgress(storage, data.progress) &&
     saveTraining(storage, data.training) &&
-    writeStored(storage, data.puzzles)
+    writeStored(storage, data.puzzles) &&
+    (!data.player || savePlayer(storage, data.player))
   )
     return true;
   const undo = (key: string, value: string | null) => {
@@ -119,6 +142,7 @@ export function restoreBoth(
     }
   };
   // Newest write first: it frees the space the older keys need to come back.
+  if (data.player) undo(PLAYER_KEY, before[3]);
   undo(PUZZLES_KEY, before[2]);
   undo(TRAINING_KEY, before[1]);
   undo(PROGRESS_KEY, before[0]);

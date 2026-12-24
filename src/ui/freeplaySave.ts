@@ -1,9 +1,9 @@
 import type { Game } from "../core/game";
 import { freeplayRecord, trackActivity } from "../core/trends";
 import type { Activity } from "../core/trends";
-import { loadProgress, recordSession, saveProgress } from "../core/progress";
+import { recordSession } from "../core/progress";
 import type { SessionRecord } from "../core/progress";
-import { storage } from "./progressStorage";
+import { readProgress, storage, writeProgress } from "./progressStorage";
 
 const PREF_KEY = "tetr-trainer.freeplay-save.v1";
 
@@ -26,9 +26,7 @@ export function writeSavePref(on: boolean) {
 
 /** Adds one freeplay record to saved progress; replaces the same game's earlier record. */
 export function saveFreeplayRecord(record: SessionRecord | null): boolean {
-  const s = storage();
-  if (!s || !record) return false;
-  return saveProgress(s, recordSession(loadProgress(s), record));
+  return !!record && writeProgress(recordSession(readProgress(), record));
 }
 
 // The seed of each game that had this help; a restart changes it.

@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { exportBackup, importBackup } from "../core/backup";
-import { emptyProgress } from "../core/progress";
+import { emptyData, exportBackup, importBackup } from "../core/backup";
 import type { Progress } from "../core/progress";
-import { emptyTraining, isTrainingEmpty } from "../core/training";
+import { isTrainingEmpty } from "../core/training";
 import type { Training } from "../core/training";
-import { emptyPuzzleStore, hasPuzzleData } from "../core/harvest";
+import { hasPuzzleData } from "../core/harvest";
 import type { PuzzleStore } from "../core/harvest";
-import { readPuzzleStore, writeAll } from "./progressStorage";
+import type { Player } from "../core/player";
+import { readPlayer, readPuzzleStore, writeAll } from "./progressStorage";
 
 type Message = { kind: "ok" | "error"; text: string } | null;
 
@@ -28,17 +28,19 @@ export function DataSection({
   const hasData =
     count > 0 ||
     !isTrainingEmpty(training) ||
-    hasPuzzleData(readPuzzleStore());
-  const backup = () => exportBackup(progress, training, readPuzzleStore());
+    hasPuzzleData(readPuzzleStore()) ||
+    readPlayer().rank !== null;
+  const backup = () => exportBackup(progress, training, readPuzzleStore(), readPlayer());
 
   const apply = (
     next: Progress,
     nextTraining: Training,
     nextPuzzles: PuzzleStore,
     okText: string,
+    player?: Player | null,
   ): boolean => {
     // Storage is all-or-nothing; on failure the old data stays in place.
-    if (!writeAll(next, nextTraining, nextPuzzles)) {
+    if (!writeAll(next, nextTraining, nextPuzzles, player ?? undefined)) {
       setMessage({
         kind: "error",
         text: "Browser storage is unavailable or full. Nothing was changed.",
@@ -89,6 +91,7 @@ export function DataSection({
         (trimmed > 0
           ? ` Dropped ${trimmed} older ${trimmed === 1 ? "session" : "sessions"} past the storage limit.`
           : ""),
+      result.player,
     );
     if (ok) setText("");
   };
@@ -153,12 +156,13 @@ export function DataSection({
         </button>
         {confirming ? (
           <>
-            <span>Delete all saved progress and training?</span>
+            <span>Delete all saved progress, training and your rank?</span>
             <button
               className="button danger"
               onClick={() => {
                 setConfirming(false);
-                apply(emptyProgress(), emptyTraining(), emptyPuzzleStore(), "Progress reset.");
+                const none = emptyData();
+                apply(none.progress, none.training, none.puzzles, "Progress reset.", none.player);
               }}
             >
               Yes, reset
