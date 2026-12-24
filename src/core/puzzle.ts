@@ -13,6 +13,7 @@ import type { PlayerView } from "./playerView";
 import { boardFromRows, validatePosition } from "./position";
 import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
+import type { PuzzleReview } from "./puzzleSchedule";
 import type { Action, Settings } from "./settings";
 import { isAsGood } from "./verdict";
 import type { Mark } from "./verdict";
@@ -76,6 +77,8 @@ export type PuzzleDef = {
   source?: "session";
   /** One of those that the player has solved. */
   solved?: true;
+  /** When one of those comes back; none until it is first loaded. */
+  review?: PuzzleReview;
   /** Set when the mirrored position is not solvable (kick asymmetry). */
   noMirror?: boolean;
 };
