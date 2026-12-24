@@ -9,6 +9,8 @@ import { hasGarbage } from "./garbage";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
+import { SCORED_FIRST } from "./playerView";
+import type { RunEnd } from "./playerView";
 import { playStats } from "./playStats";
 import type { MetricId, SessionRecord } from "./progress";
 import type { Action, Settings } from "./settings";
@@ -67,6 +69,24 @@ export const EARLY_PIECES = 20;
 /** Efficiency 1.0 means (attack + dug) of 0.4 per piece placed. */
 const DIG_PER_PIECE = 0.4;
 
+/** Metrics that count something else than attack or reaching the goal. */
+const SCORES: Partial<Record<MetricId, RunEnd["scores"]>> = {
+  holesPer100: "holes",
+  lastingHoles: "lasting",
+  maxB2b: "chain",
+  // The coach breaks a chain when that sends more, which is a mistake there.
+  b2bBreaks: "rules",
+  cancelled: "cancel",
+  tsdRate: "tsd",
+  attack7: "first",
+  digEfficiency: "other",
+  finesse: "other",
+  structureCount: "other",
+};
+
+export const scoredOn = ({ quadsOnly, primary }: DrillDef): RunEnd["scores"] =>
+  quadsOnly ? "rules" : SCORES[primary];
+
 export class DrillSession {
   game: Game;
   /** The real match position this run started from, for drills that have one. */
@@ -95,6 +115,7 @@ export class DrillSession {
       ...this.seeded(seed),
     });
     this.game.noHold = !!def.noHold;
+    this.tellEnd();
     this.game.onLock = ({ before, after, placement }) => {
       const base = reviewPlacement(before, after, {
         cleared: placement.cleared,
@@ -126,6 +147,23 @@ export class DrillSession {
     this.game.stopTick = () => {
       this.evaluate();
       return this.status !== "playing";
+    };
+  }
+
+  /** From this many pieces on, a goal that is not reached fails the run. */
+  private get tooMany() {
+    const [over, pro] = [this.def.failOn?.overPro, this.start?.pieces];
+    return over === undefined || pro === undefined ? undefined : Math.ceil(over * pro);
+  }
+
+  private tellEnd() {
+    const { end } = this.def;
+    const { garbage, clean, lines, timeMs } = end;
+    const pieces = end.pieces ?? this.tooMany;
+    this.game.runEnd = {
+      ...{ garbage, clean, lines, pieces, scores: scoredOn(this.def) },
+      // The game's clock is ahead of the drill's by the time of undone pieces.
+      ...(timeMs !== undefined && { timeMs: timeMs + this.discarded }),
     };
   }
 
@@ -197,6 +235,7 @@ export class DrillSession {
     this.game.restart(seed);
     this.queueStart();
     this.discarded = 0;
+    this.tellEnd();
     this.lockedAt = [];
     this.befores = [];
     this.afters = [];
@@ -228,6 +267,7 @@ export class DrillSession {
     this.befores.length = pieces;
     this.afters.length = pieces;
     this.discarded = this.game.elapsedMs - (this.lockedAt[pieces - 1] ?? 0);
+    this.tellEnd();
     this.status = "playing";
     this.endReason = null;
   }
@@ -264,9 +304,7 @@ export class DrillSession {
       return end.opponentKO
         ? finish("failed", "timeout")
         : finish("complete", "time");
-    const over = def.failOn?.overPro;
-    const pro = this.start?.pieces;
-    if (over !== undefined && pro !== undefined && state.pieces >= over * pro)
+    if (this.tooMany !== undefined && state.pieces >= this.tooMany)
       return finish("failed", "tooSlow");
   }
 
@@ -356,7 +394,7 @@ export class DrillSession {
         (pieces * DIG_PER_PIECE);
     }
     if (this.start) {
-      out.attack7 = log.slice(0, 7).reduce((sum, p) => sum + p.attack, 0);
+      out.attack7 = log.slice(0, SCORED_FIRST).reduce((sum, p) => sum + p.attack, 0);
       // A survive start has no piece count: its attack covers 7 pieces only.
       if (this.start.pieces !== undefined && pieces > 0) {
         out.vsPro = pieces / this.start.pieces;

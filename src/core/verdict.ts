@@ -2,20 +2,26 @@
 // makes the better line better.
 import { cells, HEIGHT, TYPES, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
+import { DEFAULT_WEIGHTS } from "./evaluate";
+import type { Weights } from "./evaluate";
 import { BOARD_FEATURES, boardFeatures } from "./features";
 import { columnHeights, FULL_ROW, lockFast, stackHeight } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Placement } from "./game";
+import { HOLE_WINDOW } from "./playStats";
 import { toSearch } from "./playerView";
 import type { PlayerView, Seen } from "./playerView";
-import { linesAfter, pushedIn, scoreMove, searchLines } from "./search";
+import { DEFAULT_OPTIONS, linesAfter, pushedIn, scoreMove, searchLines } from "./search";
 import type { Line, LineMove, SearchOptions } from "./search";
 
 export type Fact =
   /** The better plan is sure to last at least as long: `alive` pieces. */
   | { kind: "topOut"; pieces: number; alive: number }
-  | { kind: "payoff"; at: number; attack: number; mine: number }
+  /** The better plan reaches the goal of the run at move `at`; mine is not done by then. */
+  | { kind: "finish"; at: number }
+  /** Both plans up to the piece after `at`, or up to piece `within` when no later one counts. */
+  | { kind: "payoff"; at: number; attack: number; mine: number; within?: number }
   | { kind: "tanked"; lines: number; cancelled: number }
   /** Move `at` of the better plan is its first clear, if it has one. */
   | { kind: "brokeB2b"; chain: number; at: number | null }
@@ -57,11 +63,20 @@ export type Verdict = Spot & {
   more: boolean;
   mine: Line;
   loss: number;
+  /** Attack the whole better plan makes more than mine, sure or not. */
+  missed: number;
   facts: Fact[];
 };
 
 /** A line scoring below this has topped out. */
 const DEAD_BELOW = -1e5;
+/** Only lines that reach the goal of the run score more. */
+const DONE_ABOVE = 500;
+/**
+ * How many pieces ahead a finish is looked for. For three, a search as wide as
+ * `WIDE` misses next to nothing; for a fourth it is not enough.
+ */
+const FINISH_SOON = 3;
 /** Score gaps under these are noise; less visible facts need a wider one. */
 const [SMALL_GAP, MEDIUM_GAP, LARGE_GAP] = [0.5, 1, 2];
 /** One clear worth this much (a quad or a T-spin double) is a real payoff. */
@@ -82,6 +97,16 @@ const NO_FIT = 2;
 const DEEP = { width: 24, moves: 24 };
 /** My own move is searched wider still: a plan passed over is a wrong claim against it. */
 const WIDE = 200;
+const { base } = DEFAULT_WEIGHTS;
+/**
+ * The search plays to win a match, so in a run about the garbage or the gaps
+ * those have to count for more. Playing its plans then took 9 pieces instead of
+ * 18 to dig 60 real match boards, 19 instead of 49 for ten rows of cheese and
+ * 5.5 instead of 7.4 to repair a stack. It left 2.6 new gaps in 100 pieces, not 5.1.
+ */
+const DIG_WEIGHTS: Weights = { ...DEFAULT_WEIGHTS,
+  base: { ...base, garbageRows: base.garbageRows + 4, overHole: base.overHole - 0.5 } };
+const GAP_WEIGHTS: Weights = { ...DEFAULT_WEIGHTS, base: { ...base, holes: base.holes - 2 } };
 
 const feature = (board: FastBoard, name: keyof typeof BOARD_FEATURES) =>
   boardFeatures(board, 0, null, -1)[Object.keys(BOARD_FEATURES).indexOf(name)];
@@ -168,24 +193,87 @@ function dependsOnHole({ rows }: FastBoard, piece: Piece, spin: LineMove["spin"]
   return !spots.some(([x, y]) => y > 0 && (rows[y - 1] >> x) & 1);
 }
 
+/** Whether the run has reached its goal with `board` left after `lines` lines. */
+function reached({ cheese, ends }: Seen, board: FastBoard, lines: number) {
+  if (!ends || pushedIn(cheese, board)) return false;
+  return (
+    lines >= (ends.lines ?? Infinity) ||
+    (!!ends.garbage && !board.garbage.includes(1)) ||
+    (!!ends.clean && !feature(board, "holes"))
+  );
+}
+
+/** Pieces the run still has room for, this one included. */
+function piecesLeft({ ends, msPerPiece }: Seen) {
+  const { pieces = Infinity, ms = Infinity } = ends ?? {};
+  return Math.max(1, Math.min(pieces, 1 + Math.floor(ms / msPerPiece)));
+}
+
 /**
  * How many of `moves` go as planned wherever the holes of the garbage that
  * rises meanwhile are. `more` when the last of them is a quad whose I may sink
- * into the new rows: it still clears four, but with garbage among them.
+ * into the new rows: it still clears four, but with garbage among them. `done`
+ * when the last of them reaches the goal, which ends the run.
  */
-function certain({ board, cheese }: Seen, moves: readonly LineMove[]) {
+function certain(state: Seen, moves: readonly LineMove[]) {
+  const { cheese } = state;
+  let { board } = state;
+  const sure = (count: number, end = {}) => ({ count, more: false, done: false, ...end });
+  let lines = 0;
   let risen = 0;
   for (const [i, move] of moves.entries()) {
     // The search counts risen garbage in `y`, but this board leaves it out.
     const piece = { ...move.piece, y: move.piece.y - risen };
     if (risen && dependsOnHole(board, piece, move.spin))
-      return move.lines === 4 ? { count: i + 1, more: true } : { count: i, more: false };
+      return move.lines === 4 ? sure(i + 1, { more: true }) : sure(i);
     board = lockFast(board, piece).board;
     risen += move.tanked;
+    lines += move.lines;
     // The search knows nothing of the rows a dig drill pushes in.
-    if (pushedIn(cheese, board, risen)) return { count: i + 1, more: false };
+    if (pushedIn(cheese, board, risen)) return sure(i + 1);
+    if (!risen && reached(state, board, lines)) return sure(i + 1, { done: true });
   }
-  return { count: moves.length, more: false };
+  return sure(moves.length);
+}
+
+const hasGoal = ({ lines, garbage, clean }: NonNullable<Seen["ends"]>) =>
+  lines !== undefined || !!garbage || !!clean;
+
+const tsds = (moves: readonly LineMove[]) =>
+  moves.filter((m) => m.piece.type === "T" && m.spin === "full" && m.lines === 2).length;
+
+/** Facts about the stack that is left behind. */
+const STACK: readonly Fact["kind"][] = ["buriedHole", "hole", "noFit"];
+
+/** Whether a fact still matters when the run ends within the plan `sure`. */
+function counts(
+  fact: Fact,
+  ends: NonNullable<Seen["ends"]>,
+  sure: readonly LineMove[],
+  mine: readonly LineMove[],
+) {
+  const { kind } = fact;
+  switch (ends.scores) {
+    case "holes":
+      return kind === "hole";
+    case "lasting":
+      return kind === "wastedT";
+    case "chain":
+      return kind === "brokeB2b" &&
+        sure.some((move) => move.b2b > (ends.longest ?? fact.chain));
+    case "cancel":
+      return !STACK.includes(kind) && total(sure, "cancelled") > total(mine, "cancelled");
+    case "tsd":
+      return (kind === "payoff" || kind === "wastedT") &&
+        tsds([sure[fact.at]]) > 0 && tsds(sure) > tsds(mine);
+    case "other":
+      return false;
+  }
+  // A goal reached by then ends the run, and one still out of reach fails it.
+  if (hasGoal(ends)) return false;
+  // No piece is left to use the stack or the chain, so only attack counts.
+  if (kind === "brokeB2b" && fact.at === null) return false;
+  return kind !== "tanked" && !STACK.includes(kind) && total(sure) > total(mine);
 }
 
 /** After how many of `moves` the game goes on, whatever pieces the bag deals. */
@@ -216,11 +304,11 @@ function sureOf(state: Seen, moves: readonly LineMove[]) {
   const plan = certain(state, moves);
   // The move after which the game may be over still goes as planned.
   const count = survived(state, moves.slice(0, plan.count)) + 1;
-  return count < plan.count ? { count, more: false } : plan;
+  return count < plan.count ? { count, more: false, done: false } : plan;
 }
 
-const total = (moves: readonly LineMove[]) =>
-  moves.reduce((sum, move) => sum + move.attack, 0);
+const total = (moves: readonly LineMove[], of: "attack" | "cancelled" | "garbage" = "attack") =>
+  moves.reduce((sum, move) => sum + move[of], 0);
 const risenIn = (moves: readonly LineMove[]) =>
   moves.reduce((sum, move) => sum + move.tanked, 0);
 const broke = (move: LineMove) => move.lines > 0 && move.b2b < 0;
@@ -263,6 +351,54 @@ function depths(board: FastBoard, moves: readonly LineMove[]) {
   });
 }
 
+/** Whether one of `moves` ends a chain, which is the score of some drills. */
+const endsChain = (b2b: number, moves: readonly LineMove[]) =>
+  moves.some((move, i) => broke(move) && (i ? moves[i - 1].b2b : b2b) >= 1);
+
+/** How many moves from here have attack that counts: all, unless that of the first pieces is the score. */
+const windowOf = ({ ends }: Seen) => (ends?.scores === "first" ? ends.first! : Infinity);
+const inTime = (state: Seen, moves: readonly LineMove[]) => moves.slice(0, windowOf(state));
+
+/** What a line adds to the score of the drill, higher is better; 0 when it cannot be said. */
+function scored(state: Seen, { moves }: Line) {
+  const { ends, board } = state;
+  const holes = (after: After) => feature(after.board, "holes");
+  const left = () => [{ board, risen: 0 }, ...boardsAfter(board, moves)].map(holes);
+  switch (ends?.scores) {
+    // Every new one counts, even when a later piece opens it again. The drill's
+    // own count leaves out those a piece can still slide into.
+    case "holes":
+      return left().reduce((sum, n, i, all) => sum - Math.max(0, n - (all[i - 1] ?? n)), 0);
+    case "lasting":
+      return -left().at(-1)!;
+    case "chain":
+      return Math.max(...moves.map((move) => move.b2b));
+    case "cancel":
+      return total(moves, "cancelled");
+    case "tsd":
+      return tsds(moves);
+    case "first":
+      return total(inTime(state, moves));
+    case undefined: // Then it is the pieces it takes to reach the goal, if any.
+      return ends?.garbage ? total(moves, "garbage") : ends?.clean ? -left().at(-1)! : 0;
+  }
+  return 0;
+}
+
+/** Facts about attack that is made or kept for later. */
+const ATTACK: readonly Fact["kind"][] = ["payoff", "wastedT", "smallClear", "brokeB2b", "moreAttack"];
+
+/** Whether more attack is any use to the score, unless attack itself is. */
+function pays(state: Seen, mine: Line, best: Line) {
+  const { ends } = state;
+  if (ends?.scores === "first") return scored(state, best) > scored(state, mine);
+  if (!ends || ends.scores || !hasGoal(ends)) return true;
+  if (!ends.garbage) return false;
+  // Digging comes first: as much garbage as with mine after every piece, or more in all.
+  const dug = ({ moves }: Line, pieces?: number) => total(moves.slice(0, pieces), "garbage");
+  return dug(best) > dug(mine) || mine.moves.every((_, i) => dug(best, i + 1) >= dug(mine, i + 1));
+}
+
 /**
  * What the best line does better, most important first. `others` are the ways my
  * move can go on besides `mine`: what one of those gets as well is not missed.
@@ -273,34 +409,52 @@ export function factsFor(
   best: Line,
   others: (pieces: number) => LineMove[][] = () => [],
 ): Fact[] {
-  const always: Always = (pieces, so) =>
-    so(mine.moves.slice(0, pieces)) && others(pieces).every(so);
+  const window = windowOf(state);
+  // Only used for attack, so what comes after the window is left out.
+  const always: Always = (pieces, so) => {
+    const timely = Math.min(pieces, window);
+    return so(mine.moves.slice(0, timely)) && others(timely).every(so);
+  };
   const loss = best.score - mine.score;
   const my = mine.moves[0];
   const their = best.moves[0];
   const facts: Fact[] = [];
-  const sure = best.moves.slice(0, sureOf(state, best.moves).count);
+  const plan = sureOf(state, best.moves);
+  const sure = best.moves.slice(0, plan.count);
   if (mine.score < DEAD_BELOW && best.score >= DEAD_BELOW) {
     const [pieces, alive] = [mine.moves.length, survived(state, sure)];
     if (alive >= pieces) facts.push({ kind: "topOut", pieces, alive });
   }
 
-  // A Surge is not missed while my plan holds on to the chain for one as big.
-  const loaded = ({ surge }: LineMove) =>
-    surge > 0 && mine.moves.every((move) => !broke(move) || move.surge >= surge);
-  const { count: mineSure, more } = certain(state, mine.moves);
+  // A Surge is not missed while my plan holds on to the chain for one as big,
+  // but it has to come out while attack still counts.
+  const kept = Math.min(piecesLeft(state), window) > mine.moves.length;
+  const loaded = ({ surge }: LineMove) => surge > 0 && (kept
+    ? mine.moves.every((move) => !broke(move) || move.surge >= surge)
+    : inTime(state, mine.moves).some((move) => move.surge >= surge));
+  const { count: mineSure, done, more } = certain(state, mine.moves);
+  const { ends } = state;
+  // The goal ends the run, so nothing else counts once a plan reaches it, but
+  // for what the drill is scored on.
+  const near = plan.done && plan.count <= FINISH_SOON;
+  if (near && !ends?.scores) {
+    if (!done || plan.count < mineSure) facts.push({ kind: "finish", at: plan.count - 1 });
+    return facts;
+  }
   // How much more the better plan sends in all.
-  const gain = (moves: readonly LineMove[]) => total(best.moves) - total(moves);
+  const gain = (moves: readonly LineMove[]) =>
+    total(inTime(state, best.moves)) - total(inTime(state, moves));
   const at = sure.findIndex((move) => move.attack >= PAYOFF_ATTACK);
-  const soon = mine.moves.slice(0, at + 2);
+  const within = Math.min(at + 2, window);
+  const soon = mine.moves.slice(0, within);
   if (loss > MEDIUM_GAP && at >= 0 && at <= PAYOFF_SOON && mineSure >= soon.length) {
-    const attack = total(sure.slice(0, at + 2));
+    const attack = total(sure.slice(0, within));
     const without = (moves: readonly LineMove[]) =>
       moves.every((move) => move.attack < PAYOFF_ATTACK) && attack - total(moves) >= ATTACK_GAP;
     // What comes a few pieces later is late, not missed.
     const missed = always(mine.moves.length, (moves) => gain(moves) >= ATTACK_GAP);
-    if (missed && !loaded(sure[at]) && always(at + 2, without))
-      facts.push({ kind: "payoff", at, attack, mine: total(soon) });
+    if (missed && !loaded(sure[at]) && always(within, without))
+      facts.push({ kind: "payoff", at, attack, mine: total(soon), ...(within < at + 2 && { within }) });
   }
 
   // Everything below compares what the two first moves did.
@@ -315,9 +469,10 @@ export function factsFor(
   if (state.b2b >= 1 && broke(my) && !broke(their)) {
     const at = sure.findIndex((move) => move.lines > 0);
     // Keeping it is worth something unless the plan ends it for no more, or I
-    // cashed in its Surge and send more in all.
+    // cashed in its Surge, send more in all and do not play for the chain.
     const used = at < 0 || !broke(sure[at]) || (!!sure[at].surge && ahead(sure, always, at));
-    if (used && (!my.surge || gain(mine.moves) >= 0)) facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
+    if (used && (!my.surge || gain(mine.moves) >= 0 || state.keepChain))
+      facts.push({ kind: "brokeB2b", chain: state.b2b, at: at < 0 ? null : at });
   }
   if (wasted(my) && !wasted(their)) {
     const spins = (m: LineMove, i: number) =>
@@ -366,14 +521,28 @@ export function factsFor(
       facts.push({ kind: "noFit", types });
     }
   }
+  const late = ends?.scores === "lasting" ? HOLE_WINDOW : best.moves.length;
+  // A plan that ends a long chain ends what a run for the longest one is about.
+  const cashes = ends?.scores === "chain" && endsChain(state.b2b, best.moves);
+  const over = near || (done && mineSure <= FINISH_SOON) || piecesLeft(state) <= late;
+  const last = ends && (over || cashes);
+  // A plan that does worse than mine on the score is not better in such a drill.
+  const worse = scored(state, best) < scored(state, mine);
+  const attacks = pays(state, mine, best);
+  // An attack has to come while it counts, and a sum of them to stop there.
+  const inside = (fact: Fact) => window >= Math.max(best.moves.length, mine.moves.length) ||
+    ("at" in fact && fact.at !== null && fact.at < window);
+  const matters = (fact: Fact) => fact.kind === "topOut" ||
+    (!worse && (!ATTACK.includes(fact.kind) || (attacks && inside(fact))) &&
+      (!last || counts(fact, ends, sure, mine.moves)));
+  const left = facts.filter(matters);
   const known = sure.length === best.moves.length && mineSure === mine.moves.length;
-  if (loss > LARGE_GAP && !facts.length && known && !more) {
-    const attack = total(best.moves);
-    const short = (moves: readonly LineMove[]) => attack - total(moves) >= ATTACK_GAP;
-    if (!best.moves.some(loaded) && short(mine.moves) && others(best.moves.length).every(short))
-      facts.push({ kind: "moreAttack", attack, mine: total(mine.moves) });
-  }
-  return facts;
+  const all: Fact = { kind: "moreAttack", attack: total(sure), mine: total(mine.moves) };
+  const short = (moves: readonly LineMove[]) => all.attack - total(moves) >= ATTACK_GAP;
+  const plain = loss > LARGE_GAP && !left.length && known && !more && matters(all);
+  if (plain && !best.moves.some(loaded) && short(mine.moves) &&
+    others(best.moves.length).every(short)) left.push(all);
+  return left;
 }
 
 const underBlocks = ({ rows }: FastBoard, piece: Piece) =>
@@ -395,6 +564,15 @@ export function spot(board: FastBoard, { piece, spin, lines }: LineMove): Spot {
   return { tucked, row: twin ? lowest(piece) + 1 : null };
 }
 
+/**
+ * After how many pieces `line` surely reaches the goal of the run, if it does.
+ * With another score that says nothing, but for the move that ends it now.
+ */
+function goalAt(state: Seen, { moves }: Line) {
+  const { done, count } = certain(state, moves);
+  return done && (!state.ends?.scores || count === 1) ? count : Infinity;
+}
+
 /** Null when the move cannot be scored or every line tops out. */
 function compare(
   state: Seen,
@@ -405,21 +583,55 @@ function compare(
   const move = { piece, held, spin };
   const mine = scoreMove(state, move, mineOpts);
   if (!mine) return null;
-  const top = searchLines(state, opts).lines[0];
-  const best = top && top.score > mine.score ? top : mine;
+  // In a drill with a score of its own, only a plan that does as well on it is
+  // better. Anything beats a top out, though.
+  const [own, alive] = [scored(state, mine), mine.score >= DEAD_BELOW];
+  const lines = searchLines(state, opts).lines.filter(
+    (line) => !alive || scored(state, line) >= own);
+  const top = lines[0] ?? mine;
+  const first = goalAt(state, mine);
+  const asSoon = first < Infinity && first <= goalAt(state, top);
+  const best = top.score > mine.score && !asSoon ? top : mine;
   if (best.score < DEAD_BELOW) return null;
-  const others = (depth: number) =>
-    linesAfter(state, move, { ...mineOpts, depth })
+  const longest = mineOpts.depth ?? DEFAULT_OPTIONS.depth;
+  const others = (pieces: number) =>
+    linesAfter(state, move, { ...mineOpts, depth: Math.min(pieces, longest) })
       .filter((line) => line.score >= DEAD_BELOW)
       .map((line) => line.moves);
   const facts = factsFor(state, mine, best, others);
-  const loss = best.score - mine.score;
+  // When only the best line reaches the goal soon, the loss is in pieces: up to
+  // where mine does, or at least one more than was searched.
+  const later = best.score > DONE_ABOVE && Math.abs(mine.score) < DONE_ABOVE;
+  const until = first < Infinity ? first : mine.moves.length + 1;
+  const loss = later ? until - best.moves.length : best.score - mine.score;
   // The text says where the player's piece went, not which clear it made.
   const yours = spot(state.board, { ...mine.moves[0], spin: null });
   const theirs = spot(state.board, best.moves[0]);
   const { count, more } = sureOf(state, best.moves);
   const shown = { ...best, moves: best.moves.slice(0, count) };
-  return { ...theirs, yours, index, best: shown, more, mine, loss, facts };
+  const missed = total(inTime(state, best.moves)) - total(inTime(state, mine.moves));
+  return { ...theirs, yours, index, best: shown, more, mine, loss, missed, facts };
+}
+
+/**
+ * What to search for what is left of a run: no deeper than its end and, when
+ * nothing but attack counts any more, for that alone.
+ */
+function untilEnd(view: PlayerView, msPerPiece: number, opts: Partial<SearchOptions>) {
+  const state: Seen = toSearch(view, msPerPiece);
+  const left = piecesLeft(state);
+  const depth = Math.min(opts.depth ?? DEFAULT_OPTIONS.depth, left);
+  const { ends } = state;
+  // Every piece can add one to the chain, so past this the longest one stands.
+  state.keepChain = ends?.scores === "chain" && state.b2b + left > (ends.longest ?? 0);
+  const gapless = ends?.clean || ends?.scores === "holes" || ends?.scores === "lasting";
+  const weights = ends?.garbage ? DIG_WEIGHTS : gapless ? GAP_WEIGHTS : DEFAULT_WEIGHTS;
+  const within = { weights, ...opts, depth };
+  if (!ends || ends.scores) return { state, opts: within };
+  if (hasGoal(ends)) state.reached = (board, lines, pieces) =>
+      pieces <= FINISH_SOON && reached(state, board, lines);
+  else if (left === depth) state.finalPieces = left;
+  return { state, opts: within };
 }
 
 /** How `placement` compares with the best line found from the same view. */
@@ -429,17 +641,18 @@ export function judge(
   msPerPiece: number,
   opts: Partial<SearchOptions> = {},
 ): Verdict | null {
-  const state = toSearch(view, msPerPiece);
-  const first = compare(state, placement, opts);
+  if (view.ends?.scores === "rules") return null;
+  const { state, opts: within } = untilEnd(view, msPerPiece, opts);
+  const first = compare(state, placement, within);
   if (!first || first.loss <= SMALL_GAP) return first;
   const again = (more: Partial<SearchOptions>) =>
     compare(state, placement, more, { ...more, width: WIDE });
   if (!first.facts.length) {
-    const fair = again(opts);
+    const fair = again(within);
     return fair && { ...fair, facts: [] };
   }
   // Blame only what a deeper search still sees, so noise is not criticised.
-  const deep = again({ ...opts, ...DEEP });
+  const deep = again({ ...within, ...DEEP });
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };

@@ -28,7 +28,54 @@ export type PlayerView = {
   garbageCap: number;
   ramp: GarbageRamp;
   cheese?: SearchState["cheese"];
+  /** What is left until the run ends, when a drill says how it does. */
+  ends?: {
+    /** Pieces to place, this one included. */
+    pieces?: number;
+    lines?: number;
+    /** From the lock of this piece. */
+    ms?: number;
+    /** The longest chain so far, where that is the score. */
+    longest?: number;
+    /** Pieces whose attack still counts, where that of the first ones is the score; then 0. */
+    first?: number;
+  } & Pick<RunEnd, "garbage" | "clean" | "scores">;
 };
+
+/** What ends a run, as `DrillDef.end` has it but with `timeMs` in game time. */
+export type RunEnd = {
+  pieces?: number;
+  lines?: number;
+  timeMs?: number;
+  garbage?: true;
+  clean?: true;
+  /**
+   * What the run is scored on, when that is not attack or reaching the goal:
+   * new gaps, only those that last, the longest chain, lines cancelled, T-spin
+   * doubles or the attack of the first `SCORED_FIRST` pieces. "other" is for what the coach has no view on, and "rules"
+   * for drills that forbid clears it would advise.
+   */
+  scores?: "holes" | "lasting" | "chain" | "cancel" | "tsd" | "first" | "other" | "rules";
+};
+
+/** Pieces that count in a run scored on how it starts. */
+export const SCORED_FIRST = 7;
+
+function leftOf(end: RunEnd, state: GameState, now: number): PlayerView["ends"] {
+  const { pieces, lines, stats } = state;
+  const { garbage, clean, timeMs } = end;
+  const { scores } = end;
+  return {
+    ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
+    ...(end.lines !== undefined && { lines: end.lines - lines }),
+    ...(timeMs !== undefined && { ms: timeMs - now }),
+    ...(garbage && { garbage }),
+    ...(clean && { clean }),
+    ...(scores && { scores }),
+    ...(scores === "chain" && { longest: stats.maxB2b }),
+    ...(scores === "first" && { first: Math.max(0, SCORED_FIRST - pieces) }),
+  };
+}
 
 type Placed = readonly Pick<Placement, "type" | "held">[];
 
@@ -76,7 +123,7 @@ export function playerView(
   placed: Placed,
   ms: number,
   options: GameOptions,
-  mode: { noHold: boolean; previews: number },
+  mode: { noHold: boolean; previews: number; runEnd?: RunEnd },
 ): PlayerView {
   const active = state.active!.type;
   let { hold, queue } = state;
@@ -106,11 +153,12 @@ export function playerView(
     ...(spec && state.cheese && {
       cheese: { rows: spec.rows, left: spec.total - state.cheese.dealt },
     }),
+    ...(mode.runEnd && { ends: leftOf(mode.runEnd, state, ms) }),
   };
 }
 
-/** What the search needs, plus the rows a dig drill still pushes in. */
-export type Seen = SearchState & Pick<PlayerView, "cheese">;
+/** What the search needs, plus how the run ends. */
+export type Seen = SearchState & Pick<PlayerView, "ends">;
 
 /** A search from this view whose first lock lands at the real lock time. */
 export const toSearch = (

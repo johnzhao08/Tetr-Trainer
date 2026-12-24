@@ -92,6 +92,8 @@ it("explains a missed payoff, later or right away", () => {
       "attack, while the best plan found with your move makes 1 line over " +
       "the first piece.",
   });
+  // Only the attack of the pieces that still count is compared.
+  expect(say({ ...fact, at: 1, within: 2 }, [S, O, O, O], [O, tsd]).why).toMatch(/over the first 2 pieces\.$/);
 });
 
 it("says exactly where the player's own piece went", () => {
@@ -227,6 +229,16 @@ it("explains a top out", () => {
   });
 });
 
+it("explains a goal reached sooner", () => {
+  expect(say({ kind: "finish", at: 0 }, [S], [O])).toEqual({
+    did: "You put the S in columns 7 to 9.",
+    instead: "Put the O in columns 1 to 2",
+    why: "This finishes the run right away.",
+  });
+  expect(say({ kind: "finish", at: 2 }, [S], [O, O, O]).why).toBe(
+    "The best plan found finishes the run on your 3rd piece from here. With your move, it is not done by then.");
+});
+
 it("explains holes and pieces with no home", () => {
   const holes = (cells: number) => say({ kind: "hole", cells }, [S], [O]).did;
   expect([holes(1), holes(2)]).toEqual([
@@ -261,7 +273,7 @@ it("explains attack left on the table", () => {
 
 it("labels every kind without engine words", () => {
   const labels = Object.values(FACT_LABELS);
-  expect(labels).toHaveLength(10);
+  expect(labels).toHaveLength(11);
   expect(FACT_LABELS.wastedT).toBe("T pieces used without a clearing spin");
   for (const text of labels) expect(text).not.toMatch(/score|loss|eval|beam/i);
 });

@@ -39,7 +39,7 @@ import type { BotState } from "./bot";
 import { Opponent } from "./opponent";
 import type { OpponentState } from "./opponent";
 import { playerView } from "./playerView";
-import type { PlayerView } from "./playerView";
+import type { PlayerView, RunEnd } from "./playerView";
 
 // Gravity and the opponent are simulated in steps of one 60 fps frame.
 const FRAME_MS = 1000 / 60;
@@ -134,6 +134,8 @@ export class Game {
   }
   /** How many next pieces this mode shows; the view tells no more than that. */
   previews = 5;
+  /** What ends the run, when that is known beforehand; the view tells what is left. */
+  runEnd?: RunEnd;
   /** Checked between simulation steps; true ends the running `tick` early. */
   stopTick?: () => boolean;
   private options: GameOptions = defaultOptions();

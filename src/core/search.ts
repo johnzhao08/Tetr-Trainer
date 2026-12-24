@@ -50,6 +50,12 @@ export type SearchState = {
    * in from below, and how many of those are still to come.
    */
   cheese?: { rows: number; left: number };
+  /** The run ends after this many pieces and is scored on their attack alone. */
+  finalPieces?: number;
+  /** The run is scored on its longest chain, so ending one is a loss. */
+  keepChain?: boolean;
+  /** Whether `board`, left after `lines` lines and `pieces` pieces, ends the run. */
+  reached?: (board: FastBoard, lines: number, pieces: number) => boolean;
 };
 
 /** `garbage` is rows cleared; `tanked` is pending lines that rose. */
@@ -93,6 +99,14 @@ export const DEFAULT_OPTIONS: SearchOptions = {
 const DISCOUNT = 0.92;
 /** Added to a line that tops out, so any surviving line beats it. */
 const DEAD = -1e6;
+/** What a line that reaches the goal scores, less one for each piece it took. */
+const OVER = 1000;
+/**
+ * What ending a chain costs per link with `keepChain`. From 2 on, no Surge is
+ * worth it any more: in 12 runs of 150 pieces the average longest chain grew
+ * from 19 to 30, without a top out.
+ */
+const LINK = 4;
 
 type Node = Pick<
   SearchState,
@@ -109,6 +123,8 @@ type Node = Pick<
   reward: number;
   score: number;
   dead: boolean;
+  /** This move reached the goal of the run, so nothing follows it. */
+  over: boolean;
   parent: Node | null;
   move: LineMove | null;
 };
@@ -196,7 +212,7 @@ function beam(
   const root: Node = {
     ...state,
     canHold: state.canHold && !state.noHold,
-    ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false },
+    ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false, over: false },
     ...{ draws: [], parent: null, move: null },
   };
   // Judged once from the root, so every line of a search shares one scale.
@@ -214,7 +230,7 @@ function beam(
       const next = group.flatMap((n) => advance(n, state, depth, weights));
       nodes += next.length;
       // Lines that ended early only stay while no longer line survives.
-      const longer = next.filter((n) => !n.dead && !group.includes(n));
+      const longer = next.filter((n) => n.over || (!n.dead && !group.includes(n)));
       return distinct(longer.length ? longer : next).slice(0, opts.width);
     });
     groups.sort((a, b) => b[0].score - a[0].score);
@@ -241,7 +257,8 @@ function advance(
   depth: number,
   weights: Float64Array,
 ): Node[] {
-  const children = node.dead ? [] : expand(node, state, depth, weights);
+  const ended = node.dead || node.over;
+  const children = ended ? [] : expand(node, state, depth, weights);
   return children.length ? children : [node];
 }
 
@@ -254,6 +271,13 @@ function lineTo(leaf: Node): Line {
     moves.push({ ...node.move, piece: { ...piece, y } });
   }
   return { score: leaf.score, moves: moves.reverse() };
+}
+
+/** What the moves up to `node` add up to. */
+function total(node: Node, of: "attack" | "lines") {
+  let sum = 0;
+  for (let at = node; at.move; at = at.parent!) sum += at.move[of];
+  return sum;
 }
 
 /** Identical nodes have identical futures, so only the best one is kept. */
@@ -374,7 +398,8 @@ function place(
         type: piece.type,
         allClear,
         b2bBefore: node.b2b,
-      });
+      }) -
+    (state.keepChain && lines && result.b2b < 0 ? LINK * Math.max(0, node.b2b) : 0);
   // The game ends when the next piece cannot enter or cells leave the board.
   // Below the visible top neither can happen.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
@@ -395,7 +420,17 @@ function place(
     result.b2b,
     pending,
   );
-  const score = reward + position + (dead ? DEAD : 0);
+  let worth = reward + position;
+  // The position after the last piece is worth nothing; it only breaks ties.
+  if (depth + 1 === state.finalPieces)
+    worth = total(node, "attack") + attack + worth / 1000;
+  // Holes in risen garbage are not known yet, so then no goal is sure.
+  const over =
+    !dead &&
+    !rise &&
+    !!state.reached?.(locked.board, total(node, "lines") + lines, depth + 1);
+  if (over) worth = OVER - (depth + 1) + worth / 1000;
+  const score = worth + (dead ? DEAD : 0);
   return {
     board: locked.board,
     current,
@@ -412,6 +447,7 @@ function place(
     reward,
     score,
     dead,
+    over,
     parent: node,
     move,
   };
