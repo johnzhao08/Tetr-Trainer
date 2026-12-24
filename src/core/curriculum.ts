@@ -362,6 +362,25 @@ const versusDigger: DrillDef = {
   primary: "win",
   metrics: ["win", "app", "pps", "digPerPiece", "plainClears", "cancelled", "lastingHoles"],
 };
+const surviveOpener: DrillDef = {
+  id: "survive-opener",
+  title: "Survive the opener",
+  summary: "Stay alive for 35 pieces against the real attacks of a player who strikes early.",
+  why: "Some players win with their opener. In 300 real matches, those from A to SS rank who attack most in their first 28 pieces won 18 of the 19 rounds that ended within 35 pieces, but only 14 of the 40 that went past 70. Get past the start and the round leans your way.",
+  how: [
+    "Expect the first attack of 4 or more lines around their 14th piece, and have one of your own ready by then.",
+    "Answer with attack. Those who got past it made 10 lines in 28 pieces, those who did not made 4 or 5.",
+    "Save your lines for T-spins and quads. Those who topped out made more plain clears and half as many T-spins.",
+    "Keep moving. They placed 1.9 pieces per second, those who topped out 1.5.",
+  ],
+  // The rank is a placeholder like in `spar`; see `forPlayer`.
+  opener: "B",
+  options: { ...LEAGUE_PRESSURE, opponent: { seed: 1, apm: 30, surge: true, receives: true } },
+  end: { pieces: 35 },
+  primary: "attack",
+  metrics: ["attack", "cancelled", "pps", "plainClears"],
+  compare: true,
+};
 const cancelOrSend: DrillDef = {
   id: "cancel-or-send",
   title: "Cancel or send",
@@ -476,7 +495,7 @@ export const STAGES: readonly Stage[] = [
     title: "Pressure",
     rankBand: "SS-U",
     focus: "Keep efficiency while under attack and at speed.",
-    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, versusDigger, cancelOrSend, appPace20],
+    drills: [MATCH_SPIKE, MATCH_SURVIVE, underFire, underFireHard, versusBot, spar, versusDigger, surviveOpener, cancelOrSend, appPace20],
     gates: [
       // Report: surviving two minutes at APP 0.5 against a 30 APM attacker.
       { drillId: "under-fire", metric: "app", target: 0.5, over: "best" },

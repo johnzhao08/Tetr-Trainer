@@ -1,5 +1,7 @@
 import { nextRandom } from "./rng";
 
+/** A recorded clear: ms into the game, lines of attack, rows cleared, B2B after it. */
+export type ScriptedClear = readonly [atMs: number, attack: number, cleared: number, b2b: number];
 export type OpponentConfig = {
   seed: number;
   /** Attack per minute over the long run. */
@@ -15,6 +17,8 @@ export type OpponentConfig = {
    * attacker drills keep sustained pressure on the player.
    */
   receives?: boolean;
+  /** What it does first, in order of time; then it goes on at `apm`. */
+  script?: readonly ScriptedClear[];
   /** Board and chain it begins with (scripted scenarios); default is a fresh game. */
   start?: { stack?: number; dirt?: number; b2b?: number };
 };
@@ -32,6 +36,8 @@ export type OpponentState = {
   size: number;
   /** Lines the next attack clears from its own board. */
   cleared: number;
+  /** Clears of the script that are done. */
+  step: number;
   /** Whether the next attack keeps its B2B (otherwise it breaks it). */
   keep: boolean;
   /** Rows of its own stack (capped at STACK_MAX) and of landed garbage. */
@@ -73,7 +79,8 @@ const SIZES = [0.35, 0.65, 0.85, 1];
  * followed by n * 60000 / apm ms, so the long-run rate is exactly apm), but it
  * also has a board: its stack grows with its pps and each attack clears lines
  * (garbage first, which is how it digs). Attacks that keep its B2B build a
- * chain; a break at 4 or more can release a Surge. It cancels its own pending
+ * chain; a break at 4 or more can release a Surge. A `script` of recorded clears
+ * comes before all that. It cancels its own pending
  * garbage before sending, receives the player's sent lines, and tops out at
  * TOP_OUT_HEIGHT. All state lives in `state` so a Game can snapshot and
  * restore it.
@@ -89,6 +96,7 @@ export class Opponent {
       wait: 0,
       size: 0,
       cleared: 1,
+      step: 0,
       keep: true,
       stack: STACK_MIN,
       dirt: 0,
@@ -106,6 +114,12 @@ export class Opponent {
   }
   private draw() {
     const s = this.state;
+    const next = this.config.script?.[s.step];
+    if (next) {
+      s.wait = next[0] - s.clock;
+      [, s.size, s.cleared] = next;
+      return;
+    }
     const burst = this.config.burst;
     if (burst?.length && nextRandom(s) < SPIKE_CHANCE)
       s.size = burst[Math.floor(nextRandom(s) * burst.length)];
@@ -121,7 +135,9 @@ export class Opponent {
   }
   private refresh() {
     const s = this.state;
-    s.height = Math.round(s.stack + s.dirt);
+    const rows = Math.round(s.stack + s.dirt);
+    // Whoever was recorded was still alive at the end of it.
+    s.height = this.config.script?.[s.step] ? Math.min(rows, TOP_OUT_HEIGHT - 1) : rows;
     if (s.height >= TOP_OUT_HEIGHT) s.alive = false;
   }
   /** Queue lines the player sent; they land after a short delay. */
@@ -164,7 +180,9 @@ export class Opponent {
     const dug = Math.min(s.dirt, s.cleared);
     s.dirt -= dug;
     s.stack = Math.max(STACK_MIN, s.stack - (s.cleared - dug));
-    s.b2b = s.keep ? s.b2b + 1 : -1;
+    const played = this.config.script?.[s.step];
+    s.b2b = played ? played[3] : s.keep ? s.b2b + 1 : -1;
+    s.step++;
     this.draw();
   }
   /**

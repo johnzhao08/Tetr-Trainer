@@ -47,7 +47,9 @@ export function constraintLines(def: DrillDef): string[] {
   if (o?.bot)
     out.push(`${botLabel(o.bot)} It has its own board and sends you garbage.`);
   if (o?.opponent)
-    out.push(`An opponent sends garbage at about ${o.opponent.apm} APM.`);
+    out.push(def.opener
+      ? `The opponent repeats the attacks of a real ${def.opener} rank player who strikes early. What you send only cancels or lands; it does not change what they do.`
+      : `An opponent sends garbage at about ${o.opponent.apm} APM.`);
   if (o?.openerPhase)
     out.push(
       `Opener phase: for the first ${o.openerPhase} pieces, each attack line cancels 2 incoming lines when you are behind.`,

@@ -260,6 +260,7 @@ function DrillRun({
     }
   };
   const b = settings.bindings;
+  const source = session.start ?? session.opening;
   const garbageOn = !!(def.options?.opponent || def.options?.bot || state.incoming.length);
   return (
     <>
@@ -304,7 +305,7 @@ function DrillRun({
               </div>
             </div>
             {coach.askBest && <BestMoveText best={hint.best} />}
-            {session.start && <p className="step-note">{sourceText(session.start)}</p>}
+            {source && <p className="step-note">{sourceText(source)}</p>}
             {session.moment && <p className="step-note">{momentSource(session.moment)}</p>}
             <div className="board-actions">
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>

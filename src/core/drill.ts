@@ -20,6 +20,8 @@ export type DrillDef = {
   start?: StartKind;
   /** Start from one of these stretches of the player's own matches, picked by the seed. */
   moments?: readonly HardMoment[];
+  /** `options.opponent` repeats a recorded opening of this rank, picked by the seed; `forPlayer` sets the player's. */
+  opener?: Rank;
   /** The hold key does nothing; each attempt is a violation. */
   noHold?: boolean;
   /** Any 1-3 line clear, spins included, is a violation. */

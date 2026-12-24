@@ -3,6 +3,7 @@ import { estimateRank, RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import type { DrillDef } from "./drill";
 import { recentSkill } from "./level";
+import { matchRank, PAST_OPENING } from "./matchOpenings";
 import type { MetricId, Progress } from "./progress";
 
 /**
@@ -62,8 +63,9 @@ export function playerRank(progress: Progress): Rank {
 
 const benchmark = (rank: Rank) => RANK_BENCHMARKS.find((b) => b.rank === rank)!;
 
-/** The drill as this player runs it: a "next" pace becomes a real target. */
+/** The drill as this player runs it: a "next" pace becomes a real target, and an opening is one of their rank. */
 export function forPlayer(def: DrillDef, rank: Rank, atPace = false): DrillDef {
+  if (def.opener) return { ...def, opener: matchRank(rank) };
   if (!atPace && def.pace !== "next") return def;
   const paceRank = nextRank(rank);
   return { ...def, paceRank, targetPps: benchmark(paceRank).pps };
@@ -100,6 +102,10 @@ export function rankLine(
       case "timeMs":
         return def.end.lines === 40
           ? `The typical ${next} rank player's best 40 lines is ${minutes(benchmark(next).median40LSec)}.`
+          : [];
+      case "attack":
+        return def.opener
+          ? `${def.opener} rank players who got past such an opener made ${PAST_OPENING[matchRank(def.opener)]} lines of attack in their first 35 pieces. You made ${you}.`
           : [];
       default:
         return [];
