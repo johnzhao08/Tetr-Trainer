@@ -39,6 +39,8 @@ export type PlayerView = {
     ms?: number;
     /** The longest chain so far, where that is the score. */
     longest?: number;
+    /** Pieces whose attack still counts, where that of the first ones is the score. */
+    first?: number;
   } & Pick<RunEnd, "garbage" | "clean" | "scores">;
 };
 
@@ -51,16 +53,21 @@ export type RunEnd = {
   clean?: true;
   /**
    * What the run is scored on, when that is not attack or reaching the goal:
-   * new gaps, only those that last, the longest chain, lines cancelled or
-   * T-spin doubles. "other" is for what the coach has no view on, and "rules"
+   * new gaps, only those that last, the longest chain, lines cancelled, T-spin
+   * doubles or the attack of the first `SCORED_FIRST` pieces. "other" is for what the coach has no view on, and "rules"
    * for drills that forbid clears it would advise.
    */
-  scores?: "holes" | "lasting" | "chain" | "cancel" | "tsd" | "other" | "rules";
+  scores?: "holes" | "lasting" | "chain" | "cancel" | "tsd" | "first" | "other" | "rules";
 };
+
+/** Pieces that count in a run scored on how it starts. */
+export const SCORED_FIRST = 7;
 
 function leftOf(end: RunEnd, state: GameState, now: number): PlayerView["ends"] {
   const { pieces, lines, stats } = state;
-  const { garbage, clean, scores, timeMs } = end;
+  const { garbage, clean, timeMs } = end;
+  const first = SCORED_FIRST - pieces;
+  const scores = end.scores === "first" && first <= 0 ? "other" : end.scores;
   return {
     ...(end.pieces !== undefined && { pieces: end.pieces - pieces }),
     ...(end.lines !== undefined && { lines: end.lines - lines }),
@@ -69,6 +76,7 @@ function leftOf(end: RunEnd, state: GameState, now: number): PlayerView["ends"] 
     ...(clean && { clean }),
     ...(scores && { scores }),
     ...(scores === "chain" && { longest: stats.maxB2b }),
+    ...(scores === "first" && { first }),
   };
 }
 

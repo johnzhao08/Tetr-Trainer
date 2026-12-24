@@ -65,7 +65,8 @@ export function trendSeries(progress: Progress): {
   drills: WeekPoint[];
 } {
   const isFree = (s: SessionRecord) => s.drillId === FREEPLAY_ID;
-  const counted = progress.sessions.filter((s) => !s.assisted);
+  // A run kept only as a best would stand for a week whose other runs are gone.
+  const counted = progress.sessions.filter((s) => !s.assisted && !s.old);
   return {
     freeplay: weeklyTrend(counted.filter(isFree)),
     drills: weeklyTrend(counted.filter((s) => !isFree(s))),
