@@ -3,14 +3,17 @@ import type { DragEvent } from "react";
 import { replayId, replayReview } from "../core/coachHistory";
 import { saveCoachMoment } from "../core/coachMoment";
 import { headline, plural } from "../core/coachSummary";
+import type { Rank } from "../core/curriculum";
 import type { MomentResult } from "../core/harvest";
 import type { MatchReview, RoundReview } from "../core/matchReview";
+import type { Start } from "../core/skills";
 import { CoachSummary } from "./CoachSummary";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
 import { newest, openFile, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
 import { storage, writeReview } from "./progressStorage";
+import { SpeedSection, SprintSection } from "./SpeedSection";
 import { reportOf } from "./useCoach";
 
 function speed(round: RoundReview) {
@@ -39,6 +42,12 @@ function useCounted({ file, counted }: OpenReplay, match: MatchReview) {
     else if (read) writeReview(replayId(file), replayReview(match.total(), file, Date.now()));
   }, [file, match, counted, read]);
 }
+
+type Speeding = {
+  /** The rank the player picked, if any. */
+  rank: Rank | null;
+  onStart: (start: Start) => void;
+};
 
 type Picking = { match: MatchReview; picked: number; onPick: (at: number) => void };
 
@@ -85,12 +94,16 @@ function PickedRound({ round, name, id }: { round: RoundReview; name: string; id
   );
 }
 
-function MatchView({ replay, onCount, ...picking }: Picking & { replay: OpenReplay; onCount: (counted: boolean) => void }) {
+function MatchView({ replay, onCount, rank, onStart, ...picking }: Picking & Speeding & {
+  replay: OpenReplay;
+  onCount: (counted: boolean) => void;
+}) {
   const { match, picked } = picking;
   useJudges(match, picked);
   useCounted(replay, match);
   const round = match.rounds[picked];
   const solo = round.won === null && match.rounds.length === 1;
+  const sprint = match.sprint();
   const name = solo ? "your replay" : `your replay, round ${round.round}`;
   return (
     <>
@@ -99,6 +112,8 @@ function MatchView({ replay, onCount, ...picking }: Picking & { replay: OpenRepl
         These are my games. Count them in Your leaks, on the day I played them. It looks at the last 4 weeks.
       </label>
       {match.rounds.length > 1 && <MatchOverview {...picking} />}
+      {sprint && <SprintSection {...sprint} rank={rank} />}
+      {!solo && <SpeedSection play={match.play()} rank={rank} estimate={match.rank()} onStart={onStart} />}
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}
@@ -108,7 +123,7 @@ function MatchView({ replay, onCount, ...picking }: Picking & { replay: OpenRepl
   );
 }
 
-export function ReplayScreen({ replay, onReplay, onHome, onSettings }: {
+export function ReplayScreen({ replay, rank, onReplay, onStart, onHome, onSettings }: Speeding & {
   /** Kept by the app, so it survives leaving this screen. */
   replay: OpenReplay | null;
   onReplay: (replay: OpenReplay) => void;
@@ -187,6 +202,8 @@ export function ReplayScreen({ replay, onReplay, onHome, onSettings }: {
             match={replay.match}
             picked={replay.picked}
             onPick={(picked) => onReplay({ ...replay, picked })}
+            rank={rank}
+            onStart={onStart}
             onCount={(counted) => onReplay({ ...replay, counted })}
           />
         )}

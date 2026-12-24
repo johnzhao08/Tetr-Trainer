@@ -226,7 +226,7 @@ describe("playing a replay", () => {
       // The last ones belong to a piece that never locked.
       expect(counted, `player ${i}`).toBeLessThanOrEqual(pressed);
       expect(counted, `player ${i}`).toBeGreaterThan(pressed - 8);
-      expect(played.turns.every((t) => t.placement.optimalKeys === t.placement.keys)).toBe(true);
+      expect(played.turns.every((t) => t.placement.optimalKeys <= t.placement.keys)).toBe(true);
     }
   });
 

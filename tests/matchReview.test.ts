@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CoachEntry, CoachLog } from "../src/core/coachLog";
 import type { Totals } from "../src/core/coachSummary";
 import { addUp, MatchReview } from "../src/core/matchReview";
+import { addPlay } from "../src/core/situations";
 import type { Verdict } from "../src/core/verdict";
 import { MATCH as file, SOLO, threeRounds } from "./support/replays";
 
@@ -31,6 +32,16 @@ describe("the rounds of a match", () => {
   it("takes a solo run as one round nobody won", () => {
     const { rounds } = new MatchReview(SOLO, SOLO.players[0]);
     expect(rounds).toMatchObject([{ won: null, log: { entries: { length: 107 } } }]);
+  });
+});
+
+describe("how it was played", () => {
+  it("adds up the rounds that could be read, whatever the coach has judged", () => {
+    const [first, , third] = three.rounds.map((r) => ("play" in r ? r.play : null));
+    const total = three.play();
+    expect(total).toEqual(addPlay([first!, third!]));
+    // 35 pieces a round, but for the first one.
+    expect(Object.values(total).reduce((n, { pieces }) => n + pieces, 0)).toBe(68);
   });
 });
 

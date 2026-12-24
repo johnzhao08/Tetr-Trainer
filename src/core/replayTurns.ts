@@ -14,9 +14,15 @@ import type { Placement } from "./game";
 import type { Incoming } from "./incoming";
 import type { PlayerView } from "./playerView";
 import type { ReplayEvent, ReplayFile, ReplayGame } from "./replayFile";
+import { extraKeys } from "./replayFinesse";
 import { isMatch, playable, rulesFor } from "./replayRules";
 
-export type ReplayTurn = { view: PlayerView; placement: Placement };
+export type ReplayTurn = {
+  view: PlayerView;
+  placement: Placement;
+  /** Garbage lines on their way when the piece came; the view also has those that came during it. */
+  facing: number;
+};
 export type PlayedGame = { turns: ReplayTurn[] };
 
 const FRAME_MS = 1000 / 60;
@@ -157,7 +163,7 @@ function play(game: ReplayGame, playedAt: string): Played {
   let copied = 0;
   let over = false;
   // Keys since the last lock, but for those of this frame.
-  let keys = 0;
+  let keys: string[] = [];
 
   /** What the player sees when `current` comes, with `coming` after it. */
   const turn = (current: Mino, coming: Mino[], placed: number) => {
@@ -174,6 +180,7 @@ function play(game: ReplayGame, playedAt: string): Played {
       combo: engine.stats.combo,
       // Copies, since the engine keeps changing its own.
       waiting: engine.garbageQueue.queue.map((packet) => ({ ...packet })),
+      facing: total(engine.garbageQueue.queue.map(({ amount }) => amount)),
       held: false,
     };
   };
@@ -198,7 +205,7 @@ function play(game: ReplayGame, playedAt: string): Played {
   engine.events.on("falling.lock", (lock) => {
     if (over || turns.length === MAX_PIECES) throw new Error("Pieces after the end, or too many");
     if ((copied += now.waiting.length) > MAX_WAITING) throw new Error("Too much garbage");
-    const { waiting, held, ...seen } = now;
+    const { waiting, held, facing, ...seen } = now;
     // A piece that locks by itself does so at the end of a frame, before the next one counts.
     const dropped = lock.keysPresses.at(-1) === "hardDrop";
     const lockedAt = (dropped ? engine.frame : engine.frame - 1) * FRAME_MS;
@@ -215,7 +222,7 @@ function play(game: ReplayGame, playedAt: string): Played {
       pieces: turns.length,
       ...(goal !== undefined && { ends: { lines: goal - lines } }),
     };
-    keys += lock.keysPresses.length;
+    keys.push(...lock.keysPresses);
     const spin = SPINS[lock.spin];
     const allClear = lock.lines > 0 && engine.board.perfectClear;
     const { b2b, combo } = view;
@@ -224,9 +231,8 @@ function play(game: ReplayGame, playedAt: string): Played {
       type: landing!.type,
       landing: landing!,
       atMs: lockedAt,
-      keys,
-      // The fewest it could take is not worked out here.
-      optimalKeys: keys,
+      keys: keys.length,
+      optimalKeys: keys.length - extraKeys(landing!, keys),
       cleared: lock.lines,
       garbageCleared: lock.garbageCleared,
       spin,
@@ -236,18 +242,18 @@ function play(game: ReplayGame, playedAt: string): Played {
       held,
       ...(allClear && { allClear }),
     };
-    turns.push({ view, placement });
+    turns.push({ view, placement, facing });
     lines += lock.lines;
     attack += total(lock.rawGarbage);
     over = engine.toppedOut || (goal !== undefined && lines >= goal);
-    keys = 0;
+    keys = [];
     now = next!;
     next = null;
   });
   const frames = byFrame(game.events);
   while (engine.frame < frames.length && !engine.toppedOut) {
     const { keys: left } = engine.tick(frames[engine.frame] as Parameters<Engine["tick"]>[0]);
-    keys += left.length; // On its own line: a lock during the tick sets `keys` back.
+    keys.push(...left); // On its own line: a lock during the tick empties `keys`.
   }
   return { turns, heldLast: now.held, board: boardOf(engine), attack };
 }

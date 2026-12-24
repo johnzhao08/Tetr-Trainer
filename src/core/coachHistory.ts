@@ -8,7 +8,7 @@ import type { DrillRun } from "./drillRun";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
 import type { ReplayFile } from "./replayFile";
-import { skillsFor, skillStatus, startFor } from "./skills";
+import { trainSkill } from "./skills";
 import type { Skill, Start } from "./skills";
 import type { Fact } from "./verdict";
 
@@ -181,17 +181,11 @@ const rateText = (n: number) => (n > 0 && n < 0.05 ? "under 0.1" : `${Math.round
 export const leakText = ({ kind, now, before }: LeakTrend) =>
   `${FACT_LABELS[kind]}: ${rateText(now)} per 100 pieces${before === null ? "" : `, ${rateText(before)} before`}`;
 
-/**
- * The most common leak now and where to train it: the skill's current level, or
- * its last drill once only the match is left, since a match trains everything.
- */
+/** The most common leak now and where to train it. */
 export function suggestion(
   { leaks: [worst] }: LeakReport, rank: Rank, progress: Progress,
 ): { kind: Kind; skill: Skill; start: Start } | null {
-  if (!worst?.now) return null;
-  const skill = skillsFor(rank).find((s) => s.id === SKILL_FOR[worst.kind]);
-  if (!skill) return null;
-  const drills = skill.levels.filter(({ start }) => start.kind !== "drill" || start.id !== "spar");
-  const level = drills[Math.min(skillStatus(skill, progress).current, drills.length - 1)];
-  return { kind: worst.kind, skill, start: startFor(level, progress) };
+  const id = worst?.now ? SKILL_FOR[worst.kind] : undefined;
+  const train = id ? trainSkill(id, rank, progress) : null;
+  return train && { kind: worst.kind, ...train };
 }

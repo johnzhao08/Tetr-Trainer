@@ -2,21 +2,25 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "../src/App";
+import type { Rank } from "../src/core/curriculum";
 import { MatchReview } from "../src/core/matchReview";
 import { MAX_SIZE } from "../src/core/replayFile";
 import type { ReplayFile } from "../src/core/replayFile";
+import { noPlay } from "../src/core/situations";
+import type { PlayTotals } from "../src/core/situations";
 import type { Verdict } from "../src/core/verdict";
 import { MomentActions } from "../src/ui/CoachSummary";
 import { newest, openFile, startReview } from "../src/ui/openReplay";
 import type { OpenReplay } from "../src/ui/openReplay";
 import { ReplayScreen } from "../src/ui/ReplayScreen";
+import { SpeedSection } from "../src/ui/SpeedSection";
 import { MATCH as file, replayText, SOLO, threeRounds } from "./support/replays";
 
 const noop = () => {};
 const html = (node: ReturnType<typeof createElement>) => renderToString(node).replace(/<!-- -->/g, "");
 const [{ games: [game] }] = file.players;
-const screen = (replay: OpenReplay | null) =>
-  html(createElement(ReplayScreen, { replay, onReplay: noop, onHome: noop, onSettings: noop }));
+const screen = (replay: OpenReplay | null, rank: Rank | null = null) =>
+  html(createElement(ReplayScreen, { replay, rank, onReplay: noop, onStart: noop, onHome: noop, onSettings: noop }));
 const open = (from: ReplayFile, match: MatchReview | null, picked = 0): OpenReplay =>
   ({ id: "r", file: from, match, picked, counted: true });
 
@@ -129,6 +133,58 @@ describe("the review", () => {
     expect(out).toContain("Your run");
     expect(out).toContain("4.73 pieces per second");
     expect(out).not.toMatch(/Whole match|Round 1|attack per minute/);
+  });
+});
+
+describe("speed and finesse", () => {
+  const speed = (play: PlayTotals, rank: Rank | null = null, estimate: Rank = "A") =>
+    html(createElement(SpeedSection, { play, rank, estimate, onStart: noop }));
+  const part = (pieces: number, ms: number, clean: number) => ({ pieces, ms: pieces * ms, clean, attack: 0, dug: 0 });
+  const play = { ...noPlay(), calm: part(100, 500, 90), dig: part(60, 1000, 48) };
+
+  it("sets each kind of play beside the rank above", () => {
+    const out = speed(play, "A");
+    for (const text of ["Speed and finesse", "Calm play", "Digging", "S rank", "2.00", "1.68", "90%", "75%", "1.00", "1.55", "80%", "73%"])
+      expect(out).toContain(text);
+    // Nothing came at them, and 60 pieces are too few to judge attack by.
+    expect(out).not.toMatch(/Under attack|Attack per piece/);
+    expect(out).toContain("Furthest from S rank: speed while digging.");
+    expect(out).toContain("Start Dig and send back");
+  });
+
+  it("goes by the match when no rank was picked, and says so", () => {
+    expect(speed(play)).toContain("looks like A rank");
+    expect(speed(play, "SS")).not.toContain("looks like");
+    expect(speed(play, "SS")).toContain("U rank");
+  });
+
+  it("says when there is too little to go by, or nothing to catch up on", () => {
+    const few = speed({ ...noPlay(), calm: part(49, 500, 49) });
+    expect(few).toContain("Too few pieces");
+    expect(few).not.toContain("<table");
+    const fast = speed({ ...noPlay(), calm: part(200, 100, 200) }, "A");
+    expect(fast).toContain("You reached every S rank number here.");
+    expect(fast).not.toContain("<button");
+  });
+
+  it("is there for a match, and for 40 lines with their own numbers", () => {
+    expect(screen(open(file, threeRounds()))).toContain("Speed and finesse");
+    const out = screen(open(SOLO, new MatchReview(SOLO, SOLO.players[0])));
+    // 106 of 107 pieces in 22.6 seconds: past the typical X player, not yet X+.
+    for (const text of ["Speed and finesse", "X+ rank", "Time for 40 lines", "0:22.6", "0:18.0", "99%"]) expect(out).toContain(text);
+    expect(out).not.toContain("Calm play");
+    // D rank aims at C, which has times for 40 lines too.
+    expect(screen(open(SOLO, new MatchReview(SOLO, SOLO.players[0])), "D")).toContain("1:46.0");
+  });
+
+  it("has no time for a run that ended before 40 lines", () => {
+    const match = new MatchReview(SOLO, SOLO.players[0]);
+    const [round] = match.rounds;
+    if ("error" in round) throw new Error(round.error);
+    expect(match.sprint()).not.toBeNull();
+    round.log.truncate(round.log.entries.length - 1);
+    expect(match.sprint()).toBeNull();
+    expect(screen(open(SOLO, match))).not.toContain("Time for 40 lines");
   });
 });
 
