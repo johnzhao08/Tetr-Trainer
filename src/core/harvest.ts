@@ -19,7 +19,7 @@ export const PUZZLES_KEY = "tetr-trainer.puzzles.v1";
 
 /** Plain-language explanation of the harvest rules, for the home section. */
 export const HARVEST_EXPLAIN =
-  "After a drill, the moments in the coach's summary are saved here on their own, at most 5 per run. From a replay you save them yourself. Each asks for the coach's move, or one just as good. A puzzle you solve without the hint comes back later each time, and one you miss comes back soon.";
+  "After a drill, the moments in the coach's summary are saved here on their own, at most 5 per run. Each asks for the coach's move, or one just as good. A puzzle you solve without the hint comes back later each time, and one you miss comes back soon.";
 
 export function rowsOf(board: Board): string[] {
   let top = -1;
