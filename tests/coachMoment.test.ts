@@ -11,10 +11,11 @@ import { createRun } from "../src/core/drillRun";
 import { findDrill } from "../src/core/drillLookup";
 import { toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
-import { addPuzzles, keepResult, loadPuzzles, MAX_HARVEST, practiceSets, PUZZLES_KEY } from "../src/core/harvest";
+import { addPuzzles, keepResult, loadPuzzles, MAX_HARVEST, PUZZLES_KEY, SET_SIZE, yourPuzzles } from "../src/core/harvest";
 import { boardFromRows, conditions } from "../src/core/position";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
+import { answered, duePuzzles } from "../src/core/puzzleSchedule";
 import { defaultSettings } from "../src/core/settings";
 import type { LineMove } from "../src/core/search";
 import { judge } from "../src/core/verdict";
@@ -335,24 +336,19 @@ describe("a saved coach moment", () => {
     const kept = loadPuzzles(store);
     expect(kept.map((p) => p.id).filter((id) => id.startsWith("c"))).toEqual(["c-2", "c-1"]);
     expect(kept).toHaveLength(52);
-    // Each kind has a set of its own, with solved moments last.
-    const sets = () => {
-      const { saved, mistakes } = practiceSets(loadPuzzles(store));
-      return [saved.map((p) => p.id), mistakes.length, mistakes[0].id];
-    };
-    expect(sets()).toEqual([["c-2", "c-1"], 10, "h-0"]);
+    const solved = () => loadPuzzles(store).filter((p) => p.solved).map((p) => p.id);
     const finish = (at: number, { piece, held, spin }: Move) => {
       const session = after(kept[at], { piece, held, spin });
       keepResult(store, session.def, session.status);
     };
     const { landing, held, spin } = entries[1].placement;
     finish(0, { piece: landing, held, spin });
-    expect(sets()).toEqual([["c-2", "c-1"], 10, "h-0"]);
+    expect(solved()).toEqual([]);
     finish(0, entries[1].verdict!.good[0]);
-    expect(sets()).toEqual([["c-1", "c-2"], 10, "h-0"]);
+    expect(solved()).toEqual(["c-2"]);
     // It stays solved after a later failure.
     finish(0, { piece: landing, held, spin });
-    expect(sets()).toEqual([["c-1", "c-2"], 10, "h-0"]);
+    expect(solved()).toEqual(["c-2"]);
   });
 
   it("keeps the solved mark of a saved moment only", () => {
@@ -394,9 +390,9 @@ describe("a saved coach moment", () => {
       position: { ...def.position, combo: i + 1 } })));
     const seen = new Set<string>();
     for (let round = 0; round < 3; round++)
-      for (const p of practiceSets(loadPuzzles(store)).saved) {
+      for (const p of duePuzzles(yourPuzzles(store, [], round), round).slice(0, SET_SIZE)) {
         seen.add(p.id);
-        keepResult(store, p, "solved");
+        keepResult(store, p, "solved", answered(p, true, round));
       }
     expect(seen.size).toBe(26);
   });
