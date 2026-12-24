@@ -168,7 +168,7 @@ describe("PCO second bag", () => {
           expect(r.stage, `${bag} ${mirror} ${r.reason}`).toBe("continue");
         }
       }
-  }, 60_000);
+  });
 
   it("fails once the perfect clear is out of reach", () => {
     const r = buildFirstBag(pco, "IJOLZTS", settings);
