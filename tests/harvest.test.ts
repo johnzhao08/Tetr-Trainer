@@ -3,10 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addPuzzles, loadPuzzles, loadPuzzleStore, MAX_HARVEST, mergePuzzles, PUZZLES_KEY, SET_SIZE, themeCounts,
 } from "../src/core/harvest";
-import type { Piece } from "../src/core/board";
-import { PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
-import { defaultSettings } from "../src/core/settings";
 import { oldMistakes } from "./support/oldMistakes";
 
 const store = () => {
@@ -53,17 +50,4 @@ describe("the puzzle store", () => {
     expect(themeCounts(puzzles)).toEqual([{ theme: "Holes", count: 3 }, { theme: "Overhangs", count: 3 }]);
     expect(SET_SIZE).toBe(10);
   });
-});
-
-it("still judges a mistake the older coach saved the way it promised", () => {
-  const def: PuzzleDef = { ...puzzles[0], position: { rows: ["XXXXXXXX.."], queue: ["O"], hold: null } };
-  const play = (piece: Piece) => {
-    const session = new PuzzleSession(def, 1, defaultSettings());
-    expect(session.game.placeAt(piece, false, null)).toBe(true);
-    session.tick(0);
-    return session.status;
-  };
-  const O = (x: number, y: number): Piece => ({ type: "O", x, y, rotation: 0 });
-  const [good, bad] = [O(8, 0), O(7, 1)];
-  expect([play(good), play(bad)]).toEqual(["solved", "failed"]);
 });

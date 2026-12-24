@@ -306,20 +306,35 @@ describe("undo and retry alignment", () => {
     return s;
   };
 
-  it("keeps reviews and violations aligned with the log", () => {
+  it("keeps violations aligned with the log", () => {
     const s = played();
-    expect(s.reviews).toHaveLength(4);
     expect(s.violations.map((v) => v.index)).toEqual([0, 1, 2, 3]);
     s.undo();
     expect(s.game.log).toHaveLength(3);
-    expect(s.reviews).toHaveLength(3);
     expect(s.violations.map((v) => v.index)).toEqual([0, 1, 2]);
     s.retryFrom(1);
     expect(s.game.log).toHaveLength(1);
-    expect(s.reviews).toHaveLength(1);
     expect(s.violations.map((v) => v.index)).toEqual([0]);
     s.retryFrom(5);
-    expect(s.reviews).toHaveLength(1);
+    expect(s.game.log).toHaveLength(1);
+  });
+
+  it("forgets the holes of placements that are taken back", () => {
+    const s = make();
+    const holes = () => s.metrics().holesPer100;
+    for (let x = 0; x < WIDTH; x++) s.game.state.board[0][x] = x === 0 || x === 4 ? null : "X";
+    s.game.state.active = spawn("O");
+    for (let i = 0; i < 4; i++) press(s, "right");
+    press(s, "hardDrop");
+    expect(holes()).toBe(0);
+    drop(s, "I"); // Lies over the gap in column 4.
+    expect(holes()).toBe(50);
+    s.undo();
+    expect(holes()).toBe(0);
+    drop(s, "I");
+    expect(holes()).toBe(50);
+    s.retryFrom(1);
+    expect(holes()).toBe(0);
   });
 
   it("returns to playing, with the clock rewound", () => {

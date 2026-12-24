@@ -24,14 +24,11 @@ export function questionOf(def: PuzzleDef): Question | null {
   return { view: { ...view, queue }, msPerPiece: MS_PER_PIECE };
 }
 
-/** The puzzle with the coach's move as its answer; the same one when there is none. */
-export function withAnswer(def: PuzzleDef, { view, msPerPiece }: Question, best: Best | null): PuzzleDef {
-  if (!best) return def;
+/** The puzzle with the coach's move as its answer. */
+export function withAnswer(def: PuzzleDef, { view, msPerPiece }: Question, best: Best): PuzzleDef {
   const { move, score } = best;
   const kept = { ...def };
-  // Both belong to the older coach.
-  delete kept.hint;
-  delete kept.dig;
+  delete kept.hint; // The older coach's.
   // The board is that of the puzzle.
   const seen: Partial<PlayerView> & Omit<PlayerView, "board"> = { ...view };
   delete seen.board;

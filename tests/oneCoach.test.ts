@@ -7,6 +7,7 @@ import { openerById } from "../src/core/openers";
 import { PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
+import { AnswerWait } from "../src/ui/AnswerWait";
 import { OpenerResult } from "../src/ui/OpenerScreen";
 import { PuzzlePanel } from "../src/ui/PuzzlePanel";
 
@@ -22,9 +23,8 @@ const def: PuzzleDef = {
 it("grades no puzzle piece while you solve", () => {
   const session = new PuzzleSession(def, 1, settings);
   session.keyDown("hardDrop");
-  expect(session.reviews).toHaveLength(1);
   const props = { def, progress: session.progress, pieces: 1, seconds: 0, hintShown: false, onHint: noop, settings };
-  const panel = html(createElement(PuzzlePanel, { ...props, review: session.reviews[0] } as typeof props));
+  const panel = html(createElement(PuzzlePanel, props));
   expect(panel).toContain("Place it well.");
   expect(panel).not.toMatch(/Coach|puzzle-chip/);
 });
@@ -34,4 +34,13 @@ it("says how an opener went without grading its pieces", () => {
   Object.assign(run, { stage: "done", buildPieces: 7, buildMs: 5000 });
   expect(html(createElement(OpenerResult, { run }))).toBe(
     "Build succeeded in 5.0s with 7 pieces. Continuation: APP 0.00 over 0 pieces.");
+});
+
+it("never hands you an older mistake without an answer", () => {
+  const wait = (failed: boolean, onNext: (() => void) | null = noop) => html(createElement(AnswerWait, { failed, onRetry: noop, onNext }));
+  expect(wait(false)).toContain('role="status">The coach is looking for the best move');
+  expect(wait(false)).not.toContain("<button");
+  expect(wait(true)).toContain("could not find a move");
+  expect(wait(true).match(/>(Try again|Next puzzle)</g)).toEqual([">Try again<", ">Next puzzle<"]);
+  expect(wait(true, null)).not.toContain("Next puzzle");
 });

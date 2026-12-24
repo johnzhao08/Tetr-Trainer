@@ -141,31 +141,11 @@ describe("goals", () => {
     drop(ruin);
     expect(ruin.status).toBe("failed");
   });
-  it("noFlag fails as soon as a placement earns a listed flag", () => {
-    const position: Position = { rows: ["X.XXXXXXXX"], queue: ["O", "O"] };
-    const goal: Goal = { kind: "noFlag", kinds: ["hole"] };
-    const bad = start(def(goal, position));
-    play(bad, ["left", "left", "left", "left"]);
-    expect(bad.status).toBe("failed");
-    expect(bad.failReason).toBe("flagged");
-    const good = start(def(goal, position));
-    drop(good, 2);
-    expect(good.status).toBe("solved");
-  });
-  it("band fails on a worse coach band even without the listed flags", () => {
-    const position: Position = { rows: ["X.XXXXXXXX"], queue: ["O", "O"] };
-    const goal: Goal = { kind: "band", atLeast: "good" };
-    const bad = start(def(goal, position));
-    play(bad, ["left", "left", "left", "left"]);
-    expect(["inaccuracy", "mistake", "blunder"]).toContain(bad.reviews[0].band);
-    expect(bad.status).toBe("failed");
-    expect(bad.failReason).toBe("flagged");
-    const flat = start(
-      def(goal, { rows: ["XXXXXXXX.."], queue: ["O", "O"] }, { pieceLimit: 1 }),
-    );
-    play(flat, ["right", "right", "right", "right"]);
-    expect(["best", "good"]).toContain(flat.reviews[0].band);
-    expect(flat.status).toBe("solved");
+  it("an older mistake is not solved before it has an answer", () => {
+    const s = start(def({ kind: "band", atLeast: "good" }, { rows: ["XXXXXXXX.."], queue: ["O", "O"] }, { pieceLimit: 1 }));
+    expect(s.status).toBe("playing");
+    play(s, ["right", "right", "right", "right"]);
+    expect(s.status).toBe("failed");
   });
   it("chain goals must happen in order", () => {
     const d = (steps: Goal[]) => ({ ...TD, goal: { kind: "chain", steps } as Goal });
@@ -276,17 +256,15 @@ describe("limits", () => {
 });
 
 describe("undo and retry", () => {
-  it("undo restores board, progress, reviews and time", () => {
+  it("undo restores board, progress and time", () => {
     const s = start(STSD);
     const before = structuredClone(s.game.state.board);
     s.tick(500);
     play(s, solveKeys(STSD)[0]);
     expect(s.progress.met).toBe(1);
-    expect(s.reviews).toHaveLength(1);
     s.undo();
     expect(s.game.state.board).toEqual(before);
     expect(s.progress.met).toBe(0);
-    expect(s.reviews).toHaveLength(0);
     expect(s.game.log).toHaveLength(0);
     expect(s.status).toBe("playing");
     expect(s.canUndo).toBe(false);

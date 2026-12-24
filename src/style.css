@@ -1086,8 +1086,10 @@ kbd {
 }
 
 .coach-look {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
   padding: 48px 0;
-  text-align: center;
 }
 
 /* Drills */

@@ -2,13 +2,8 @@ import { describe, expect, it } from "vitest";
 import { HEIGHT, WIDTH, deserialize, emptyBoard } from "../src/core/board";
 import type { Board } from "../src/core/board";
 import { bestBatchMs } from "./support/timing";
-import {
-  analyzeBoard,
-  bandForPenalty,
-  findTsdSlots,
-  quadReady,
-  reviewPlacement,
-} from "../src/core/coach";
+import { analyzeBoard, findTsdSlots, newCovers, newHoles, quadReady } from "../src/core/boardFacts";
+import { stackFaults, stackPenalty } from "../src/core/stackPenalty";
 
 /** Top-down rows (10 wide, "#" filled), padded with empty rows up to 40. */
 function grid(rows: string[]): Board {
@@ -17,6 +12,8 @@ function grid(rows: string[]): Board {
     [...pad, ...rows.map((r) => r.replaceAll("#", "X"))].join("\n"),
   );
 }
+
+const kinds = (...args: Parameters<typeof stackFaults>) => stackFaults(...args).map(({ kind }) => kind);
 
 // Slot at x=3: the T points down into (3,0) and enters over the open right side.
 const tsd = ["..#.......", "##...#####", "###.######"];
@@ -41,22 +38,19 @@ describe("analyzeBoard", () => {
   });
 });
 
-describe("reviewPlacement flags", () => {
-  it("flags a newly created hole", () => {
-    const r = reviewPlacement(
-      grid(["#.#......."]),
-      grid(["###.......", "#.#......."]),
-    );
-    expect(r.flags).toContainEqual({ kind: "hole", count: 1 });
-    expect(r.band).toBe("mistake");
+describe("newHoles", () => {
+  it("counts a newly created hole", () => {
+    const before = grid(["#.#......."]);
+    const after = grid(["###.......", "#.#......."]);
+    expect(newHoles(before, after)).toBe(1);
+    expect(stackFaults(before, after, { cleared: 0 })).toContainEqual({ kind: "hole", cost: 3 });
   });
   it("does not blame holes uncovered by a clear", () => {
     const before = grid(["#########.", "#.########"]);
     const after = grid(["#.########"]);
-    const r = reviewPlacement(before, after, { cleared: 1 });
     expect(analyzeBoard(before).holes).toBe(1);
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(false);
-    expect(r.band).toBe("best");
+    expect(newHoles(before, after, 1)).toBe(0);
+    expect(stackPenalty(before, after, { cleared: 1 })).toBe(0);
   });
   it("keeps a newly covered hole when a clear uncovers an old one", () => {
     const before = grid(["###...####", ".###.#####"]);
@@ -64,19 +58,12 @@ describe("reviewPlacement flags", () => {
     // T (rotation 0, pivot 4,1) fills row 1 and clears it; the nub covers (4,0).
     const cleared = grid(["....#.....", ".###.#####"]);
     expect(analyzeBoard(before).holes).toBe(analyzeBoard(cleared).holes);
-    const r = reviewPlacement(before, after, { cleared: 1 });
-    expect(r.flags.filter((f) => f.kind === "hole")).toEqual([
-      { kind: "hole", count: 1 },
-    ]);
-    expect(r.band).not.toBe("best");
+    expect(newHoles(before, after, 1)).toBe(1);
   });
   it("infers the clear count when it is not passed", () => {
     const before = grid(["#.........", "###...####", ".###.#####"]);
     const after = grid(["#...#.....", ".###.#####"]);
-    const r = reviewPlacement(before, after);
-    expect(r.flags.filter((f) => f.kind === "hole")).toEqual([
-      { kind: "hole", count: 1 },
-    ]);
+    expect(newHoles(before, after)).toBe(1);
   });
   it("does not punish the roof of a T-spin setup", () => {
     // An L lays the overhang that turns (2,1) into a TSD slot cell.
@@ -88,11 +75,7 @@ describe("reviewPlacement flags", () => {
       "###.######",
     ]);
     expect(findTsdSlots(after)).toHaveLength(1);
-    const r = reviewPlacement(before, after, { cleared: 0 });
-    expect(
-      r.flags.some((f) => f.kind === "hole" || f.kind === "overhang"),
-    ).toBe(false);
-    expect(["best", "good"]).toContain(r.band);
+    expect(stackFaults(before, after, { cleared: 0 })).toEqual([]);
   });
   it("counts a T-slot under construction as a spin slot, not a hole", () => {
     // Slot rows are not complete yet (no line would clear), but a T can
@@ -104,33 +87,24 @@ describe("reviewPlacement flags", () => {
       "##...###..",
       "###.####..",
     ]);
-    const r = reviewPlacement(before, after, { cleared: 0 });
-    expect(
-      r.flags.some((f) => f.kind === "hole" || f.kind === "overhang"),
-    ).toBe(false);
+    expect(newCovers(before, after, 0)).toEqual({ sealed: 0, overhang: 0, spinCols: new Set([2]) });
   });
-  it("flags a tuck-only overhang lightly instead of as a hole", () => {
+  it("counts a tuck-only overhang apart from holes", () => {
     // A J roofs (1,0) and (2,0); an I can still slide in underneath.
     const before = grid(["#........."]);
     const after = grid(["#.........", "###.......", "#........."]);
-    const r = reviewPlacement(before, after, { cleared: 0 });
-    expect(r.flags).toContainEqual({ kind: "overhang", count: 2 });
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(false);
-    expect(r.band).toBe("inaccuracy");
+    expect(newCovers(before, after, 0)).toMatchObject({ sealed: 0, overhang: 2 });
+    expect(stackFaults(before, after, { cleared: 0 })).toEqual([{ kind: "overhang", cost: 1 }]);
   });
-  it("still flags a sealed hole", () => {
+  it("still counts a sealed hole", () => {
     const before = grid(["#.########"]);
     const after = grid(["##........", "#.########"]);
-    const r = reviewPlacement(before, after, { cleared: 0 });
-    expect(r.flags).toContainEqual({ kind: "hole", count: 1 });
+    expect(newHoles(before, after, 0)).toBe(1);
   });
   it("blames the placement that seals an existing overhang", () => {
     const base = grid(["#........."]);
     const roofed = grid(["#.........", "###.......", "#........."]);
-    expect(reviewPlacement(base, roofed, { cleared: 0 }).flags).toContainEqual({
-      kind: "overhang",
-      count: 2,
-    });
+    expect(newCovers(base, roofed, 0)).toMatchObject({ sealed: 0, overhang: 2 });
     // A vertical I in column 3 closes the only way in.
     const sealed = grid([
       "...#......",
@@ -138,8 +112,7 @@ describe("reviewPlacement flags", () => {
       "####......",
       "#..#......",
     ]);
-    const r = reviewPlacement(roofed, sealed, { cleared: 0 });
-    expect(r.flags).toContainEqual({ kind: "hole", count: 2 });
+    expect(newHoles(roofed, sealed, 0)).toBe(2);
   });
   it("blames sealing under a roof built above spawn height", () => {
     const at = (rows: Board, cells: [number, number][]) => {
@@ -156,28 +129,13 @@ describe("reviewPlacement flags", () => {
       grid(["...#......", "#..#......", "####......", "#..#......"]),
       roof,
     );
-    const r = reviewPlacement(before, after, { cleared: 0 });
-    expect(r.flags).toContainEqual({ kind: "hole", count: 2 });
-  });
-  it("still flags roof growth over an existing slot as a spike", () => {
-    const grown = grid([
-      "..#.......",
-      "..#.......",
-      "..#.......",
-      "..#.......",
-      ...tsd,
-    ]);
-    expect(findTsdSlots(grid(tsd))).toHaveLength(1);
-    const r = reviewPlacement(grid(tsd), grown, { cleared: 0 });
-    expect(r.flags.some((f) => f.kind === "spike")).toBe(true);
+    expect(newHoles(before, after, 0)).toBe(2);
   });
   it("treats cells under a high open roof as fillable, not holes", () => {
     // Pieces can still get under the roof and stack up beneath it.
     const post = Array(10).fill("#.........");
     const roof = grid(["####......", ...post]);
-    const r = reviewPlacement(grid(post), roof, { cleared: 0 });
-    expect(r.flags).toContainEqual({ kind: "overhang", count: 30 });
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(false);
+    expect(newCovers(grid(post), roof, 0)).toMatchObject({ sealed: 0, overhang: 30 });
   });
   it("does not invent holes when a clear lowers the stack under a roof", () => {
     const before = grid([
@@ -191,68 +149,67 @@ describe("reviewPlacement flags", () => {
       ...Array(11).fill("#........."),
       ...Array(3).fill("#........#"),
     ]);
-    const r = reviewPlacement(before, after, { cleared: 1 });
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(false);
+    expect(newHoles(before, after, 1)).toBe(0);
+  });
+});
+
+describe("stackFaults", () => {
+  it("still flags roof growth over an existing slot as a spike", () => {
+    const grown = grid([
+      "..#.......",
+      "..#.......",
+      "..#.......",
+      "..#.......",
+      ...tsd,
+    ]);
+    expect(findTsdSlots(grid(tsd))).toHaveLength(1);
+    expect(kinds(grid(tsd), grown, { cleared: 0 })).toContain("spike");
   });
   it("flags a new spike even when an older, larger one exists", () => {
     const old = Array(6).fill("#.........");
-    const grown = Array(4).fill(".....#....");
     const after = grid([
       ...old.slice(0, 2),
       ...old.slice(2).map((r, i) => (i < 4 ? "#....#...." : r)),
     ]);
-    const r = reviewPlacement(grid(old), after);
-    expect(grown).toHaveLength(4);
-    expect(r.flags).toContainEqual({ kind: "spike", diff: 4 });
+    expect(stackFaults(grid(old), after, { cleared: 0 })).toContainEqual({ kind: "spike", cost: 2 });
   });
   it("flags a spike but not next to the main well", () => {
-    const r = reviewPlacement(emptyBoard(), grid(Array(5).fill("....#.....")));
-    expect(r.flags).toContainEqual({ kind: "spike", diff: 5 });
+    expect(kinds(emptyBoard(), grid(Array(5).fill("....#.....")), { cleared: 0 })).toContain("spike");
     const wall = Array(4).fill("#########.");
     const grown = grid(["#.........", ...wall]);
-    const r2 = reviewPlacement(grid(wall), grown);
-    expect(r2.flags.some((f) => f.kind === "spike")).toBe(false);
+    expect(kinds(grid(wall), grown, { cleared: 0 })).not.toContain("spike");
   });
   it("flags a new 2-wide gap", () => {
-    const r = reviewPlacement(emptyBoard(), grid(Array(3).fill("####..####")));
-    expect(r.flags).toContainEqual({ kind: "two-wide", x: 4 });
-    expect(r.band).toBe("inaccuracy");
+    expect(stackFaults(emptyBoard(), grid(Array(3).fill("####..####")), { cleared: 0 })).toEqual([
+      { kind: "two-wide", cost: 2 },
+    ]);
   });
   it("flags two I-only wells", () => {
-    const r = reviewPlacement(emptyBoard(), grid(Array(4).fill("#.#####.##")));
-    expect(r.flags).toContainEqual({ kind: "i-dependency", count: 2 });
+    const after = grid(Array(4).fill("#.#####.##"));
+    expect(stackFaults(emptyBoard(), after, { cleared: 0 })).toContainEqual({ kind: "i-dependency", cost: 1 });
   });
   it("penalises only the increase in I-only wells", () => {
     const two = Array(3).fill("#.#####.##");
     const three = Array(3).fill("#.###.#.##");
-    const up = reviewPlacement(grid(two), grid(three));
-    expect(up.flags).toContainEqual({ kind: "i-dependency", count: 3 });
-    expect(up.penalty).toBe(1);
-    const same = reviewPlacement(grid(two), grid(two));
-    expect(same.flags.some((f) => f.kind === "i-dependency")).toBe(false);
+    expect(stackFaults(grid(two), grid(three), { cleared: 0 })).toEqual([{ kind: "i-dependency", cost: 1 }]);
+    expect(kinds(grid(two), grid(two), { cleared: 0 })).not.toContain("i-dependency");
   });
   it("does not flag height raised below the danger line or beside a tall column", () => {
     const tall = Array(15).fill("#.........");
-    const r = reviewPlacement(
-      grid(tall),
-      grid(["..#......."].concat(tall.slice(1))),
-    );
-    expect(r.flags.some((f) => f.kind === "high")).toBe(false);
-    const lone = reviewPlacement(grid(tall), grid(["#........."].concat(tall)));
-    expect(lone.flags.some((f) => f.kind === "high")).toBe(true);
+    const beside = grid(["..#......."].concat(tall.slice(1)));
+    expect(kinds(grid(tall), beside, { cleared: 0 })).not.toContain("high");
+    expect(kinds(grid(tall), grid(["#........."].concat(tall)), { cleared: 0 })).toContain("high");
   });
   it("flags tall stacks", () => {
-    const r = reviewPlacement(emptyBoard(), grid(Array(14).fill("#.........")));
-    expect(r.flags).toContainEqual({ kind: "high", height: 14 });
+    const at = (height: number) => kinds(emptyBoard(), grid(Array(height).fill("#.........")), { cleared: 0 });
+    expect(at(14)).toContain("high");
+    expect(at(13)).not.toContain("high");
   });
   it("flags a lost TSD slot unless a T-spin cleared lines", () => {
     const before = grid(tsd);
     const after = grid(["..#.......", "##.#.#####", "###.######"]);
-    expect(reviewPlacement(before, after).flags).toContainEqual({
-      kind: "lost-tsd",
-    });
-    const spun = reviewPlacement(before, after, { cleared: 2, spin: true });
-    expect(spun.flags.some((f) => f.kind === "lost-tsd")).toBe(false);
+    expect(stackFaults(before, after, { cleared: 0 })).toContainEqual({ kind: "lost-tsd", cost: 2 });
+    expect(kinds(before, after, { cleared: 2, spin: true })).not.toContain("lost-tsd");
   });
 });
 
@@ -290,27 +247,8 @@ describe("T-spin double and quad detection", () => {
   });
 });
 
-describe("bands", () => {
-  it("maps penalties to bands", () => {
-    expect(bandForPenalty(0, true)).toBe("best");
-    expect(bandForPenalty(0, false)).toBe("good");
-    expect(bandForPenalty(1)).toBe("inaccuracy");
-    expect(bandForPenalty(2)).toBe("inaccuracy");
-    expect(bandForPenalty(3)).toBe("mistake");
-    expect(bandForPenalty(4)).toBe("mistake");
-    expect(bandForPenalty(5)).toBe("blunder");
-    expect(bandForPenalty(12)).toBe("blunder");
-  });
-  it("rates a quiet placement good and a TSD-keeping one best", () => {
-    const quiet = reviewPlacement(emptyBoard(), grid(["#........."]));
-    expect(quiet.band).toBe("good");
-    const board = grid(tsd);
-    expect(reviewPlacement(board, board).band).toBe("best");
-  });
-});
-
 describe("performance", () => {
-  it("reviews 400 placements on messy boards within the 2 ms budget", { tags: "speed" }, () => {
+  it("weighs 400 placements on messy boards within the 2 ms budget", { tags: "speed" }, () => {
     let seed = 7;
     const rnd = () =>
       (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -328,14 +266,14 @@ describe("performance", () => {
     expect(findTsdSlots(after)).toHaveLength(0);
     const messy = grid(rows);
     // Warm up the JIT so the budget measures steady-state cost.
-    for (let i = 0; i < 20; i++) reviewPlacement(before, after);
+    for (let i = 0; i < 20; i++) stackPenalty(before, after, { cleared: 0 });
     const ms = bestBatchMs(() => {
       for (let i = 0; i < 200; i++) {
-        reviewPlacement(before, after);
-        reviewPlacement(messy, messy);
+        stackPenalty(before, after, { cleared: 0 });
+        stackPenalty(messy, messy, { cleared: 0 });
       }
     });
-    // 400 reviews at the 2 ms per-placement budget.
+    // 400 of them at the 2 ms per-placement budget.
     expect(ms).toBeLessThan(800);
   });
   it("stays in budget with a persistent roof just below the search cutoff", { tags: "speed" }, () => {
@@ -347,9 +285,9 @@ describe("performance", () => {
       ...post.slice(0, 10),
       ...post.slice(10).map((r) => r.slice(0, 9) + "#"),
     ]);
-    for (let i = 0; i < 20; i++) reviewPlacement(before, after);
+    for (let i = 0; i < 20; i++) stackPenalty(before, after, { cleared: 0 });
     const ms = bestBatchMs(() => {
-      for (let i = 0; i < 200; i++) reviewPlacement(before, after);
+      for (let i = 0; i < 200; i++) stackPenalty(before, after, { cleared: 0 });
     });
     expect(ms).toBeLessThan(400);
   });
@@ -361,9 +299,9 @@ describe("performance", () => {
       ]);
     const before = tall(["#........."]);
     const after = tall(["#.........", "###.......", "#........."]);
-    for (let i = 0; i < 20; i++) reviewPlacement(before, after);
+    for (let i = 0; i < 20; i++) stackPenalty(before, after, { cleared: 0 });
     const ms = bestBatchMs(() => {
-      for (let i = 0; i < 200; i++) reviewPlacement(before, after);
+      for (let i = 0; i < 200; i++) stackPenalty(before, after, { cleared: 0 });
     });
     expect(ms).toBeLessThan(400);
   });
@@ -390,36 +328,25 @@ describe("donation cover", () => {
     "#########.",
     "#########.",
   ]);
-  it("credits a cover that a reachable T-spin clears", () => {
-    const r = reviewPlacement(before, grid(kaidan));
-    expect(r.donation).toBeGreaterThan(0);
-    expect(r.flags.some((f) => f.kind === "hole" || f.kind === "overhang")).toBe(false);
-    expect(["best", "good"]).toContain(r.band);
+  it("makes no hole of a cover that a reachable T-spin clears", () => {
+    expect(newCovers(before, grid(kaidan), 0)).toEqual({ sealed: 0, overhang: 0, spinCols: new Set() });
+    expect(stackPenalty(before, grid(kaidan), { cleared: 0 })).toBe(0);
   });
-  it("counts an older cover whose last entrance this placement closes", () => {
+  it("nor of an older cover whose last entrance this placement closes", () => {
     const stack = ["#########.", "#########.", "#########."];
-    const r = reviewPlacement(
-      grid(["......#...", "######...#", "#######...", ...stack, "#########."]),
-      grid(kaidan),
-      { cleared: 0 },
-    );
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(false);
-    expect(r.donation).toBeGreaterThan(0);
+    const roofed = grid(["......#...", "######...#", "#######...", ...stack, "#########."]);
+    expect(analyzeBoard(roofed).holes).toBeGreaterThan(0);
+    expect(newHoles(roofed, grid(kaidan), 0)).toBe(0);
   });
   it("still flags a sealed hole when no spin clears the cover", () => {
     const well = ["#########.", "#########.", "#########."];
-    const r = reviewPlacement(
-      grid(well),
-      grid(["........##", "........##", ...well]),
-    );
-    expect(r.donation).toBe(0);
-    expect(r.flags.some((f) => f.kind === "hole")).toBe(true);
+    expect(newHoles(grid(well), grid(["........##", "........##", ...well]), 0)).toBeGreaterThan(0);
   });
-  it("reviews a donation in under 2 ms", { tags: "speed" }, () => {
+  it("weighs a donation in under 2 ms", { tags: "speed" }, () => {
     const after = grid(kaidan);
-    for (let i = 0; i < 20; i++) reviewPlacement(before, after);
+    for (let i = 0; i < 20; i++) stackPenalty(before, after, { cleared: 0 });
     const ms = bestBatchMs(() => {
-      for (let i = 0; i < 100; i++) reviewPlacement(before, after);
+      for (let i = 0; i < 100; i++) stackPenalty(before, after, { cleared: 0 });
     });
     expect(ms / 100).toBeLessThan(2);
   });
