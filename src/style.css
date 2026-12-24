@@ -1296,6 +1296,13 @@ kbd {
 .trend-chart svg { width: 100%; height: auto; display: block; }
 .trend-table table, .handling-table { border-collapse: collapse; margin-top: 8px; font-size: 12px; }
 .trend-table th, .trend-table td, .handling-table th, .handling-table td { padding: 4px 12px 4px 0; text-align: left; font-weight: 400; }
+.leak-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 14px; max-width: 560px; }
+.leak-bars { display: grid; gap: 2px; margin-top: 6px; }
+.leak-now, .leak-before { display: block; height: 6px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.leak-before { background: var(--muted); }
+.leak-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.leak-key span { width: 14px; }
+.leak-key .leak-before { margin-left: 10px; }
 .handling-table .pick { color: var(--accent); }
 .handling-wizard { display: grid; gap: 16px; max-width: 560px; }
 .handling-reco { margin: 0; color: var(--accent); }
