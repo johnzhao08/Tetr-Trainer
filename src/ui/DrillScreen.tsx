@@ -12,6 +12,7 @@ import { levelFor, playsAtPace } from "../core/skills";
 import type { Start } from "../core/skills";
 import { createRun, finishRun } from "../core/drillRun";
 import { saveCoachMoment } from "../core/coachMoment";
+import { drillReview } from "../core/coachHistory";
 import { coachable } from "../core/coachSummary";
 import type { MomentResult } from "../core/harvest";
 import type { Outcome } from "../core/drillRun";
@@ -26,7 +27,7 @@ import { DrillIntro } from "./DrillIntro";
 import { DrillResults } from "./DrillResults";
 import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
-import { readProgress, storage } from "./progressStorage";
+import { readProgress, storage, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { useBestMove } from "./useBestMove";
 import { useBotPlanner } from "./useBotPlanner";
@@ -179,6 +180,7 @@ function DrillRun({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const runId = useRef<string | null>(null);
+  const retried = useRef(false);
   const status = session.status;
   const playing = status === "playing";
 
@@ -193,6 +195,15 @@ function DrillRun({
     setOutcome(finishRun(storage(), run, runId.current, Date.now()));
   }, [playing, run]);
 
+  // Save what the coach found once all is read. After "Retry from here" the
+  // coach has given away the answers, so only the first try counts.
+  const read = !playing && coach.report.done === coach.report.total;
+  useEffect(() => {
+    if (!read || retried.current || !runId.current) return;
+    const review = drillReview(run, runId.current, Date.now());
+    if (review) writeReview(runId.current, review);
+  }, [read, run]);
+
   // Buttons ignore game keys, so hand focus back to the board.
   useEffect(() => {
     if (playing && !settingsOpen) board.current?.focus();
@@ -203,6 +214,7 @@ function DrillRun({
   };
   const retryFrom = (index: number) => {
     run.retryFrom(index);
+    retried.current = true;
     setOutcome(null);
     refresh();
   };
