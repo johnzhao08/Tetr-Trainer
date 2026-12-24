@@ -162,22 +162,29 @@ export function readReplay(source: string): ReplayFile | { error: string } {
   return { mode, playedAt, players: played };
 }
 
-/** Rules every game needs, with what TETR.IO uses when a file leaves one out. */
+/** Every rule the replay engine is told. A file that leaves one out means the same, but for `LEFT_OUT`. */
 const BASE_RULES = {
   bagtype: "7-bag", kickset: "SRS+", boardwidth: 10, boardheight: 20,
   usebombs: false, display_hold: true, infinite_hold: false, nextcount: 5, allow180: true,
+  g: 0.02, gincrease: 0, gmargin: 0, locktime: 30, lockresets: 15, infinite_movement: false,
+  gravitymay20g: true, allow_harddrop: true, clutch: true,
   garbagecap: 8, garbagecapmax: 40, garbagecapincrease: 0, garbageabsolutecap: 0, garbagespeed: 20,
   garbagemultiplier: 1, garbageincrease: 0.008, garbagemargin: 10800,
 };
-/** Rules that decide what an attack is worth, so they only matter against others. */
-const ATTACK_RULES = {
+/** Rules of a match: how it speeds up, and what an attack is worth and does. */
+const MATCH_RULES = {
+  gincrease: 0.0035, gmargin: 7200, passthrough: "zero", allclears: true,
+  messiness_change: 1, messiness_nosame: false, messiness_timeout: 0, messiness_inner: 0, messiness_center: false,
   b2bcharging: true, spinbonuses: "all-mini+", combotable: "multiplier",
   allclear_garbage: 5, garbageholesize: 1, garbagetargetbonus: "none",
   allclear_b2b: 1, b2bcharge_base: 3, b2bcharge_at: 4, openerphase: 14,
   garbagespecialbonus: true, garbageblocking: "combo blocking", roundmode: "down",
 };
-/** Left out of a file, these are not what the league uses. */
-const OFF_BY_DEFAULT = ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"];
+/** What it means when one of these is not in the file. */
+const LEFT_OUT: Record<string, unknown> = {
+  b2bcharging: false, allclear_garbage: 0, allclear_b2b: 0, openerphase: 0, garbagespecialbonus: false,
+  gincrease: 0, gmargin: 0,
+};
 
 /** Why the coach cannot judge a game, or null when it can. */
 export function playable({ options, opponents }: ReplayGame, mode: string): string | null {
@@ -185,9 +192,9 @@ export function playable({ options, opponents }: ReplayGame, mode: string): stri
     return "Quick Play cannot be replayed yet. Use a TETRA LEAGUE match or a 40 lines run.";
   if (options.levels === true || options.masterlevels === true || mode === "blitz")
     return "Blitz cannot be replayed yet, because its gravity follows levels. Use a TETRA LEAGUE match or a 40 lines run.";
-  const rules = { ...BASE_RULES, ...(opponents.length && ATTACK_RULES) };
+  const rules = { ...BASE_RULES, ...(opponents.length && MATCH_RULES) };
   const differs = Object.entries(rules).some(
-    ([rule, value]) => (options[rule] ?? (OFF_BY_DEFAULT.includes(rule) ? undefined : value)) !== value,
+    ([rule, value]) => (options[rule] ?? LEFT_OUT[rule] ?? value) !== value,
   );
   return differs
     ? "This was played with other rules than TETRA LEAGUE has now, and the coach only knows those."

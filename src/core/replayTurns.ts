@@ -162,8 +162,9 @@ function confirmations(events: readonly ReplayEvent[]) {
   const at = new Map<string, number>();
   for (const { frame, type, data } of events) {
     if (type !== "ige") continue;
-    const ige = data as { type?: string; data?: { gameid?: unknown; iid?: unknown } };
-    if (ige.type === "interaction_confirm") at.set(packetId(ige.data?.gameid, ige.data?.iid), frame);
+    const { type: step, data: packet } = data as { type?: string; data?: Record<string, unknown> };
+    if (step === "interaction_confirm" && packet?.type === "garbage")
+      at.set(packetId(packet.gameid, packet.iid), frame);
   }
   return at;
 }

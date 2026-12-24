@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cells, lock, TYPES } from "../src/core/board";
 import type { Board } from "../src/core/board";
-import { readReplay } from "../src/core/replayFile";
+import { playable, readReplay } from "../src/core/replayFile";
 import type { ReplayGame } from "../src/core/replayFile";
 import { playGame } from "../src/core/replayTurns";
 import type { PlayedGame } from "../src/core/replayTurns";
@@ -121,6 +121,26 @@ describe("playing a replay", () => {
     expect(unconfirmed).toBeLessThan(5);
   });
 
+  it("only plays with rules that were checked first", () => {
+    // Not rules of the board: who plays, how, and where the run ends.
+    const free = [
+      "seed", "handling", "objective_type", "objective_count", "no_szo", "stride", "can_retry", "can_undo",
+      // Does nothing while the cap does not grow.
+      "garbagecapmargin",
+    ];
+    const reads = (game: ReplayGame, act: (watched: ReplayGame) => unknown) => {
+      const names = new Set<string>();
+      const get = (options: ReplayGame["options"], name: string) => (names.add(name), options[name]);
+      act({ ...game, options: new Proxy(game.options, { get: get as ProxyHandler<ReplayGame["options"]>["get"] }) });
+      return names;
+    };
+    const [{ game }] = rounds;
+    const checked = reads(game, (g) => playable(g, match.mode));
+    const used = [...reads(game, (g) => playGame(g, match))];
+    expect(used.length).toBeGreaterThan(checked.size);
+    expect(used.filter((name) => !checked.has(name) && !free.includes(name))).toEqual([]);
+  });
+
   it("knows the rules of the mode", () => {
     const [{ view }] = rounds[0].played.turns;
     expect(view).toMatchObject({ openerPhase: 14, garbageCap: 8, canHold: true, pieces: 0, b2b: -1, combo: -1 });
@@ -159,6 +179,20 @@ describe("playing a replay", () => {
     expect(playGame(off, match)).toEqual({ error: expect.stringMatching(/replayed exactly/) });
     // Nothing to compare with: it cannot be trusted either.
     expect(playGame({ ...game, stats: null }, match)).toHaveProperty("error");
+  });
+
+  it("takes no other confirmation for that of garbage", () => {
+    const { game, played } = rounds[1];
+    const sent = game.events.findIndex(({ type, data }) => type === "ige" && (data as { type: string }).type === "interaction");
+    const { data } = game.events[sent].data as { data: object };
+    const odd = {
+      frame: game.events[sent].frame,
+      type: "ige",
+      data: { type: "interaction_confirm", data: { ...data, type: "other" } },
+    };
+    // After the real one, or it would be overwritten anyway.
+    const events = [...game.events, { ...odd, frame: game.events.at(-1)!.frame }];
+    expect(play({ ...game, events }).turns.map((t) => t.view.incoming)).toEqual(played.turns.map((t) => t.view.incoming));
   });
 
   it("does not throw on events that make no sense", () => {

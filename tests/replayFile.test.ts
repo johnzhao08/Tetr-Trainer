@@ -154,6 +154,7 @@ describe("which games the coach can judge", () => {
       { bagtype: "14-bag" }, { boardwidth: 6 }, { boardheight: 24 }, { usebombs: true },
       { kickset: "SRS" }, { display_hold: false }, { infinite_hold: true }, { nextcount: 3 }, { allow180: false },
       { garbagecap: 4 }, { garbagecapmax: 1 }, { garbagecapincrease: 1 }, { garbageabsolutecap: 4 },
+      { g: 20 }, { locktime: 5 }, { lockresets: 0 }, { gravitymay20g: false }, { allow_harddrop: false },
       { garbagespeed: 60 }, { garbagemultiplier: 2 }, { garbageincrease: 0.1 }, { garbagemargin: 0 },
     ];
     for (const rule of other) {
@@ -164,13 +165,14 @@ describe("which games the coach can judge", () => {
     const attack = [
       { b2bcharging: false }, { spinbonuses: "T-spins" }, { combotable: "none" }, { allclear_garbage: 10 },
       { garbageholesize: 2 }, { openerphase: 0 }, { b2bcharge_base: 0 }, { allclear_b2b: 0 },
+      { allclears: false }, { passthrough: "full" }, { clutch: false }, { gincrease: 1 }, { messiness_change: 0 },
       { garbagespecialbonus: false }, { roundmode: "rng" }, { garbageblocking: "none" },
     ];
     for (const rule of attack)
       expect(options(MATCH, rule), JSON.stringify(rule)).toMatch(/other rules/);
     expect(options(SOLO, { b2bcharging: false })).toBeNull();
     // Left out, these are not what the league uses.
-    for (const rule of ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus"])
+    for (const rule of ["b2bcharging", "allclear_garbage", "allclear_b2b", "openerphase", "garbagespecialbonus", "gincrease"])
       expect(options(MATCH, { [rule]: undefined }), rule).toMatch(/other rules/);
   });
 });
