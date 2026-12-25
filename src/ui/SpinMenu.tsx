@@ -3,8 +3,8 @@ import { boardRows } from "../core/drillView";
 import { boardFromRows } from "../core/position";
 import { best } from "../core/progress";
 import type { Progress } from "../core/progress";
-import { RUSH_ID, RUSH_MISSES, RUSH_MS, TIERS, tierStatus } from "../core/spinVision";
-import type { TierStatus } from "../core/spinVision";
+import { isDonation, RUSH_ID, RUSH_MISSES, RUSH_MS, TIERS, tierStatus } from "../core/spinVision";
+import type { Tier, TierStatus } from "../core/spinVision";
 import { MiniBoard } from "./MiniBoard";
 
 export function statusText({ tries, solved, passed }: TierStatus): string {
@@ -27,6 +27,18 @@ export function SpinMenu({
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
+  const grid = (tiers: readonly Tier[]) => (
+    <div className="module-grid">
+      {tiers.map((tier) => (
+        <button key={tier.id} className="module-card" onClick={() => onTier(tier.id)}>
+          <MiniBoard rows={boardRows(boardFromRows(tier.puzzles[0].position.rows))} />
+          <strong>{tier.title}</strong>
+          <span>{tier.description}</span>
+          <span>{statusText(tierStatus(progress, tier.id))}</span>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <main className="home-layout">
       <section className="level-section" aria-labelledby="spin-rush">
@@ -51,16 +63,17 @@ export function SpinMenu({
           <h2 id="spin-tiers">Calm practice</h2>
           <p>No clock. A tier is passed at 8 of the last 10 on the first try.</p>
         </div>
-        <div className="module-grid">
-          {TIERS.map((tier) => (
-            <button key={tier.id} className="module-card" onClick={() => onTier(tier.id)}>
-              <MiniBoard rows={boardRows(boardFromRows(tier.puzzles[0].position.rows))} />
-              <strong>{tier.title}</strong>
-              <span>{tier.description}</span>
-              <span>{statusText(tierStatus(progress, tier.id))}</span>
-            </button>
-          ))}
+        {grid(TIERS.filter((t) => !isDonation(t)))}
+      </section>
+      <section className="level-section" aria-labelledby="spin-donations">
+        <div className="level-heading">
+          <h2 id="spin-donations">Donations</h2>
+          <p>
+            Cover an open column with your own piece for a moment. The T-spin clears the whole cover, so the
+            column is open again.
+          </p>
         </div>
+        {grid(TIERS.filter(isDonation))}
       </section>
     </main>
   );

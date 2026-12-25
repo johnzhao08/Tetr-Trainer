@@ -117,7 +117,9 @@ export function skillsFor(rank: Rank): Skill[] {
     skill("vision", "Spin vision", "See T-spins and other spins before you place.",
       tierLevel("First spins", ["hand", "setup-1"]),
       tierLevel("Harder spins", ["setup-2", "triple", "all-spin-1"]),
-      inMatch("wastedT", n.wastedT)),
+      inMatch("wastedT", n.wastedT),
+      // Saved passes go by the place in this list, so a new level comes last.
+      tierLevel("Donations", ["donate-flat", "donate-upright", "donate-jl", "donate-mixed"])),
     skill("dig", "Dig and send back", "Clear garbage and attack with the same pieces.",
       ...drilled("match-dig", "vsPro", 1.5, 1.25), inMatch("digPerPiece", n.digPerPiece)),
     skill("repair", "Fix a bad stack", "Open covered holes and get back to a clean board.",

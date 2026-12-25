@@ -41,7 +41,7 @@ describe("skills", () => {
       const sprints = rank === "X" || rank === "X+" ? 1 : 2;
       const [time] = list.find((s) => s.id === "sprint")!.levels;
       expect(time.title).toBe(rank === "X+" ? "X+ rank time" : `Toward ${nextRank(rank)} rank`);
-      expect(list.map((s) => s.levels.length)).toEqual([3, 3, 3, 3, 3, 3, sprints, 2]);
+      expect(list.map((s) => s.levels.length)).toEqual([3, 4, 3, 3, 3, 3, sprints, 2]);
     }
   });
   it("aims D and C at B, the lowest rank with match numbers", () => {
@@ -51,6 +51,13 @@ describe("skills", () => {
       expect(gates(skill("survive", rank).levels[1])[0]).toMatchObject({ target: n.answer7, minPps: 0.96 });
       expect(skill("sprint", rank).levels.map((l) => l.title)).toEqual(["Toward B rank", "Toward S rank"]);
     }
+  });
+  it("asks for donations last, so that saved passes of Spin vision keep their places", () => {
+    expect(skill("vision").levels.map((l) => l.title)).toEqual(["First spins", "Harder spins", "In a match", "Donations"]);
+    expect(skill("vision").levels[3]).toMatchObject({
+      start: { kind: "spin", tier: "donate-flat" },
+      tiers: ["donate-flat", "donate-upright", "donate-jl", "donate-mixed"],
+    });
   });
   it("never repeats a goal within a skill", () => {
     for (const s of ranks.flatMap(skillsFor))
@@ -106,6 +113,7 @@ describe("skills", () => {
     'Pass "In your hand" and "One setup piece": solve 8 of your last 10 on the first try',
     'Pass "Two setup pieces", "T-spin triples" and "All-spin in hand": solve 8 of your last 10 on the first try',
     `Waste at most ${n.t} of your T pieces, averaged over your last 3 full matches. Matches with nothing to measure are left out`,
+    'Pass "Donation: flat S or Z", "Donation: upright S or Z", "Donation: J or L" and "Donation: any cover": solve 8 of your last 10 on the first try',
     ...shared(n.pps),
     `Clear at least ${n.dig} garbage lines per piece, averaged over your last 3 full matches. Matches with nothing to measure are left out`,
     ...shared(n.pps),

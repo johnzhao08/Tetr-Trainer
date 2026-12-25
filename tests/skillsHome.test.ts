@@ -29,7 +29,7 @@ const flat1 = (p: Progress) => times(3, p, "flat-stack", clean);
 function everything() {
   let p = flat1(emptyProgress());
   p = times(3, p, "flat-pace", { ...clean, pps: 1.2 });
-  for (const t of ["hand", "setup-1", "setup-2", "triple", "all-spin-1"])
+  for (const t of ["hand", "setup-1", "setup-2", "triple", "all-spin-1", "donate-flat", "donate-upright", "donate-jl", "donate-mixed"])
     p = times(10, p, `spin:${t}`, { accuracy: 1 });
   p = times(5, p, "match-dig", { vsPro: 1, pps: 1.2 });
   p = times(5, p, "match-repair", { vsPro: 1, pps: 1.2 });
