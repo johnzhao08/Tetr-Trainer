@@ -11,7 +11,7 @@ import {
   situationOf,
 } from "./evaluate";
 import type { Weights } from "./evaluate";
-import { hashBoard, hashOn, lockFast, stackHeight, toFast } from "./fastBoard";
+import { hashBoard, hashOn, lockFast, sameBoard, stackHeight, toFast } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
 import type { Move } from "./fastMoves";
@@ -189,32 +189,31 @@ type Landing = Move & {
  * searches the same state more than once.
  */
 type Memory = {
-  weights: Weights;
-  situation: number[];
   flat: Float64Array;
-  landings: Map<number, Landing[]>;
+  landings: Map<number, { board: FastBoard; type: Tetromino; rise: number; all: Landing[] }>;
 };
 const memories = new WeakMap<SearchState, Memory>();
 
 function memoryOf(state: SearchState, weights: Weights): Memory {
   // Judged once from the root, so every line of a search shares one scale.
-  const situation = situationOf(state);
+  const flat = compileWeights(weights, situationOf(state));
   const known = memories.get(state);
-  if (known?.weights === weights && known.situation.every((on, i) => on === situation[i])) return known;
-  const flat = compileWeights(weights, situation);
-  const memory = { weights, situation, flat, landings: new Map<number, Landing[]>() };
+  if (known?.flat.every((weight, i) => weight === flat[i])) return known;
+  const memory: Memory = { flat, landings: new Map() };
   memories.set(state, memory);
   return memory;
 }
 
 function landingsOf({ landings }: Memory, node: Node, type: Tetromino): Landing[] {
-  const key = hashOn(node.hash, [type.charCodeAt(0), node.rise]);
-  let known = landings.get(key);
-  if (!known) {
-    known = fastMoves(boardOf(node), type, node.rise).map(({ piece, spin }) => ({ piece, spin, after: null, asked: -1, worth: 0 }));
-    landings.set(key, known);
-  }
-  return known;
+  const { rise } = node;
+  const board = boardOf(node);
+  const key = hashOn(node.hash, [type.charCodeAt(0), rise]);
+  const known = landings.get(key);
+  // Two boards can have one hash, and a piece must never land on the wrong one.
+  if (known && known.type === type && known.rise === rise && sameBoard(known.board, board)) return known.all;
+  const all = fastMoves(board, type, rise).map(({ piece, spin }) => ({ piece, spin, after: null, asked: -1, worth: 0 }));
+  landings.set(key, { board, type, rise, all });
+  return all;
 }
 
 /** Built when first needed: of the tens of thousands of nodes few are searched further. */
@@ -474,7 +473,7 @@ function place(
   const dead = top > HEIGHT || !enters;
   const pending = incoming.reduce((sum, entry) => sum + entry.lines, 0);
   // All that its worth depends on besides the board, as one number.
-  const seen = ((rise * 4096 + pending) * 4096 + result.b2b + 1) * 8 + TYPES.indexOf(choice.hold!) + 1;
+  const seen = ((pending * 1024 + rise) * 4096 + result.b2b + 1) * 8 + TYPES.indexOf(choice.hold!) + 1;
   if (landing.asked !== seen) {
     if (!fresh) look();
     landing.worth = boardScore(weights, scratch, rise, choice.hold, result.b2b, pending);

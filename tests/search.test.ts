@@ -3,7 +3,7 @@ import { cells, collides, lock, spawn, TYPES } from "../src/core/board";
 import type { Piece, Tetromino } from "../src/core/board";
 import { DEFAULT_WEIGHTS } from "../src/core/evaluate";
 import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
-import { toFast } from "../src/core/fastBoard";
+import { hashBoard, toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { Game } from "../src/core/game";
 import { defaultOptions, FLAT_RAMP, pendingLines } from "../src/core/incoming";
@@ -520,6 +520,25 @@ it("gives a state it has searched before the same lines as a new one", () => {
       same();
     }
   }
+});
+
+it("does not take a board or weights for others that look the same", () => {
+  const s = state([], { current: "I" });
+  const weights = structuredClone(DEFAULT_WEIGHTS);
+  const same = () => expect(searchLines(s, { depth: 1, weights })).toEqual(searchLines(structuredClone(s), { depth: 1, weights: structuredClone(weights) }));
+  // Two boards with one hash.
+  const twins = [[571, 518, 780, 496, 1002, 490], [460, 122, 231, 908, 1002, 490]].map((rows) => {
+    const board = toFast(boardFromRows([]));
+    board.rows.set(rows);
+    return board;
+  });
+  expect(hashBoard(twins[0])).toBe(hashBoard(twins[1]));
+  for (const board of twins) {
+    s.board = board;
+    same();
+  }
+  weights.base.height += 100;
+  same();
 });
 
 it("yields no lines on a blocked spawn", () => {

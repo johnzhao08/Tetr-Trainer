@@ -76,6 +76,11 @@ export function columnHeights(board: FastBoard): number[] {
   return heights;
 }
 
+export function sameBoard(a: FastBoard, b: FastBoard) {
+  for (let y = 0; y < HEIGHT; y++) if (a.rows[y] !== b.rows[y] || a.garbage[y] !== b.garbage[y]) return false;
+  return true;
+}
+
 /** Adds `values` to a safe-integer hash. */
 export function hashOn(hash: number, values: readonly number[]): number {
   let a = Math.floor(hash / 0x200000);
