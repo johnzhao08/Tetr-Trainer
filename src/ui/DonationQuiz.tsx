@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { COVER_CASES, figures, JUDGE_ID, judgeRecord, reasons } from "../core/donationQuiz";
 import type { CoverCase } from "../core/donationQuiz";
-import { boardRows } from "../core/drillView";
+import { boardRows, rowsInWords } from "../core/drillView";
 import { boardFromRows } from "../core/position";
 import { recordSession } from "../core/progress";
 import { loadSeen, markSeen, nextPuzzle, saveSeen, TIER_PASS, TIER_TRIES, tierStatus } from "../core/spinVision";
@@ -36,9 +36,10 @@ export function DonationQuiz({
   const [saved, setSaved] = useState(true);
   const shownAt = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const result = useRef<HTMLHeadingElement>(null);
   const answered = answer !== null;
   const { position, moves: [cover], good, column } = current;
-  const board = boardFromRows(position.rows);
+  const rows = boardRows(boardFromRows(position.rows), cover.piece);
 
   useEffect(() => {
     shownAt.current = performance.now();
@@ -47,6 +48,11 @@ export function DonationQuiz({
     const s = storage();
     if (s) saveSeen(s, markSeen(loadSeen(s), current.id));
   }, [current]);
+
+  // The button that was pressed is off now. The answer takes the focus, so it is read out too.
+  useEffect(() => {
+    if (answered) result.current?.focus();
+  }, [answered]);
 
   const choose = (says: boolean) => {
     if (answered) return;
@@ -88,8 +94,8 @@ export function DonationQuiz({
             <div className="next-piece"><PiecePreview type={position.hold ?? null} /></div>
           </div>
           <MiniBoard
-            rows={boardRows(board, cover.piece)}
-            label={`The board, with the ${type} outlined over column ${column + 1}`}
+            rows={rows}
+            label={`The board, with the ${type} outlined over column ${column + 1}. ${rowsInWords(rows)}`}
             className="mini-board decision-grid"
           />
           <div className="next-slot">
@@ -113,15 +119,15 @@ export function DonationQuiz({
           </button>
         </div>
         {answered && (
-          <section className="decision-result" aria-live="polite">
-            <h3 className={answer === good ? "right" : "wrong"}>
+          <section className="decision-result" aria-labelledby="cover-answer">
+            <h3 id="cover-answer" ref={result} tabIndex={-1} className={answer === good ? "right" : "wrong"}>
               {answer === good ? "Right" : "No"}: {good ? "a good donation" : "a bad cover"}
             </h3>
             {reasons(current).map((text) => <p key={text}>{text}</p>)}
             <div className="opener-steps">
               {figures(current).map(({ rows, caption }) => (
                 <figure key={caption}>
-                  <MiniBoard rows={rows} label={caption} />
+                  <MiniBoard rows={rows} label={`${caption}. ${rowsInWords(rows)}`} />
                   <figcaption>{caption}</figcaption>
                 </figure>
               ))}

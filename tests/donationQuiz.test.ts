@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cells, collides, HEIGHT, lock } from "../src/core/board";
 import { donationOf } from "../src/core/donation";
+import { rowsInWords } from "../src/core/drillView";
 import { COVER_CASES, figures, JUDGE_ID, judgeRecord, reasons } from "../src/core/donationQuiz";
 import type { CoverCase } from "../src/core/donationQuiz";
 import { MATCH_PUZZLES } from "../src/core/matchPuzzles";
@@ -89,7 +90,7 @@ describe("the reasons", () => {
     expect(one("TIOLJZ", "S", true)).not.toMatch(/There is no T|away/);
     // Hold was empty: the first piece goes there and the second one covers.
     expect(one("TSOLJZ", null, true)).not.toMatch(/There is no T|away/);
-    expect(one("SIOLJT", "Z", false)).toBe("The T is still five pieces away. Until then nothing opens the column.");
+    expect(one("SIOLJT", "Z", false)).toBe("The T is still five pieces away. Until then no T-spin can open the column.");
   });
 });
 
@@ -105,6 +106,12 @@ describe("the pictures", () => {
   it("outlines the better move after a bad one", () => {
     for (const c of bad) expect(figures(c).map((f) => f.rows.join("").split("*").length - 1), c.id).toEqual([4]);
   });
+});
+
+it("puts a board in words, from the floor up", () => {
+  expect(rowsInWords(["..........", "S.**......", "SS**IIIIO.", "XXXX.XXXXX"])).toBe(
+    "Row 1: filled 1 to 4, 6 to 10. Row 2: filled 1 to 2, 5 to 9; outlined 3 to 4. Row 3: filled 1; outlined 3 to 4.",
+  );
 });
 
 describe("results", () => {
@@ -127,6 +134,7 @@ it("asks before it tells", () => {
   const html = renderToString(createElement(DonationQuiz, { onBack: () => {}, active: true })).replace(/<!-- -->/g, "");
   expect(html).toContain("Good donation");
   expect(html).toContain("Bad cover");
+  expect(html).toMatch(/outlined over column \d+\. Row 1: filled/);
   expect(html).not.toContain("In the match");
   expect(html).not.toContain("Better: ");
   expect(html).not.toContain("From a real");

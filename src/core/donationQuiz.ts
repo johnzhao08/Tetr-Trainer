@@ -80,7 +80,7 @@ function whyBad(c: CoverCase): string {
   const away = piecesToT(c);
   if (piece.type === "T") return "It uses up the T, and a T-spin is what has to open the column.";
   if (away === null) return "There is no T in hold or among the next five pieces, so no T-spin can open the column soon.";
-  if (away > 4) return `The T is still ${NUMBERS[away]} pieces away. Until then nothing opens the column.`;
+  if (away > 4) return `The T is still ${NUMBERS[away]} pieces away. Until then no T-spin can open the column.`;
   const rows = cells(piece).filter(([x]) => x === c.column).map(([, y]) => y);
   if (rows.length > 2)
     return `The cover is ${NUMBERS[rows.length]} rows high over the column, and a T-spin double clears only two.`;

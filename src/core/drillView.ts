@@ -133,3 +133,14 @@ export function boardRows(board: Board, landing?: Piece): string[] {
     );
   return rows;
 }
+
+/** The same rows in words, from the floor up, for who cannot see the board. */
+export function rowsInWords(rows: readonly string[]): string {
+  const spans = (row: string, cell: RegExp) =>
+    [...row.matchAll(cell)].map(({ index, 0: { length } }) =>
+      length > 1 ? `${index + 1} to ${index + length}` : `${index + 1}`).join(", ");
+  return [...rows].reverse().flatMap((row, i) => {
+    const parts = [["filled", spans(row, /[^.*]+/g)], ["outlined", spans(row, /\*+/g)]].filter(([, at]) => at);
+    return parts.length ? [`Row ${i + 1}: ${parts.map((part) => part.join(" ")).join("; ")}.`] : [];
+  }).join(" ");
+}
