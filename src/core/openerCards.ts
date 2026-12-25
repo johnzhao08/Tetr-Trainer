@@ -9,8 +9,9 @@
 // and that the pieces named can make the picture.
 //
 // The numbers come from the 5,591 starts in 300 real TETRA LEAGUE matches,
-// November and December 2026. A start counts for an opener when the pieces of
-// the first bag, one in hold at most, lie as in its diagram, mirrored or not.
+// November and December 2026. A start counts for an opener when `openerOf` in
+// openerNames.ts names it: the pieces of the first bag, one in hold at most, lie
+// as in one of its diagrams, mirrored or not.
 // Pieces and lines are middle values, and lines per bag averages.
 
 export type OpenerStep = {
@@ -49,7 +50,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "sdpc-c-spin",
     name: "SDPC C-Spin",
     also: "Also called SDPC Spin. Stickspin attacks in the same order. 54 of 100 who build this first bag go on with these three spins, 14 of 100 of all starts. No other three attacks are as common.",
-    share: [13.7, 24.1, 29.4],
+    share: [14.1, 24.4, 29.9],
     bags: [2, 4, 5, 7],
     steps: [
       {
@@ -87,7 +88,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "pco",
     name: "Perfect clear opener",
     also: "Also called PCO. It is built to empty the board with the 10th piece, but only 6 of 100 had done so by piece 11. The others stack on and go for T-spins.",
-    share: [3.7, 21.2, 16.2],
+    share: [3.8, 21.6, 16.5],
     bags: [0, 3, 5, 6],
     steps: [
       {
@@ -125,7 +126,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "tki",
     name: "TKI-3 and its relatives",
     also: "A T-spin double with the very first T. Relatives with the same plan are Reliable TSD, Trustworthy DT and Ajanba TSD.",
-    share: [2.8, 9.2, 11.3],
+    share: [2.8, 9.6, 11.7],
     bags: [3, 5, 4, 6],
     steps: [
       {
@@ -155,7 +156,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "lst",
     name: "LST stacking",
     also: "Started from a TKI with a flat top, as here. 65 of 100 who start like this make their first three attacks with T-spin doubles.",
-    share: [5.7, 9.7, 6.7],
+    share: [5.9, 9.9, 6.9],
     bags: [3, 4, 4, 5],
     steps: [
       {
@@ -188,7 +189,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "mountainous-2",
     name: "Mountainous Stacking 2",
     also: "A T-spin triple with the second T and a double right after it. The older Mountainous Stacking, or ITO Cannon, has the same outline.",
-    share: [1.5, 5.2, 5.5],
+    share: [1.6, 5.2, 5.5],
     bags: [0, 3, 9, 5],
     steps: [
       {
@@ -261,7 +262,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "stray-cannon",
     name: "Stray Cannon",
     also: "The plan of Mountainous Stacking 2 again. The second bag often ends in the very same shape.",
-    share: [1.6, 0.2, 2.5],
+    share: [1.7, 0.2, 2.5],
     bags: [0, 3, 8, 5],
     steps: [
       {
@@ -363,7 +364,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "dt-cannon",
     name: "DT Cannon",
     also: "Short for double triple cannon. Below U rank only SDPC is more common, and at X+ hardly anybody uses it.",
-    share: [6.1, 0.9, 0.2],
+    share: [6.2, 0.9, 0.2],
     bags: [0, 2, 8, 5],
     steps: [
       {

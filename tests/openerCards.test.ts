@@ -130,7 +130,7 @@ describe("the page", () => {
       expect(html).toContain(`id="${card.id}"`);
     }
     // From B to SS rank, at U and X, and at X+.
-    expect(table).toContain("<td>13.7%</td><td>24.1%</td><td>29.4%</td>");
+    expect(table).toContain("<td>14.1%</td><td>24.4%</td><td>29.9%</td>");
     // What is left is the last row, so each column adds up as it stands there.
     const shown = [...table.matchAll(/<td>([\d.]+)%<\/td>/g)].map((m) => Number(m[1]));
     expect(shown).toHaveLength(3 * (OPENER_CARDS.length + 1));

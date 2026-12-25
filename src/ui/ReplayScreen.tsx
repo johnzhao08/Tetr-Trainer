@@ -4,6 +4,7 @@ import { saveCoachMoment } from "../core/coachMoment";
 import { headline, plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
 import { findMoments } from "../core/hardMoments";
+import { OPENER_CARDS } from "../core/openerCards";
 import type { MomentResult } from "../core/harvest";
 import type { MatchReview, RoundReview } from "../core/matchReview";
 import { rankOf } from "../core/situations";
@@ -76,8 +77,16 @@ function MatchOverview({ match, picked, onPick }: Picking) {
   );
 }
 
-function PickedRound({ round, solo, name, id }: { round: RoundReview; solo: boolean; name: string; id: string }) {
-  if ("error" in round) return <p>{round.error}</p>;
+function PickedRound({ round, solo, name, id, theirs }: {
+  round: RoundReview;
+  solo: boolean;
+  name: string;
+  id: string;
+  /** The card of the opponent's opener, if it is one. */
+  theirs: string | null | undefined;
+}) {
+  const opener = theirs && <p>Their opener: {OPENER_CARDS.find((card) => card.id === theirs)!.name}.</p>;
+  if ("error" in round) return <><p>{round.error}</p>{opener}</>;
   const practise = (index: number): MomentResult => {
     const s = storage();
     const puzzleId = `c-${id}-${round.round}-${index}`;
@@ -86,6 +95,7 @@ function PickedRound({ round, solo, name, id }: { round: RoundReview; solo: bool
   return (
     <>
       <p>{speed(round, solo)}</p>
+      {opener}
       <CoachSummary coach={reportOf(round.log)} onPractise={practise} />
     </>
   );
@@ -131,7 +141,7 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
       <section className="level-section" aria-labelledby="picked-round">
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}
-        <PickedRound key={picked} round={round} solo={solo} name={name} id={replay.id} />
+        <PickedRound key={picked} round={round} solo={solo} name={name} id={replay.id} theirs={match.theirOpeners[picked]} />
       </section>
     </>
   );

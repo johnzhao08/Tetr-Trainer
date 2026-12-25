@@ -6,10 +6,11 @@ import type { CoachEntry } from "./coachLog";
 import { summarize } from "./coachSummary";
 import type { Totals } from "./coachSummary";
 import { EARLY_PIECES, foeOf, SOON_OVER } from "./foes";
-import type { Early, Foe } from "./foes";
+import type { Early, Foe, Openers } from "./foes";
+import { openerOf } from "./openerNames";
 import type { ReplayFile, ReplayGame, ReplayPlayer } from "./replayFile";
 import { playGame } from "./replayTurns";
-import type { PlayedGame } from "./replayTurns";
+import type { PlayedGame, ReplayTurn } from "./replayTurns";
 import { addPlay, playTotals } from "./situations";
 import type { PlayTotals } from "./situations";
 import type { Fact } from "./verdict";
@@ -45,14 +46,23 @@ function reviewRound(game: ReplayGame, file: ReplayFile): RoundReview {
   };
 }
 
-/** Plays the opponent's rounds again to see how each started; null when there is nothing to see. */
-function earlyOf(rounds: readonly RoundReview[], file: ReplayFile, player: ReplayPlayer): Early | null {
-  const early: Early = { attack: 0, rounds: 0, won: 0, lost: 0, unsure: 0 };
+type Turns = readonly ReplayTurn[] | null;
+
+/** The opponent's pieces in each of your rounds, played again; null where there is nothing to see. */
+function theirTurns(rounds: readonly RoundReview[], file: ReplayFile, player: ReplayPlayer): Turns[] {
   const { games } = file.players.find((p) => p !== player)!;
-  for (const mine of rounds) {
+  return rounds.map((mine) => {
     const game = games.find((g) => g.round + 1 === mine.round);
     const played = game && playGame(game, file);
-    const theirs = played && "turns" in played ? played.turns : null;
+    return played && "turns" in played ? played.turns : null;
+  });
+}
+
+/** How each of their rounds started; null when none could be seen. */
+function earlyOf(rounds: readonly RoundReview[], turns: readonly Turns[]): Early | null {
+  const early: Early = { attack: 0, rounds: 0, won: 0, lost: 0, unsure: 0 };
+  for (const [i, mine] of rounds.entries()) {
+    const theirs = turns[i];
     // A round that was over sooner says nothing of how they start.
     if (theirs && theirs.length >= EARLY_PIECES / 2) {
       early.rounds++;
@@ -64,6 +74,22 @@ function earlyOf(rounds: readonly RoundReview[], file: ReplayFile, player: Repla
     else if (pieces.length < 2) early.unsure++;
   }
   return early.rounds ? early : null;
+}
+
+/** A round with fewer pieces was over before the first bag was. */
+const BAG = 7;
+
+/** Your rounds against each opener they used; `ids` are those of the rounds. Null when no start could be seen. */
+function openersOf(rounds: readonly RoundReview[], turns: readonly Turns[], ids: readonly (string | null)[]): Openers | null {
+  const openers: Openers = { rounds: turns.filter((t) => t && t.length >= BAG).length, met: {} };
+  for (const [i, id] of ids.entries()) {
+    if (!id) continue;
+    const met = (openers.met[id] ??= { rounds: 0, won: 0, lost: 0 });
+    met.rounds++;
+    const { won } = rounds[i];
+    if (won !== null) met[won ? "won" : "lost"]++;
+  }
+  return openers.rounds ? openers : null;
 }
 
 /** Several rounds as one; a round counts by how many of its pieces were judged. */
@@ -88,12 +114,18 @@ export class MatchReview {
   readonly solo: boolean;
   /** Null when it was no match of two. */
   readonly foe: Foe | null;
+  /** The card of the opener they started each round with; null for another start. */
+  readonly theirOpeners: readonly (string | null)[] = [];
   constructor(file: ReplayFile, player: ReplayPlayer) {
     this.solo = file.solo;
     this.rounds = player.games.map((game) => reviewRound(game, file));
-    const foe = foeOf(file, player);
-    const early = foe && earlyOf(this.rounds, file, player);
-    this.foe = early ? { ...foe, early } : foe;
+    this.foe = foeOf(file, player);
+    if (!this.foe) return;
+    const turns = theirTurns(this.rounds, file, player);
+    this.theirOpeners = turns.map((t) => (t && t.length >= BAG ? openerOf(t) : null));
+    const early = earlyOf(this.rounds, turns);
+    const openers = openersOf(this.rounds, turns, this.theirOpeners);
+    this.foe = { ...this.foe, ...(early && { early }), ...(openers && { openers }) };
   }
   private logs = (rounds = this.rounds) => rounds.flatMap((r) => ("log" in r ? [r.log] : []));
 

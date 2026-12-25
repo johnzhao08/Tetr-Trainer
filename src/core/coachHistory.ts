@@ -5,8 +5,8 @@ import type { Totals } from "./coachSummary";
 import { FACT_LABELS } from "./coachText";
 import type { Rank } from "./curriculum";
 import type { DrillRun } from "./drillRun";
-import { digsALot, isKnown, isStartKnown, parseFoe, strikesEarly } from "./foes";
-import type { Foe } from "./foes";
+import { addMet, digsALot, isKnown, isStartKnown, parseFoe, strikesEarly } from "./foes";
+import type { Foe, Openers } from "./foes";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
 import type { ReplayFile } from "./replayFile";
@@ -224,6 +224,17 @@ export function againstEarly(history: CoachHistory, now: number, rank: Rank): Ea
   const starts = them.map((f) => f.early!);
   const unsure = starts.reduce((n, s) => n + s.unsure, 0);
   return { matches, them: { matches: them.length, ...sum(them) }, soon: { ...sum(starts), unsure }, others };
+}
+
+/** The openers of all opponents of the last 4 weeks, and your rounds against each. */
+export function openersMet(history: CoachHistory, now: number): Openers & { matches: number } {
+  const all = since(history, now, 28).flatMap(({ foe }) => (foe?.openers ? [foe.openers] : []));
+  const ids = new Set(all.flatMap(({ met }) => Object.keys(met)));
+  return {
+    matches: all.length,
+    rounds: all.reduce((n, { rounds }) => n + rounds, 0),
+    met: Object.fromEntries([...ids].map((id) => [id, addMet(all.flatMap(({ met }) => (met[id] ? [met[id]] : [])))])),
+  };
 }
 
 export function leakReport(history: CoachHistory, now: number): LeakReport {

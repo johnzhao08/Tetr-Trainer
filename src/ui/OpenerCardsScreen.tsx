@@ -42,7 +42,7 @@ function Shares() {
       </table>
       <p>
         Counted in the 5,591 starts of 300 real TETRA LEAGUE matches, by the shape of the first bag. None of
-        them wins on its own: whoever started with one won 48 to 58 of 100 rounds.
+        them wins on its own: whoever started with one won 47 to 57 of 100 rounds.
       </p>
       <p>
         The rare ones include Breakerspin, Sloth TSS, Tsar Cannon, Evil Cannon, Dot Cannon, Black Tea Cannon

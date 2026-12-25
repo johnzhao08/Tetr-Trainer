@@ -1870,4 +1870,7 @@ time {
 .opener-steps figure { margin: 0; }
 .opener-steps + p { margin-top: 12px; }
 .opener-card ul + .button { margin-top: 12px; }
+.openers-met { align-items: start; }
+.openers-met .mini-board { aspect-ratio: 2 / 1; }
+.openers-met .button { margin-top: 8px; }
 .opener-steps figcaption { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
