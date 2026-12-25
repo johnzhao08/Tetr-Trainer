@@ -585,6 +585,7 @@ function besides(
   { landing: piece, held, spin }: Placement,
   opts: Partial<SearchOptions>,
   mineOpts = opts,
+  plans = searchLines(state, opts).lines,
 ) {
   const move = { piece, held, spin };
   const mine = scoreMove(state, move, mineOpts);
@@ -592,8 +593,7 @@ function besides(
   // In a drill with a score of its own, only a plan that does as well on it is
   // better. Anything beats a top out, though.
   const [own, alive] = [scored(state, mine), mine.score >= DEAD_BELOW];
-  const lines = searchLines(state, opts).lines.filter(
-    (line) => !alive || scored(state, line) >= own);
+  const lines = plans.filter((line) => !alive || scored(state, line) >= own);
   const top = lines[0] ?? mine;
   const first = goalAt(state, mine);
   const asSoon = first < Infinity && first <= goalAt(state, top);
@@ -611,14 +611,16 @@ function compare(
   state: Seen,
   placement: Placement,
   opts: Partial<SearchOptions>,
-  mineOpts = opts,
+  mineOpts?: Partial<SearchOptions>,
+  plans?: Line[],
 ): Verdict | null {
-  const found = besides(state, placement, opts, mineOpts);
+  const found = besides(state, placement, opts, mineOpts, plans);
   if (!found) return null;
   const { move, mine, best, lines, loss, own } = found;
-  const longest = mineOpts.depth ?? DEFAULT_OPTIONS.depth;
+  const mineAs = mineOpts ?? opts;
+  const longest = mineAs.depth ?? DEFAULT_OPTIONS.depth;
   const others = (pieces: number) =>
-    linesAfter(state, move, { ...mineOpts, depth: Math.min(pieces, longest) })
+    linesAfter(state, move, { ...mineAs, depth: Math.min(pieces, longest) })
       .filter((line) => line.score >= DEAD_BELOW)
       .map((line) => line.moves);
   const facts = factsFor(state, mine, best, others);
@@ -681,16 +683,16 @@ export function judge(
 ): Verdict | null {
   if (view.ends?.scores === "rules") return null;
   const { state, opts: within } = untilEnd(view, msPerPiece, opts);
-  const first = compare(state, placement, within);
+  const { lines: plans } = searchLines(state, within);
+  const first = compare(state, placement, within, within, plans);
   if (!first || first.loss <= AS_GOOD) return first;
-  const again = (more: Partial<SearchOptions>) =>
-    compare(state, placement, more, { ...more, width: WIDE });
+  const wide = { ...within, width: WIDE };
   if (!first.facts.length) {
-    const fair = again(within);
+    const fair = compare(state, placement, within, wide, plans);
     return fair && { ...fair, facts: [] };
   }
   // Blame only what a deeper search still sees, so noise is not criticised.
-  const deep = again({ ...within, ...DEEP });
+  const deep = compare(state, placement, { ...within, ...DEEP }, { ...wide, moves: DEEP.moves });
   if (!deep) return null;
   const kinds = new Set(first.facts.map((fact) => fact.kind));
   return { ...deep, facts: deep.facts.filter((f) => kinds.has(f.kind)) };

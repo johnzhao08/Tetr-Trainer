@@ -23,10 +23,13 @@ export function toFast(board: Board): FastBoard {
   return { rows, garbage };
 }
 
-/** `lock` from board.ts for a legal piece; the input is left untouched. */
-export function lockFast(board: FastBoard, piece: Piece) {
-  const rows = board.rows.slice();
-  const garbage = board.garbage.slice();
+const noRows = (): FastBoard => ({ rows: new Uint16Array(HEIGHT), garbage: new Uint8Array(HEIGHT) });
+
+/** `lock` from board.ts for a legal piece, written `into` another board; the input is left untouched. */
+export function lockFast(board: FastBoard, piece: Piece, into = noRows()) {
+  const { rows, garbage } = into;
+  rows.set(board.rows);
+  garbage.set(board.garbage);
   for (const [dx, dy] of SHAPES[piece.type][piece.rotation])
     rows[piece.y + dy] |= 1 << (piece.x + dx);
   let kept = 0;
@@ -46,7 +49,7 @@ export function lockFast(board: FastBoard, piece: Piece) {
   rows.fill(0, kept);
   garbage.fill(0, kept);
   return {
-    board: { rows, garbage },
+    board: into,
     lines,
     garbage: cleared,
     allClear: lines > 0 && left === 0,
@@ -73,8 +76,25 @@ export function columnHeights(board: FastBoard): number[] {
   return heights;
 }
 
+export function sameBoard(a: FastBoard, b: FastBoard) {
+  for (let y = 0; y < HEIGHT; y++) if (a.rows[y] !== b.rows[y] || a.garbage[y] !== b.garbage[y]) return false;
+  return true;
+}
+
+/** Adds `values` to a safe-integer hash. */
+export function hashOn(hash: number, values: readonly number[]): number {
+  let a = Math.floor(hash / 0x200000);
+  let b = hash % 0x200000;
+  for (const v of values) {
+    a = Math.imul(a ^ v, 0x01000193);
+    b = Math.imul(b ^ v, 0x5bd1e995);
+    b ^= b >>> 15;
+  }
+  return (a >>> 0) * 0x200000 + (b >>> 11);
+}
+
 /** A safe-integer hash of the cells, garbage rows and `extra` values. */
-export function hashBoard(board: FastBoard, extra: readonly number[]): number {
+export function hashBoard(board: FastBoard, extra: readonly number[] = []): number {
   let a = 0x811c9dc5;
   let b = 0x01000193;
   const mix = (v: number) => {

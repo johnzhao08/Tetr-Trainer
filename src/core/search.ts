@@ -1,5 +1,5 @@
 // Beam search adapted from Afterline (MIT), see THIRD_PARTY_NOTICES.md.
-import { cells, HEIGHT, TYPES, VISIBLE, WIDTH } from "./board";
+import { cells, emptyBoard, HEIGHT, TYPES, VISIBLE, WIDTH } from "./board";
 import type { Piece, Tetromino } from "./board";
 import { attackFor } from "./attack";
 import type { Spin } from "./attack";
@@ -11,9 +11,10 @@ import {
   situationOf,
 } from "./evaluate";
 import type { Weights } from "./evaluate";
-import { hashBoard, lockFast, stackHeight } from "./fastBoard";
+import { hashBoard, hashOn, lockFast, sameBoard, stackHeight, toFast } from "./fastBoard";
 import type { FastBoard } from "./fastBoard";
 import { canSpawn, fastMoves, footprint } from "./fastMoves";
+import type { Move } from "./fastMoves";
 import { garbageMultiplierAt, isReady, settleAttack } from "./incoming";
 import type { GarbageRamp, Incoming } from "./incoming";
 
@@ -110,8 +111,12 @@ const LINK = 4;
 
 type Node = Pick<
   SearchState,
-  "board" | "hold" | "canHold" | "b2b" | "combo" | "incoming" | "lockAt"
+  "hold" | "canHold" | "b2b" | "combo" | "incoming" | "lockAt"
 > & {
+  /** Read it with `boardOf`. */
+  board: FastBoard | null;
+  /** Names the board. */
+  hash: number;
   /** Undefined once the previews run out. */
   current: Tetromino | undefined;
   /** Next unread queue index. */
@@ -168,7 +173,53 @@ export function pushedIn(
 }
 
 /** A placement, with what hold and the queue index become after it. */
-type Choice = FirstMove & { hold: Tetromino | null; next: number };
+type Choice = { landing: Landing; held: boolean; hold: Tetromino | null; next: number };
+
+/** Where a piece can go and, once that was looked at, what it leaves. */
+type Landing = Move & {
+  after: { lines: number; garbage: number; allClear: boolean; top: number; hash: number } | null;
+  /** What the board after it is `worth`, when the rest is as last `asked`. */
+  asked: number;
+  worth: number;
+};
+
+/**
+ * What the searches of one state have worked out. About half the boards in a
+ * search are there twice, by another order of the same pieces, and `judge`
+ * searches the same state more than once.
+ */
+type Memory = {
+  flat: Float64Array;
+  landings: Map<number, { board: FastBoard; type: Tetromino; rise: number; all: Landing[] }>;
+};
+const memories = new WeakMap<SearchState, Memory>();
+
+function memoryOf(state: SearchState, weights: Weights): Memory {
+  // Judged once from the root, so every line of a search shares one scale.
+  const flat = compileWeights(weights, situationOf(state));
+  const known = memories.get(state);
+  if (known?.flat.every((weight, i) => weight === flat[i])) return known;
+  const memory: Memory = { flat, landings: new Map() };
+  memories.set(state, memory);
+  return memory;
+}
+
+function landingsOf({ landings }: Memory, node: Node, type: Tetromino): Landing[] {
+  const { rise } = node;
+  const board = boardOf(node);
+  const key = hashOn(node.hash, [type.charCodeAt(0), rise]);
+  const known = landings.get(key);
+  // Two boards can have one hash, and a piece must never land on the wrong one.
+  if (known && known.type === type && known.rise === rise && sameBoard(known.board, board)) return known.all;
+  const all = fastMoves(board, type, rise).map(({ piece, spin }) => ({ piece, spin, after: null, asked: -1, worth: 0 }));
+  landings.set(key, { board, type, rise, all });
+  return all;
+}
+
+/** Built when first needed: of the tens of thousands of nodes few are searched further. */
+const boardOf = (node: Node): FastBoard => (node.board ??= lockFast(boardOf(node.parent!), node.move!.piece).board);
+/** Reused for every node that is only looked at. */
+const scratch = toFast(emptyBoard());
 
 /**
  * The best line for each promising first move, best first. Every first move has
@@ -209,15 +260,17 @@ function beam(
   forced?: FirstMove,
 ): { groups: Node[][]; nodes: number } {
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  const { rows, garbage } = state.board;
   const root: Node = {
     ...state,
+    // A copy, as the caller may change theirs while it is remembered here.
+    board: { rows: rows.slice(), garbage: garbage.slice() },
     canHold: state.canHold && !state.noHold,
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false, over: false },
-    ...{ draws: [], parent: null, move: null },
+    ...{ draws: [], parent: null, move: null, hash: hashBoard(state.board) },
   };
-  // Judged once from the root, so every line of a search shares one scale.
-  const weights = compileWeights(opts.weights, situationOf(state));
-  const first = expand(root, state, 0, weights, forced);
+  const memory = memoryOf(state, opts.weights);
+  const first = expand(root, state, 0, memory, forced);
   let nodes = first.length;
   // One group of lines per first move. Groups never compete for room.
   let groups = distinct(first).map((node) => [node]);
@@ -227,7 +280,7 @@ function beam(
   const room = twice ? 2 * opts.moves : opts.moves;
   for (let depth = 1; depth < opts.depth; depth++) {
     groups = groups.map((group) => {
-      const next = group.flatMap((n) => advance(n, state, depth, weights));
+      const next = group.flatMap((n) => advance(n, state, depth, memory));
       nodes += next.length;
       // Lines that ended early only stay while no longer line survives.
       const longer = next.filter((n) => n.over || (!n.dead && !group.includes(n)));
@@ -255,10 +308,10 @@ function advance(
   node: Node,
   state: SearchState,
   depth: number,
-  weights: Float64Array,
+  memory: Memory,
 ): Node[] {
   const ended = node.dead || node.over;
-  const children = ended ? [] : expand(node, state, depth, weights);
+  const children = ended ? [] : expand(node, state, depth, memory);
   return children.length ? children : [node];
 }
 
@@ -282,7 +335,7 @@ function total(node: Node, of: "attack" | "lines") {
 
 /** Identical nodes have identical futures, so only the best one is kept. */
 function keyOf(node: Node): number {
-  return hashBoard(node.board, [
+  return hashOn(node.hash, [
     node.hold?.charCodeAt(0) ?? 0,
     node.current?.charCodeAt(0) ?? 0,
     node.next,
@@ -299,7 +352,7 @@ function expand(
   node: Node,
   state: SearchState,
   depth: number,
-  weights: Float64Array,
+  memory: Memory,
   forced?: FirstMove,
 ): Node[] {
   const { queue } = state;
@@ -312,15 +365,16 @@ function expand(
     holdAfter: Tetromino | null,
     next: number,
   ) => {
-    const moves = fastMoves(node.board, type, node.rise);
+    const moves = landingsOf(memory, node, type);
     if (wanted && (wanted.held !== held || wanted.piece.type !== type))
       return moves.length;
     const target = wanted && footprint(wanted.piece);
-    for (const { piece, spin } of moves) {
+    for (const landing of moves) {
+      const { piece, spin } = landing;
       if (wanted && (spin !== wanted.spin || footprint(piece) !== target))
         continue;
-      const choice = { piece, spin, held, hold: holdAfter, next };
-      children.push(place(node, state, depth, weights, choice));
+      const choice = { landing, held, hold: holdAfter, next };
+      children.push(place(node, state, depth, memory.flat, choice));
     }
     return moves.length;
   };
@@ -348,17 +402,24 @@ function place(
   weights: Float64Array,
   choice: Choice,
 ): Node {
-  const { piece, spin, held } = choice;
-  const locked = lockFast(node.board, piece);
-  const { lines } = locked;
+  const { landing, held } = choice;
+  const { piece, spin } = landing;
+  const look = () => lockFast(boardOf(node), piece, scratch);
+  const fresh = !landing.after;
+  if (!landing.after) {
+    const { lines, garbage, allClear } = look();
+    landing.after = { lines, garbage, allClear, top: stackHeight(scratch), hash: hashBoard(scratch) };
+  }
+  const { after } = landing;
+  const { lines, garbage } = after;
   // Risen garbage is still on the board, so that is not all clear.
-  const allClear = locked.allClear && node.rise === 0;
+  const allClear = after.allClear && node.rise === 0;
   const result = attackFor({
     lines,
     spin,
     b2b: node.b2b,
     combo: node.combo,
-    garbageCleared: locked.garbage > 0,
+    garbageCleared: garbage > 0,
     allClear,
   });
   const attack = Math.floor(
@@ -380,7 +441,7 @@ function place(
     held,
     spin,
     lines,
-    garbage: locked.garbage,
+    garbage,
     attack,
     sent,
     cancelled,
@@ -404,22 +465,24 @@ function place(
   // Below the visible top neither can happen.
   const current: Tetromino | undefined = state.queue[choice.next - 1];
   // Rows a dig drill adds count here only: where their holes are is not known.
-  const under = rise + pushedIn(state.cheese, locked.board, rise);
-  const top = stackHeight(locked.board) + under;
+  let board: FastBoard | null = null; // Only made where its height and hash do not say enough.
+  const left = () => (board ??= lockFast(boardOf(node), piece).board);
+  const under = rise + (state.cheese ? pushedIn(state.cheese, left(), rise) : 0);
+  const top = after.top + under;
   const low = top <= VISIBLE;
-  const fits = (type: Tetromino) => low || canSpawn(locked.board, type, under);
+  const fits = (type: Tetromino) => low || canSpawn(left(), type, under);
   const draws = current ? node.draws : [...node.draws, bitsOf(TYPES.filter(fits))];
   const enters = current ? fits(current) : low || canDeal(draws, state.unseen);
   const dead = top > HEIGHT || !enters;
   const pending = incoming.reduce((sum, entry) => sum + entry.lines, 0);
-  const position = boardScore(
-    weights,
-    locked.board,
-    rise,
-    choice.hold,
-    result.b2b,
-    pending,
-  );
+  // All that its worth depends on besides the board, as one number.
+  const seen = ((pending * 1024 + rise) * 4096 + result.b2b + 1) * 8 + TYPES.indexOf(choice.hold!) + 1;
+  if (landing.asked !== seen) {
+    if (!fresh) look();
+    landing.worth = boardScore(weights, scratch, rise, choice.hold, result.b2b, pending);
+    landing.asked = seen;
+  }
+  const position = landing.worth;
   let worth = reward + position;
   // The position after the last piece is worth nothing; it only breaks ties.
   if (depth + 1 === state.finalPieces)
@@ -428,11 +491,12 @@ function place(
   const over =
     !dead &&
     !rise &&
-    !!state.reached?.(locked.board, total(node, "lines") + lines, depth + 1);
+    !!state.reached?.(left(), total(node, "lines") + lines, depth + 1);
   if (over) worth = OVER - (depth + 1) + worth / 1000;
   const score = worth + (dead ? DEAD : 0);
   return {
-    board: locked.board,
+    board,
+    hash: after.hash,
     current,
     hold: choice.hold,
     canHold: !state.noHold,

@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { cells, collides, lock, spawn, TYPES } from "../src/core/board";
 import type { Piece, Tetromino } from "../src/core/board";
+import { DEFAULT_WEIGHTS } from "../src/core/evaluate";
 import { BOARD_FEATURES, boardFeatures } from "../src/core/features";
-import { toFast } from "../src/core/fastBoard";
+import { hashBoard, toFast } from "../src/core/fastBoard";
 import { fastMoves } from "../src/core/fastMoves";
 import { Game } from "../src/core/game";
 import { defaultOptions, FLAT_RAMP, pendingLines } from "../src/core/incoming";
@@ -501,6 +502,47 @@ it("is deterministic and never mutates its input", () => {
     expect(s).toEqual(before);
   }
 }, 30000);
+
+it("gives a state it has searched before the same lines as a new one", () => {
+  const heavy = { ...DEFAULT_WEIGHTS, base: { ...DEFAULT_WEIGHTS.base, holes: -9 } };
+  const asks = [{}, { width: 24, moves: 24 }, { weights: heavy }, {}, { depth: 2 }];
+  for (const s of sample().slice(1, 4)) {
+    const same = (opts = {}) => {
+      const small = { depth: 3, ...opts };
+      expect(searchLines(s, small)).toEqual(searchLines(structuredClone(s), small));
+      const [first] = firstMoves(s);
+      expect(scoreMove(s, first, small)).toEqual(scoreMove(structuredClone(s), first, small));
+    };
+    for (const opts of asks) same(opts);
+    // The same object with something else in it: garbage on its way, then a chain, then another board.
+    for (const change of [{ incoming: ready(4) }, { b2b: 7 }, { pieces: 3 }, { board: toFast(boardFromRows(TSD)) }]) {
+      Object.assign(s, change);
+      same();
+    }
+  }
+});
+
+it("does not take a board or weights for others that look the same", () => {
+  const s = state([], { current: "I" });
+  const weights = structuredClone(DEFAULT_WEIGHTS);
+  const same = () => expect(searchLines(s, { depth: 1, weights })).toEqual(searchLines(structuredClone(s), { depth: 1, weights: structuredClone(weights) }));
+  // Two boards with one hash.
+  const twins = [[571, 518, 780, 496, 1002, 490], [460, 122, 231, 908, 1002, 490]].map((rows) => {
+    const board = toFast(boardFromRows([]));
+    board.rows.set(rows);
+    return board;
+  });
+  expect(hashBoard(twins[0])).toBe(hashBoard(twins[1]));
+  for (const board of twins) {
+    s.board = board;
+    same();
+  }
+  // Also when it is changed in place.
+  s.board.rows.set(twins[0].rows);
+  same();
+  weights.base.height += 100;
+  same();
+});
 
 it("yields no lines on a blocked spawn", () => {
   const s = state(Array<string>(23).fill("XXXXXXXXX."));
