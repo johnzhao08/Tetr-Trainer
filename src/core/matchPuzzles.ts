@@ -1,18 +1,23 @@
 import { cells, TYPES } from "./board";
 import type { Piece, Tetromino } from "./board";
+import { donationOf } from "./donation";
+import type { CoverType } from "./donation";
 import { hash } from "./hash";
 import data from "./matchPuzzles.json";
 import { proMoves, sourceText } from "./matchStarts";
 import type { ProMove } from "./matchStarts";
+import { boardFromRows } from "./position";
 import type { Goal, PuzzleDef } from "./puzzle";
 
-export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear";
+export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear" | "donation";
 export type MatchPuzzle = PuzzleDef & {
   kind: MatchKind;
   /** The fewest pieces that reach the goal. */
   pieces: number;
   /** What the pro played, in order. */
   moves: ProMove[];
+  /** In a donation, what covers the column. */
+  cover?: CoverType;
 };
 type Raw = (typeof data)[number] & { lines?: number; piece?: string };
 
@@ -33,32 +38,52 @@ function target(raw: Raw): { name: string; goal: Goal } {
       name: `${raw.piece}-spin ${CLEARS[lines]}`,
       goal: { kind: "spinClear", piece: raw.piece as Tetromino, lines },
     };
-  return { name: `T-spin ${CLEARS[lines]}`, goal: { kind: "tspin", lines } };
+  const kind = raw.kind === "donation" ? "donation" : "tspin";
+  return { name: `T-spin ${CLEARS[lines]}`, goal: { kind, lines } };
+}
+
+type Words = Pick<MatchPuzzle, "title" | "prompt" | "explanation" | "cover">;
+
+function wording(raw: Raw, moves: ProMove[], name: string): Words {
+  const steps = moves.map((m) => `${m.piece.type} in ${columns(m.piece)}`).join(", then ");
+  // "an S", "an L", "an all clear"; T-spin and the rest take "a".
+  const a = `${/^(all|[SLI]-)/.test(name) ? "an" : "a"} ${name}`;
+  const played = `The pro played ${steps} for ${a}.`;
+  const only = raw.ways === 1 ? " Only one first move works." : "";
+  const count = `${raw.pieces} piece${raw.pieces === 1 ? "" : "s"}`;
+  if (raw.kind !== "donation")
+    return {
+      title: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${raw.pieces === 1 ? "now" : `in ${count}`}`,
+      prompt: `Make ${a} with ${count}.`,
+      explanation: played + only,
+    };
+  const { column, cover, type } = donationOf(boardFromRows(raw.rows.split("/")), moves.map((m) => m.piece))!;
+  const why = `The ${moves[cover].piece.type} covers column ${column + 1}, and the T-spin clears all of the cover, so the column is open again.`;
+  return {
+    title: `Donation in ${count}`,
+    prompt: `Cover the open column with your own piece, then open it again with ${a}. You have ${count}.`,
+    explanation: `${played} ${why}${only}`,
+    cover: type,
+  };
 }
 
 function toPuzzle(raw: Raw): MatchPuzzle {
   const moves = proMoves(raw);
   const { name, goal } = target(raw);
   const { pieces } = raw;
-  // "an S", "an L", "an all clear"; T-spin and the rest take "a".
-  const a = `${/^(all|[SLI]-)/.test(name) ? "an" : "a"} ${name}`;
   const [start] = moves;
-  const steps = moves.map((m) => `${m.piece.type} in ${columns(m.piece)}`).join(", then ");
   const content = [raw.kind, raw.rows, raw.queue, raw.hold, raw.b2b, raw.combo, raw.piece, raw.lines];
-  const title = name.charAt(0).toUpperCase() + name.slice(1);
   return {
     // Of everything that makes the position, so ids survive reordering.
     id: `match-${hash(content.join("|"))}`,
     kind: raw.kind as MatchKind,
     pieces,
     moves,
-    title: `${title} ${pieces === 1 ? "now" : `in ${pieces} pieces`}`,
+    ...wording(raw, moves, name),
     themes: [],
-    prompt: `Make ${a} with ${pieces} piece${pieces === 1 ? "" : "s"}.`,
     hint: start.held
       ? `Hold first, then start with the ${start.piece.type}.`
       : `Start with the ${start.piece.type}. Do not hold it.`,
-    explanation: `The pro played ${steps} for ${a}.${raw.ways === 1 ? " Only one first move works." : ""}`,
     credit: sourceText(raw),
     position: {
       rows: raw.rows.split("/"),

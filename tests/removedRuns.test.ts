@@ -63,7 +63,7 @@ describe("saved results of the removed structure runs", () => {
 });
 
 const TIERS_FOR: Record<string, string[]> = {
-  kaidan: ["hand", "setup-1", "setup-2", "setup-3"],
+  kaidan: ["donate-upright", "donate-flat", "donate-jl", "donate-mixed"],
   stsd: ["hand", "setup-1", "setup-2", "setup-3"],
   fractal: ["hand", "setup-1", "setup-2", "setup-3"],
   "imperial-cross": ["hand", "setup-1", "setup-2", "setup-3"],

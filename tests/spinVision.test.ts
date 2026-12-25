@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Tetromino } from "../src/core/board";
+import { cells, lock } from "../src/core/board";
+import type { Piece, Tetromino } from "../src/core/board";
+import { donationOf } from "../src/core/donation";
 import { MATCH_PUZZLES } from "../src/core/matchPuzzles";
 import type { MatchKind, MatchPuzzle } from "../src/core/matchPuzzles";
-import { validatePosition } from "../src/core/position";
+import { proMoves } from "../src/core/matchStarts";
+import type { ProMove } from "../src/core/matchStarts";
+import { boardFromRows, validatePosition } from "../src/core/position";
 import {
   emptyProgress, exportProgress, importProgress, MAX_SPIN, MAX_TOTAL, recordSession,
 } from "../src/core/progress";
@@ -10,6 +14,7 @@ import type { Progress, SessionRecord } from "../src/core/progress";
 import { PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
+import { findPlacements, findSpins, pathToInputs } from "../src/core/spins";
 import {
   loadSeen, markSeen, MAX_SEEN, nextPuzzle, RUSH_MS, RushRun, saveSeen, SEEN_KEY, spinRecord,
   tierOf, TIERS, tierStatus,
@@ -26,6 +31,8 @@ function solve(p: MatchPuzzle, s = start(p)) {
   }
   return s;
 }
+const donation = (p: MatchPuzzle) =>
+  donationOf(boardFromRows(p.position.rows), p.moves.map((m) => m.piece))!;
 function drop(s: PuzzleSession, n = 1) {
   for (let i = 0; i < n; i++) {
     s.keyDown("hardDrop");
@@ -34,9 +41,9 @@ function drop(s: PuzzleSession, n = 1) {
 }
 
 describe("match puzzles", () => {
-  it("has 339 valid, unsolved puzzles with unique ids", () => {
-    expect(MATCH_PUZZLES).toHaveLength(339);
-    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(339);
+  it("has 462 valid, unsolved puzzles with unique ids", () => {
+    expect(MATCH_PUZZLES).toHaveLength(462);
+    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(462);
     for (const p of MATCH_PUZZLES) {
       expect(validatePosition(p.position), p.id).toEqual([]);
       expect(p.pieceLimit).toBe(p.pieces);
@@ -51,13 +58,65 @@ describe("match puzzles", () => {
     }).map((p) => p.id);
     expect(wrong).toEqual([]);
   });
+  it("shows only donations that work with instant soft drop", () => {
+    const at = (piece: Piece) => JSON.stringify(cells(piece).sort());
+    const instantSoftDrop = true;
+    const stuck = MATCH_PUZZLES.filter((p) => p.kind === "donation").filter((p) => {
+      let board = boardFromRows(p.position.rows);
+      return p.moves.some(({ piece, spin }) => {
+        const find = spin ? findSpins : findPlacements;
+        const way = find(board, piece.type, { instantSoftDrop }).find((m) => at(m.piece) === at(piece));
+        const exact = !!way && pathToInputs(board, piece.type, way.path, { instantSoftDrop }).exact;
+        board = lock(board, piece).board;
+        return !exact;
+      });
+    });
+    expect(stuck.map((p) => p.id)).toEqual([]);
+  });
   it("fails wrong play at the piece limit", () => {
-    for (const kind of ["tsd", "tst", "allSpin", "allClear"] as const) {
+    for (const kind of ["tsd", "tst", "allSpin", "allClear", "donation"] as const) {
       const p = first(kind);
       const s = start(p);
       drop(s, p.pieces);
       expect([kind, s.status, s.game.state.pieces]).toEqual([kind, "failed", p.pieces]);
     }
+  });
+  it("solves a donation only when the column is open again", () => {
+    // https://four.lol/methods/parapet, diagram 0: the J covers the hole, the S is the overhang.
+    const rows = ["XXX......X", "XXXXXX...X", "XXXXXXX.XX", "XXXXXXX.XX", "XXXXXXX.XX"];
+    const def = (kind: "donation" | "tspin", more = 0): PuzzleDef => ({
+      id: "a", title: "A", themes: [], prompt: "", explanation: "",
+      position: { rows, queue: [..."JSTOO"] as Tetromino[] }, goal: { kind, lines: 2 }, pieceLimit: 3 + more,
+    });
+    const run = (d: PuzzleDef, moves: ProMove[]) => {
+      const s = start(d);
+      for (const m of moves) {
+        expect(s.game.placeAt(m.piece, m.held, m.spin)).toBe(true);
+        s.tick(0);
+      }
+      return s;
+    };
+    const cover = proMoves({ moves: "J8,4,3 S4,4,0 T6,4,2f" });
+    expect(run(def("donation"), cover).status).toBe("solved");
+    expect(run(def("donation"), cover).progress.matched).toEqual([2]);
+    // Nothing went over an open column: the same double, but no donation.
+    const plain = def("donation");
+    plain.position = { rows: ["XXX.....JX", "XXXXXX.JJX", ...rows.slice(2)], queue: [..."STOOO"] as Tetromino[] };
+    const missed = run({ ...plain, pieceLimit: 2 }, cover.slice(1));
+    expect(missed.status).toBe("failed");
+    expect(missed.explainResult()).toBe("T-spin Double, but it did not open a column that you had covered.");
+    expect(run({ ...plain, goal: { kind: "tspin", lines: 2 }, pieceLimit: 2 }, cover.slice(1)).status).toBe("solved");
+    // With no T left there is no use in going on.
+    const early = start(def("donation", 1));
+    for (let i = 0; i < 3; i++) drop(early);
+    expect([early.status, early.failReason]).toEqual(["failed", "impossible"]);
+  });
+  it("takes a bigger donation than it asked for, not a smaller one", () => {
+    const status = (made: number, asked: number) => {
+      const p = MATCH_PUZZLES.find((m) => m.goal.kind === "donation" && m.goal.lines === made)!;
+      return solve(p, start({ ...p, goal: { kind: "donation", lines: asked } })).status;
+    };
+    expect([status(2, 1), status(1, 2)]).toEqual(["solved", "failed"]);
   });
   it("judges the all clear goal", () => {
     const run = (rows: string[]) => {
@@ -116,6 +175,15 @@ describe("match puzzles", () => {
       "Start with the O. Do not hold it.",
       "The pro played O in columns 1 to 2, then Z in columns 5 to 7 for an all clear.",
     ]);
+    const p = first("donation");
+    expect(p.title).toBe("Donation in 2 pieces");
+    expect(p.prompt).toBe(
+      "Cover the open column with your own piece, then open it again with a T-spin single. You have 2 pieces.",
+    );
+    expect(p.explanation).toBe(
+      "The pro played Z in columns 5 to 7, then T in columns 3 to 5 for a T-spin single. " +
+      "The Z covers column 7, and the T-spin clears all of the cover, so the column is open again. Only one first move works.",
+    );
     const only = first("allClear", 1);
     expect(only.title).toBe("All clear now");
     expect(only.explanation).toBe(
@@ -134,10 +202,11 @@ describe("tiers", () => {
   it("puts every puzzle in exactly one tier", () => {
     expect(TIERS.map((t) => t.id)).toEqual([
       "hand", "setup-1", "setup-2", "setup-3", "triple", "all-spin-1", "all-spin-2", "all-clear",
+      "donate-flat", "donate-upright", "donate-jl", "donate-mixed",
     ]);
     const all = TIERS.flatMap((t) => t.puzzles.map((p) => p.id));
-    expect(all).toHaveLength(339);
-    expect(new Set(all).size).toBe(339);
+    expect(all).toHaveLength(462);
+    expect(new Set(all).size).toBe(462);
     const shape = (id: string) =>
       [...new Set(tier(id).puzzles.map((p) => `${p.kind} ${p.pieces}`))].sort();
     expect(shape("hand")).toEqual(["tsd 1"]);
@@ -146,6 +215,21 @@ describe("tiers", () => {
     expect(shape("all-spin-2")).toEqual(["allSpin 2", "allSpin 3", "allSpin 4"]);
     expect(shape("triple").every((s) => s.startsWith("tst"))).toBe(true);
     expect(tierOf(first("tsd")).id).toBe("setup-1");
+  });
+  it("sorts donations by the piece that covers, the long and rare ones last", () => {
+    const first = (p: MatchPuzzle) => p.moves[donation(p).cover].piece;
+    const covers = (id: string) => new Set(tier(id).puzzles.map((p) => first(p).type));
+    expect(covers("donate-flat")).toEqual(new Set(["S", "Z"]));
+    expect(covers("donate-upright")).toEqual(new Set(["S", "Z"]));
+    expect(tier("donate-flat").puzzles.every((p) => first(p).rotation % 2 === 0)).toBe(true);
+    expect(tier("donate-upright").puzzles.every((p) => first(p).rotation % 2 === 1)).toBe(true);
+    expect(covers("donate-jl")).toEqual(new Set(["J", "L"]));
+    for (const id of ["donate-flat", "donate-upright", "donate-jl"])
+      expect(Math.max(...tier(id).puzzles.map((p) => p.pieces)), id).toBe(3);
+    for (const p of tier("donate-mixed").puzzles)
+      expect(p.pieces === 4 || !/[SZJL]/.test(first(p).type), p.id).toBe(true);
+    for (const id of ["donate-flat", "donate-upright", "donate-jl", "donate-mixed"])
+      expect(tier(id).puzzles.length, id).toBeGreaterThanOrEqual(20);
   });
   it("picks unseen puzzles by seed, then the longest unseen", () => {
     const t = tier("hand");
@@ -171,15 +255,15 @@ describe("seen store", () => {
   it("round-trips, moves a repeat to the end and caps the list", () => {
     const s = storage();
     expect(loadSeen(s)).toEqual([]);
+    expect(MAX_SEEN).toBeGreaterThan(MATCH_PUZZLES.length);
     const [a, b] = MATCH_PUZZLES.map((p) => p.id);
     expect(saveSeen(s, [a, b])).toBe(true);
     expect(loadSeen(s)).toEqual([a, b]);
     expect(markSeen([a, b], a)).toEqual([b, a]);
-    const many = Array.from({ length: 450 }, (_, i) => `match-${String(i).padStart(8, "0")}`);
+    const many = Array.from({ length: 650 }, (_, i) => `match-${String(i).padStart(8, "0")}`);
     saveSeen(s, many);
     expect(loadSeen(s)).toEqual(many.slice(-MAX_SEEN));
-    expect(MAX_SEEN).toBe(400);
-    expect(markSeen(loadSeen(s), "new")).toHaveLength(400);
+    expect(markSeen(loadSeen(s), "new")).toHaveLength(MAX_SEEN);
   });
   it("drops ids that no puzzle could have, however long", () => {
     const { id } = MATCH_PUZZLES[0];
@@ -235,10 +319,10 @@ describe("rush", () => {
   it("climbs the steps, three from each, without repeats", () => {
     const run = new RushRun(4, 0);
     const step = (p: MatchPuzzle) => `${p.kind} ${p.pieces}`;
-    const early = run.queue.slice(0, 21).map(step);
-    const want = [/^tsd 1$/, /^allSpin 1$/, /^tsd 2$/, /^tst 1$/, /^allSpin 2$/, /^tsd 3$/, /^allClear/];
+    const early = run.queue.slice(0, 24).map(step);
+    const want = [/^tsd 1$/, /^allSpin 1$/, /^tsd 2$/, /^tst 1$/, /^donation 2$/, /^allSpin 2$/, /^tsd 3$/, /^allClear/];
     want.forEach((re, i) => early.slice(i * 3, i * 3 + 3).forEach((s) => expect(s).toMatch(re)));
-    expect(run.queue.slice(21).every((p) => p.pieces >= 3)).toBe(true);
+    expect(run.queue.slice(24).every((p) => p.pieces >= 3)).toBe(true);
     expect(run.queue.length).toBeGreaterThan(100);
     expect(new Set(run.queue.map((p) => p.id)).size).toBe(run.queue.length);
     const ids = (seed: number) => new RushRun(seed, 0).queue.map((p) => p.id);
@@ -285,7 +369,7 @@ it("keeps spin results apart from the drill history cap", () => {
     id: `${drillId}-${i}`, drillId, endedAt: i, durationMs: 1, completed: true, metrics: { score: 1 },
   });
   const drills = Array.from({ length: MAX_TOTAL }, (_, i) => session(`drill-${i % 15}`, i));
-  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 11}`, 1000 + i));
+  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 14}`, 1000 + i));
   const saved = importProgress(exportProgress({ version: 1, sessions: [...drills, ...spins] }))!;
   const count = (spin: boolean) =>
     saved.sessions.filter((s) => s.drillId.startsWith("spin:") === spin).length;

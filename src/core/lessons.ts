@@ -96,6 +96,7 @@ const tst: Goal = { kind: "tspin", lines: 3 };
 
 const DOUBLE_TIERS = ["hand", "setup-1", "setup-2", "setup-3"];
 const TRIPLE_TIERS = ["triple"];
+const DONATION_TIERS = ["donate-upright", "donate-flat", "donate-jl", "donate-mixed"];
 
 const fixture = (id: string, mirror = false): string[] => {
   const rows = fixtureRows(id);
@@ -310,7 +311,7 @@ const lessons: Lesson[] = [
       round(["tsd", "kaidan", "tst", "fractal"], 1, "The stair at the edge covers a well at least 2 deep."),
       round(["stsd", "imperial-cross", "kaidan", "triple-double"], 2, "Mirrored: the stair and cover sit at the left edge.", [2]),
     ],
-    spinTiers: DOUBLE_TIERS,
+    spinTiers: DONATION_TIERS,
   }),
   structureLesson({
     id: "stsd",

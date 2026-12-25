@@ -1,3 +1,4 @@
+import type { CoverType } from "./donation";
 import { MATCH_PUZZLES } from "./matchPuzzles";
 import type { MatchPuzzle } from "./matchPuzzles";
 import { sessionsFor, SPIN_PREFIX } from "./progress";
@@ -20,6 +21,10 @@ const tsd = (n: number): Filter => (p) => p.kind === "tsd" && p.pieces === n;
 const allSpin = (min: number, max = min): Filter => (p) =>
   p.kind === "allSpin" && p.pieces >= min && p.pieces <= max;
 
+/** The rare covers and the longest puzzles are in one tier, which does not say what to look for. */
+const covering = (kind: CoverType | "mixed"): Filter => (p) =>
+  p.kind === "donation" && kind === (p.cover === "other" || p.pieces > 3 ? "mixed" : p.cover);
+
 export const TIERS: readonly Tier[] = [
   tier("hand", "In your hand", "The T is ready. Find the double now.", tsd(1)),
   tier("setup-1", "One setup piece", "Place one piece, then spin the T.", tsd(2)),
@@ -29,7 +34,13 @@ export const TIERS: readonly Tier[] = [
   tier("all-spin-1", "All-spin in hand", "Spin an S, Z, L or J right now.", allSpin(1)),
   tier("all-spin-2", "All-spin with setup", "Set up an S, Z, L or J spin.", allSpin(2, 4)),
   tier("all-clear", "All clears", "Leave the board completely empty.", (p) => p.kind === "allClear"),
+  tier("donate-flat", "Donation: flat S or Z", "Lay it across the column, then clear both of its rows.", covering("flat")),
+  tier("donate-upright", "Donation: upright S or Z", "Stand it on the step beside the column, as in Kaidan.", covering("upright")),
+  tier("donate-jl", "Donation: J or L", "Hang it over the column, as in Parapet.", covering("jl")),
+  tier("donate-mixed", "Donation: any cover", "Up to four pieces, and any of them may cover.", covering("mixed")),
 ];
+
+export const isDonation = (t: Tier) => t.puzzles[0].kind === "donation";
 
 export function tierOf(puzzle: MatchPuzzle): Tier {
   return TIERS.find((t) => t.puzzles.includes(puzzle))!;
@@ -44,7 +55,7 @@ export function nextPuzzle(t: Tier, seen: readonly string[], seed: number): Matc
 }
 
 export const SEEN_KEY = "tetr-trainer.spin-vision.v1";
-export const MAX_SEEN = 400;
+export const MAX_SEEN = 600;
 
 export function loadSeen(storage: Pick<Storage, "getItem">): string[] {
   try {
@@ -129,6 +140,7 @@ const RUSH_STEPS: readonly Filter[] = [
   allSpin(1),
   tsd(2),
   (p) => p.kind === "tst" && p.pieces === 1,
+  (p) => p.kind === "donation" && p.pieces === 2,
   allSpin(2),
   tsd(3),
   (p) => p.kind === "allClear",

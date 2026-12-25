@@ -38,6 +38,13 @@ describe("spin vision screens", () => {
     expect(menu(tries([1, 1, 1, 1, 1, 1, 1, 0, 0, 0]))).toContain("7 of the last 10 on the first try");
     expect(menu(tries([1, 1, 1, 1, 1, 1, 1, 1, 0, 0]))).toContain("Passed");
   });
+  it("puts the donations in a part of their own", () => {
+    const html = menu(emptyProgress());
+    const at = html.indexOf('id="spin-donations"');
+    expect(at).toBeGreaterThan(html.indexOf("All clears"));
+    for (const { id, title } of TIERS)
+      expect(html.indexOf(`<strong>${title}</strong>`) > at, id).toBe(id.startsWith("donate-"));
+  });
   it("lists the score, best score and missed puzzles", () => {
     const html = results({});
     expect(html).toContain("New best");

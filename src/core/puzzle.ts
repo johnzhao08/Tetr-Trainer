@@ -2,6 +2,7 @@ import type { Spin } from "./attack";
 import { collides, spawn } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import { findTsdSlots } from "./boardFacts";
+import { donationOf } from "./donation";
 import { footprint } from "./fastMoves";
 import { Game } from "./game";
 import { defaultOptions } from "./incoming";
@@ -24,6 +25,11 @@ export type CoachView = Mark & {
 export type Goal =
   /** A T-spin clearing exactly `lines`. Full spins only unless `full: false`. */
   | { kind: "tspin"; lines: number; full?: boolean }
+  /**
+   * Cover an open column, then open it again with a full T-spin of at least
+   * `lines` lines (donation.ts).
+   */
+  | { kind: "donation"; lines: number }
   /** Any spin (optionally of one piece) clearing exactly `lines`. */
   | { kind: "spinClear"; piece?: Tetromino; lines: number; mini?: boolean }
   /** Any placement (optionally of one piece) clearing exactly `lines`, such as a quad. */
@@ -91,6 +97,8 @@ export function goalLabel(goal: Goal): string {
   switch (goal.kind) {
     case "tspin":
       return `${goal.full === false ? "" : "Full "}T-spin ${lines(goal.lines)}`;
+    case "donation":
+      return `Donation with a T-spin ${lines(goal.lines)}`;
     case "spinClear": {
       const kind = goal.mini ? "mini " : "";
       return `${goal.piece ?? "Any"}-spin ${kind}${lines(goal.lines)}`;
@@ -159,10 +167,15 @@ export type GoalProgress = {
   matched: number[];
 };
 
+const isDonation = (g: Goal, p: Placement) =>
+  g.kind === "donation" && p.type === "T" && p.spin === "full" && p.cleared >= g.lines;
+
 /** Pure goal check over the placements so far; undo just shortens `log`. */
 export function evaluateGoal(
   goal: Goal,
   ctx: {
+    /** The board before the first placement. */
+    start: Board;
     log: readonly Placement[];
     b2b: number;
     board: Board;
@@ -189,9 +202,12 @@ export function evaluateGoal(
       if (at < 0) break;
       cursor = at + 1;
     } else {
-      const met = (p: Placement) =>
-        step.kind === "allClear" ? !!p.allClear : spinMatches(step, p);
-      at = ctx.log.findIndex((p, i) => i >= cursor && met(p));
+      const met = (p: Placement, i: number) => {
+        if (step.kind === "allClear") return !!p.allClear;
+        if (!isDonation(step, p)) return spinMatches(step, p);
+        return donationOf(ctx.start, ctx.log.slice(0, i + 1).map((q) => q.landing)) !== null;
+      };
+      at = ctx.log.findIndex((p, i) => i >= cursor && met(p, i));
       if (at < 0) break;
       cursor = at + 1;
     }
@@ -258,6 +274,7 @@ export class PuzzleSession {
   private finishedMs = 0;
   /** The puzzle's goal, plus the landings the coach has accepted since. */
   private goal: Goal;
+  private readonly startBoard: Board;
 
   constructor(
     readonly def: PuzzleDef,
@@ -270,6 +287,7 @@ export class PuzzleSession {
     const finalError = finalStepError(def.goal);
     if (finalError) throw new Error(`Puzzle ${def.id}: ${finalError}`);
     this.goal = def.goal;
+    this.startBoard = boardFromRows(def.position.rows);
     this.game = new PuzzleGame(seed, settings, def.position, def.allowHold);
     this.game.listenToLocks(({ placement }) => {
       this.lockedAt[placement.index] = placement.atMs - this.discarded;
@@ -285,6 +303,7 @@ export class PuzzleSession {
   get progress(): GoalProgress {
     const { game, def } = this;
     return evaluateGoal(this.goal, {
+      start: this.startBoard,
       log: game.log,
       b2b: game.state.b2b,
       board: game.state.board,
@@ -346,9 +365,8 @@ export class PuzzleSession {
     const move = this.game.log[0];
     if (goal.kind !== "place" || !goal.coach || !move || this.progress.solved) return;
     const { view, msPerPiece } = goal.coach;
-    const board = boardFromRows(this.def.position.rows);
     try {
-      if (!isAsGood({ ...view, board }, move, msPerPiece, goal.coach)) return;
+      if (!isAsGood({ ...view, board: this.startBoard }, move, msPerPiece, goal.coach)) return;
     } catch {
       return; // Damaged data only costs the landings that are not listed.
     }
@@ -382,7 +400,7 @@ export class PuzzleSession {
     const open = progress.steps.slice(progress.met).filter((g) => !isFinal(g));
     if (open.length > left) return true;
     const needT = open.filter(
-      (g) => g.kind === "tspin" || (g.kind === "spinClear" && g.piece === "T"),
+      (g) => g.kind === "tspin" || g.kind === "donation" || (g.kind === "spinClear" && g.piece === "T"),
     ).length;
     // Upper bound on the Ts that can still be played. Certain: the active
     // piece, the hold and the fixed queue. Past the fixed queue the seeded
@@ -432,6 +450,8 @@ export class PuzzleSession {
     if (this.status === "solved")
       return `${names.length ? `${names.join(", then ")}: ` : ""}${def.title} complete.`;
     if (this.status === "playing") return "";
+    const spun = game.log.find((p) => isDonation(def.goal, p));
+    if (spun) return `${placementLabel(spun)}, but it did not open a column that you had covered.`;
     const done = names.length ? `${names.join(", then ")}, then ` : "";
     const next = steps[met] ? goalLabel(steps[met]) : "the goal";
     switch (this.failReason) {
