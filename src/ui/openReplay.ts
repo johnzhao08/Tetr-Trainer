@@ -62,12 +62,12 @@ const takeOut = (id: string) => writeMoments(id, []) && writeReview(id, null);
 export function countReplay({ file, match, counted, who }: OpenReplay, now: number): boolean {
   if (!match) return true;
   const id = replayId(file);
+  const saved = savedFor(id);
+  const theirs = !!saved && !!who && saved !== who;
+  // Before anything else is saved, so that a refusal never leaves the review of one with the moments of the other.
+  if (counted === theirs && !takeOut(id)) return false;
   const { done, total } = match.progress();
-  if (!counted || done < total) {
-    const saved = savedFor(id);
-    const theirs = !!saved && !!who && saved !== who;
-    return counted === theirs ? takeOut(id) : true;
-  }
+  if (!counted || done < total) return true;
   const review = replayReview(match.total(), file, now, match.play(), match.foe);
   const kept = writeReview(id, review && { ...review, ...(who && { who }) });
   return writeMoments(id, findMoments(match.rounds, file, now)) && kept;
@@ -80,11 +80,14 @@ export function pieceRead(replay: OpenReplay, now: number): boolean {
   return !replay.counted || done < total || countReplay(replay, now);
 }
 
-/** When the player says whether these are their games. That is remembered for this file. */
+/**
+ * When the player says whether these are their games. That is remembered for this
+ * file: that they are not only once nothing is saved, or the box would be off with games that count.
+ */
 export function markMine(replay: OpenReplay, counted: boolean, now: number): Pick<OpenReplay, "counted" | "refused" | "yours"> {
-  const kept = !replay.who || writeMine(`${replayId(replay.file)}/${replay.who}`, counted);
-  const done = countReplay({ ...replay, counted }, now);
-  return { counted, refused: !(kept && done), yours: undefined };
+  const keep = () => !replay.who || writeMine(`${replayId(replay.file)}/${replay.who}`, counted);
+  const count = () => countReplay({ ...replay, counted }, now);
+  return { counted, refused: !(counted ? keep() && count() : count() && keep()), yours: undefined };
 }
 
 /** Only the last work taken counts, however long each takes, and none after `drop`. */

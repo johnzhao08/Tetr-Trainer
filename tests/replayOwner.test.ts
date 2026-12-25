@@ -40,6 +40,9 @@ afterEach(() => vi.unstubAllGlobals());
 /** Whose review and how many hard moments are saved. */
 const saved = () => [loadHistory(s).entries.map((e) => e.who), loadMoments(s).length];
 const [mine, theirs] = [playerId(me), playerId(other)];
+/** The browser no longer saves what is under `key`. */
+const refuse = (key: string) =>
+  vi.stubGlobal("localStorage", { ...s, setItem: (k: string, v: string) => { if (k === key) throw new Error("quota"); s.setItem(k, v); } });
 
 describe("whose games are saved", () => {
   it("tells the players apart without their names", () => {
@@ -107,7 +110,7 @@ describe("whose games are saved", () => {
   it("keeps trying, and says so, while the browser refuses to take them out", async () => {
     read(await pick(other));
     for (const refuses of [COACH_KEY, MOMENTS_KEY]) {
-      vi.stubGlobal("localStorage", { ...s, setItem: (k: string, v: string) => { if (k === refuses) throw new Error("quota"); s.setItem(k, v); } });
+      refuse(refuses);
       const right = await pick();
       const ticked = { ...right, ...markMine(right, true, NOW) };
       expect(ticked, refuses).toMatchObject({ counted: true, refused: true });
@@ -117,6 +120,46 @@ describe("whose games are saved", () => {
       expect(saved(), refuses).toEqual([[], 0]);
       markMine(ticked, false, NOW);
       markMine(read(await pick(other)), true, NOW);
+    }
+  });
+});
+
+describe("when the browser saves only a part", () => {
+  const boards = () => loadMoments(s).map((m) => m.rows);
+
+  it("never keeps the review of one player with the hard moments of the other", async () => {
+    read(await pick());
+    const [review, moments] = [s.getItem(COACH_KEY)!, s.getItem(MOMENTS_KEY)!];
+    const yours = boards();
+    for (const key of [COACH_KEY, MOMENTS_KEY]) {
+      s.setItem(COACH_KEY, review);
+      s.setItem(MOMENTS_KEY, moments);
+      const looked = read(await pick(other));
+      refuse(key);
+      expect(markMine(looked, true, NOW), key).toMatchObject({ refused: true });
+      const [[who]] = saved() as [string[], number];
+      expect(boards(), key).toEqual(who === mine && key === MOMENTS_KEY ? yours : []);
+      vi.stubGlobal("localStorage", s);
+    }
+  });
+
+  it("does not leave games counted with their box off", async () => {
+    for (const key of [COACH_KEY, MOMENTS_KEY]) {
+      const replay = read(await pick());
+      refuse(key);
+      expect(markMine(replay, false, NOW), key).toMatchObject({ refused: true });
+      vi.stubGlobal("localStorage", s);
+      // They are still saved, and the box says so.
+      expect([saved()[0], (await pick()).counted], key).toEqual([[mine], true]);
+      // The other way around, with the box on and nothing saved, they are saved once read.
+      markMine(replay, false, NOW);
+      refuse(key);
+      expect(markMine(replay, true, NOW), key).toMatchObject({ refused: true });
+      vi.stubGlobal("localStorage", s);
+      const again = await pick();
+      expect(saved()[0], key).toEqual(again.counted && key === MOMENTS_KEY ? [mine] : []);
+      markMine(read(again), true, NOW);
+      expect(saved(), key).toEqual([[mine], 1]);
     }
   });
 });
@@ -142,7 +185,7 @@ describe("the box", () => {
     const replay = read(await pick());
     // What does fit is saved all the same.
     s.setItem(MOMENTS_KEY, "null");
-    vi.stubGlobal("localStorage", { ...s, setItem: (k: string, v: string) => { if (k === COACH_KEY) throw new Error("quota"); s.setItem(k, v); } });
+    refuse(COACH_KEY);
     expect(countReplay(replay, NOW)).toBe(false);
     expect(loadMoments(s)).toHaveLength(1);
     expect(markMine(replay, false, NOW)).toMatchObject({ counted: false, refused: true });
