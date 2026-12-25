@@ -79,9 +79,11 @@ function moved(by: Partial<Weights["base"]>): Weights {
  * For T-spins, a slot and the double in it count for more, a quad for less and a
  * wasted T is worse. `opener` is the noise of its first four bags, which such
  * players know by heart; without it their early attacks are missing below SS.
- * Over 324 games of B to X rank it makes 7 to 11 T-spin clears per 100 pieces,
- * 12 to 18 lines of attack in the first 28, and wins 3 to 5 of 10 against the
- * usual bot. The 15% of real players who make the most have 5 to 9, and 10 to 19.
+ * Over 972 games of B to X rank it makes 6 to 10 T-spin clears per 100 pieces,
+ * 11 to 18 lines of attack in the first 28, and wins 49 to 56 of 100 against the
+ * usual bot; at X+ 48 (54 games). The 15% of real players who make the most have
+ * 5 to 9, and 10 to 19. A third more on these weights gave 1 more T-spin, but
+ * only 38 of 100 wins at SS and 42 at X.
  */
 export const STYLES: Record<BotStyle, { weights: Weights; noise: number; opener?: number }> = {
   dig: {
@@ -89,7 +91,7 @@ export const STYLES: Record<BotStyle, { weights: Weights; noise: number; opener?
     noise: 1.5,
   },
   tspin: {
-    weights: moved({ tSlot: 2, tDouble: 1.5, quad: -1.5, wastedT: -2 }),
+    weights: moved({ tSlot: 1.5, tDouble: 1.1, quad: -1.1, wastedT: -1.5 }),
     noise: 1.2,
     opener: 0.4,
   },
