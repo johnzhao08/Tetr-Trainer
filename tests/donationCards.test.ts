@@ -52,7 +52,7 @@ describe("the kinds of donation", () => {
       const found = donationOf(boardFromRows(pictures(rows)[0]), [...letters.map((l) => pieceIn(rows, l)), pieceIn(rows, "*")])!;
       expect(found.column + 1, name).toBe(column);
       // The lowest piece over the open column.
-      expect(rows.map((row) => row[column - 1]).findLast((cell) => /[A-WYZ]/.test(cell)), name).toBe(by);
+      expect(rows.map((row) => row[column - 1]).filter((cell) => /[A-WYZ]/.test(cell)).at(-1), name).toBe(by);
     }
     const told = DONATION_CARDS.map((c) => c.examples.map(inWords));
     expect(told[0][0]).toEqual([
