@@ -24,8 +24,12 @@ function setup(size: number, match = new MatchReview(MATCH, MATCH.players[0])) {
 }
 const settled = () => new Promise((done) => setTimeout(done));
 
-it("keeps one core free and never uses more than four judges", () => {
-  expect([1, 2, 4, 16, undefined].map(poolSize)).toEqual([1, 1, 3, 4, 1]);
+it("keeps one core free, and uses more than four judges only with 8 GB of memory", () => {
+  const cores = [1, 2, 4, 16, undefined];
+  expect(cores.map((n) => poolSize(n, 8))).toEqual([1, 1, 3, 8, 1]);
+  expect(cores.map((n) => poolSize(n, 4))).toEqual([1, 1, 3, 4, 1]);
+  // Not every browser says how much there is.
+  expect(cores.map((n) => poolSize(n))).toEqual([1, 1, 3, 4, 1]);
 });
 
 it("gives every judge its own piece, and the next one with each answer", async () => {
