@@ -33,7 +33,7 @@ describe("a bot that lives off T-spins", () => {
   it("makes more of them than the usual one, and more attack in its first 28 pieces", () => {
     const both = [1, 2, 3, 4].map((seed) => [alone(seed, "tspin"), alone(seed)]);
     const total = (i: 0 | 1, what: keyof ReturnType<typeof alone>) => both.reduce((n, pair) => n + pair[i][what], 0);
-    // Measured in games of S rank: 8 against 3 for every 100 pieces.
+    // Measured in games of S rank: 7 against 3 for every 100 pieces.
     expect(total(0, "spins")).toBeGreaterThan(total(1, "spins") * 1.5);
     expect(total(0, "spins")).toBeGreaterThan(total(0, "quads"));
     expect(total(0, "attack")).toBeGreaterThan(total(1, "attack"));
