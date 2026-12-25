@@ -1868,4 +1868,5 @@ time {
 .opener-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 210px), 1fr)); align-items: end; gap: 16px; margin-top: 12px; }
 .opener-card .data-actions { margin-top: 16px; }
 .opener-steps figure { margin: 0; }
+.opener-steps + p { margin-top: 12px; }
 .opener-steps figcaption { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }

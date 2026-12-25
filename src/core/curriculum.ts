@@ -390,7 +390,7 @@ const surviveOpener: DrillDef = {
     "Answer with attack. Those who got past it made 10 lines in 28 pieces, those who did not made 4 or 5.",
     "Save your lines for T-spins and quads. Those who topped out made more plain clears and half as many T-spins.",
     "Keep moving. They placed 1.9 pieces per second, those who topped out 1.5.",
-    "The Library shows the usual T-spin openers and when each attack comes, under Openers to expect.",
+    "The Library shows the usual openers and when each attack comes, under Openers to expect.",
   ],
   // The rank is a placeholder like in `spar`; see `forPlayer`.
   opener: "B",
