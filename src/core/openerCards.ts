@@ -22,8 +22,10 @@ export type OpenerStep = {
   spin: { lines: 1 | 2 | 3; attack: number } | null;
   /** The least and the most lines it sends when the board is empty after this. */
   allClear?: readonly [least: number, most: number];
-  /** Lines they cleared with spins since the last picture, when it does not show that. */
-  between?: number;
+  /** The way on when the all clear of the last picture does not happen. */
+  otherwise?: true;
+  /** Lines they cleared with a T-spin since the last picture they had, when none shows it. */
+  between?: 1 | 2;
 };
 export type OpenerCard = {
   id: string;
@@ -104,6 +106,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
         piece: 14,
         rows: ["S........I", "SS.......I", "JS....ZOOI", "JJJ..ZZOOI", "XX...ZXXXX", "XXX***XXXX", "XXXX*LXXXX"],
         spin: { lines: 2, attack: 5 },
+        otherwise: true,
         between: 1,
       },
     ],

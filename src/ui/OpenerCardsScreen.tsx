@@ -15,18 +15,17 @@ const DRILLS = ["survive-opener", "versus-tspinner"];
 
 const RANKS = ["B to SS", "U and X", "X+"];
 
-function attackText({ piece, spin, allClear }: OpenerStep) {
+function attackText({ piece, spin, allClear, otherwise, between }: OpenerStep) {
+  const after = between ? ` after a ${SPINS[between]}` : "";
   const sends = allClear ? `all clear, ${allClear[0]} to ${allClear[1]} lines`
-    : spin ? `T-spin ${SPINS[spin.lines]}, ${plural(spin.attack, "line")}` : "no attack";
-  return `${piece ? `Piece ${piece}` : "Later"}: ${sends}`;
+    : spin ? `T-spin ${SPINS[spin.lines]}${after}, ${plural(spin.attack, "line")}` : "no attack";
+  const when = otherwise ? `Without the all clear, piece ${piece}` : piece ? `Piece ${piece}` : "Later";
+  return `${when}: ${sends}`;
 }
-
-/** Whole percents, but a rare opener is not one that never comes. */
-const percent = (n: number) => `${n > 0 && n < 0.5 ? "<1" : Math.round(n)}%`;
 
 function Shares() {
   const rest = RANKS.map((_, i) => 100 - OPENER_CARDS.reduce((sum, card) => sum + card.share[i], 0));
-  const cells = (shares: readonly number[]) => shares.map((n, i) => <td key={i}>{percent(n)}</td>);
+  const cells = (shares: readonly number[]) => shares.map((n, i) => <td key={i}>{n.toFixed(1)}%</td>);
   return (
     <section className="level-section opener-card" aria-labelledby="opener-shares">
       <h2 id="opener-shares">How often you meet them</h2>
@@ -66,7 +65,7 @@ function Card({ card, onPractise }: { card: OpenerCard; onPractise: () => void }
           </figure>
         ))}
       </div>
-      {card.bags && <p>Lines of attack in each of the first four bags: {card.bags.join(", ")}.</p>}
+      {card.bags && <p>Average lines of attack in each of the first four bags: {card.bags.join(", ")}.</p>}
       <h3>How to spot it</h3>
       <ul>{card.spot.map((text) => <li key={text}>{text}</li>)}</ul>
       <h3>What to do</h3>
@@ -100,7 +99,8 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
           <p>
             Watch the other board in the first 30 pieces. The pictures show their first bag and their stack
             just before each big attack. The outline is where the T goes in, and grey cells were stacked in an
-            earlier bag. A board can also come mirrored, or with other pieces in the same shape.
+            earlier bag. The pictures are examples: an attack can come a few pieces earlier or later, and a
+            board can be mirrored or have other pieces in the same shape.
           </p>
           <div className="data-actions">
             {DRILLS.map((id, i) => (
