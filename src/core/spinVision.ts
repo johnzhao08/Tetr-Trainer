@@ -34,7 +34,7 @@ export const TIERS: readonly Tier[] = [
   tier("all-spin-1", "All-spin in hand", "Spin an S, Z, L or J right now.", allSpin(1)),
   tier("all-spin-2", "All-spin with setup", "Set up an S, Z, L or J spin.", allSpin(2, 4)),
   tier("all-clear", "All clears", "Leave the board completely empty.", (p) => p.kind === "allClear"),
-  tier("donate-flat", "Donation: flat S or Z", "Lay it across the column, then clear both of its rows.", covering("flat")),
+  tier("donate-flat", "Donation: flat S or Z", "Lay it across the column, then open the column again with the T.", covering("flat")),
   tier("donate-upright", "Donation: upright S or Z", "Stand it on the step beside the column, as in Kaidan.", covering("upright")),
   tier("donate-jl", "Donation: J or L", "Hang it over the column, as in Parapet.", covering("jl")),
   tier("donate-mixed", "Donation: any cover", "Up to four pieces, and any of them may cover.", covering("mixed")),
