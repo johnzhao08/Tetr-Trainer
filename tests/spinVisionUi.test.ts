@@ -11,7 +11,7 @@ import { SpinRushResults } from "../src/ui/SpinRushResults";
 
 const noop = () => {};
 const menu = (progress: Progress) =>
-  renderToStaticMarkup(createElement(SpinMenu, { progress, onTier: noop, onRush: noop }));
+  renderToStaticMarkup(createElement(SpinMenu, { progress, onTier: noop, onRush: noop, onGuide: noop }));
 const results = (props: Partial<Parameters<typeof SpinRushResults>[0]>) =>
   renderToStaticMarkup(
     createElement(SpinRushResults, {

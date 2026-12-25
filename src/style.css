@@ -1863,8 +1863,9 @@ time {
 .speed-table ~ p { margin: 12px 0; max-width: 620px; line-height: 1.6; }
 
 /* Openers to expect */
-.opener-card p, .opener-card ul { max-width: 680px; font-size: 14px; line-height: 1.6; }
-.opener-card ul { margin: 0; padding-left: 18px; }
+.opener-card p, .opener-card :is(ul, ol) { max-width: 680px; font-size: 14px; line-height: 1.6; }
+.opener-card :is(ul, ol) { margin: 0; padding-left: 18px; }
+.opener-card ol > li + li { margin-top: 6px; }
 .opener-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(45%, 210px), 1fr)); align-items: end; gap: 16px; margin-top: 12px; }
 .opener-card .data-actions { margin-top: 16px; }
 .opener-steps figure { margin: 0; }

@@ -29,6 +29,7 @@ describe("module catalog", () => {
       "opener-cards",
     ]);
     expect(REFERENCE.map((m) => m.id)).toEqual([
+      "donations",
       "t-spin-basics",
       "finesse-fundamentals",
     ]);

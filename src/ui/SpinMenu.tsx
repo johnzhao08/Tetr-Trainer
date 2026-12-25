@@ -16,10 +16,13 @@ export function SpinMenu({
   progress,
   onTier,
   onRush,
+  onGuide,
 }: {
   progress: Progress;
   onTier: (id: string) => void;
   onRush: () => void;
+  /** Opens the page on the kinds of donation. */
+  onGuide: () => void;
 }) {
   const top = best(progress, RUSH_ID, "score");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -74,6 +77,7 @@ export function SpinMenu({
           </p>
         </div>
         {grid(TIERS.filter(isDonation))}
+        <button className="button" onClick={onGuide}>The kinds of donation, and when they are worth it</button>
       </section>
     </main>
   );
