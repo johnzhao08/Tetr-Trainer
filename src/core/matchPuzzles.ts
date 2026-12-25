@@ -24,7 +24,7 @@ type Raw = (typeof data)[number] & { lines?: number; piece?: string };
 const CLEARS = ["", "single", "double", "triple", "quad"];
 
 /** Columns 1 to 10 that a placement covers. */
-function columns(pose: Piece): string {
+export function columns(pose: Piece): string {
   const xs = cells(pose).map(([x]) => x + 1);
   const [lo, hi] = [Math.min(...xs), Math.max(...xs)];
   return lo === hi ? `column ${lo}` : `columns ${lo} to ${hi}`;
