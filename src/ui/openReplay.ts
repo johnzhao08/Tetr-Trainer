@@ -1,10 +1,12 @@
 // From a file the player picked to a review of their games.
-import { replayId, replayReview } from "../core/coachHistory";
+import { isMine, playerId, replayId, replayReview } from "../core/coachHistory";
+import type { HistoryEntry } from "../core/coachHistory";
 import { findMoments } from "../core/hardMoments";
+import type { HardMoment } from "../core/hardMoments";
 import type { MatchReview } from "../core/matchReview";
 import { MAX_SIZE, readReplay } from "../core/replayFile";
 import type { ReplayFile, ReplayPlayer } from "../core/replayFile";
-import { writeMoments, writeReview } from "./progressStorage";
+import { readCoachHistory, readMoments, writeMine, writeMoments, writeReview } from "./progressStorage";
 import { newSessionId } from "./sessionId";
 
 export type OpenReplay = {
@@ -17,22 +19,60 @@ export type OpenReplay = {
   picked: number;
   /** Whether what the coach finds counts in your leaks. */
   counted: boolean;
+  /** The player it is read for, as `playerId` has them. */
+  who?: string;
+  /** What was saved for the other player, in case these turn out not to be your games. */
+  aside?: Saved;
   /** The browser did not save it. Kept here, since a finished replay is not saved again. */
   refused?: boolean;
 };
 
+type Saved = { review: HistoryEntry; moments: HardMoment[] };
 type Opened = Promise<OpenReplay | { error: string }>;
 
 const TOO_BIG = "This file is over 20 MB, far more than a replay takes. Choose a .ttrm or .ttr file.";
 const UNREADABLE = "This file could not be read. Try to choose it again.";
 const NO_ENGINE = "The replay player could not be loaded. Check your connection and try again.";
 
+/** Saves both, also when one of them is refused. */
+function write(id: string, review: HistoryEntry | null, moments: HardMoment[]): boolean {
+  const kept = writeReview(id, review);
+  return writeMoments(id, moments) && kept;
+}
+
+/** Takes out what was saved of this replay for another player than `who`, and gives it back. */
+function takeOther(id: string, who: string): Saved | undefined {
+  const review = readCoachHistory().entries.find((e) => e.id === id);
+  if (!review?.who || review.who === who) return undefined;
+  const moments = readMoments().filter((m) => m.id.startsWith(`${id}/`));
+  write(id, null, []);
+  return { review, moments };
+}
+
+const putBack = ({ review, moments }: Saved) => write(review.id, review, moments);
+
+/**
+ * For a replay that is now on screen. Whoever says they are this player is not
+ * the other one, so what was saved for that one goes at once, unless the box
+ * says that this player's games do not count.
+ */
+export function claim(replay: OpenReplay): OpenReplay {
+  const { file, who, counted, aside } = replay;
+  if (!who || !counted) return replay;
+  const other = takeOther(replayId(file), who);
+  const known = aside?.review.who === who;
+  if (known) putBack(aside);
+  return { ...replay, aside: other ?? (known ? undefined : aside) };
+}
+
 export async function startReview(replay: OpenReplay, player: ReplayPlayer): Opened {
   try {
     // Loaded here, so the replay engine is not part of the first page load.
     const { MatchReview } = await import("../core/matchReview");
     const match = new MatchReview(replay.file, player);
-    return { ...replay, id: newSessionId(), match, picked: match.firstJudged(), counted: true, refused: false };
+    const who = playerId(player);
+    const counted = isMine(readCoachHistory(), `${replayId(replay.file)}/${who}`);
+    return { ...replay, id: newSessionId(), who, match, picked: match.firstJudged(), counted, refused: false };
   } catch {
     return { error: NO_ENGINE };
   }
@@ -42,13 +82,33 @@ export async function startReview(replay: OpenReplay, player: ReplayPlayer): Ope
  * Saves the coach's findings in your leaks and the hard moments once all is
  * read, or takes them out again. False when the browser refused.
  */
-export function countReplay({ file, match, counted }: OpenReplay, now: number): boolean {
+export function countReplay({ file, match, counted, who }: OpenReplay, now: number): boolean {
   if (!match) return true;
   const { done, total } = match.progress();
   if (counted && done < total) return true;
   const id = replayId(file);
-  const review = writeReview(id, counted ? replayReview(match.total(), file, now, match.play(), match.foe) : null);
-  return writeMoments(id, counted ? findMoments(match.rounds, file, now) : []) && review;
+  if (!counted) {
+    const saved = readCoachHistory().entries.find((e) => e.id === id)?.who;
+    // Then what is saved is about the other player.
+    if (saved && who && saved !== who) return true;
+    return write(id, null, []);
+  }
+  const review = replayReview(match.total(), file, now, match.play(), match.foe);
+  return write(id, review && { ...review, ...(who && { who }) }, findMoments(match.rounds, file, now));
+}
+
+/**
+ * As `countReplay`, when the player says whether these are their games. That is
+ * remembered for this file, and if they are not, those of the other player were.
+ */
+export function markMine(replay: OpenReplay, counted: boolean, now: number): Pick<OpenReplay, "counted" | "refused" | "aside"> {
+  const { file, who } = replay;
+  const id = replayId(file);
+  const kept = !who || writeMine(`${id}/${who}`, counted);
+  const aside = (counted && who && takeOther(id, who)) || replay.aside;
+  const done = countReplay({ ...replay, counted }, now);
+  const back = counted || !aside || putBack(aside);
+  return { counted, refused: !(kept && done && back), aside };
 }
 
 /** Only the last work taken counts, however long each takes, and none after `drop`. */
