@@ -51,6 +51,11 @@ describe("match puzzles", () => {
       expect([p.id, s.status, s.progress.solved]).toEqual([p.id, "playing", false]);
     }
   });
+  it("asks about each real moment only once, even under different goals", () => {
+    const starts = MATCH_PUZZLES.map(({ position: { rows, queue, hold } }) => JSON.stringify([rows, queue, hold]));
+    expect(starts.filter((s, i) => starts.indexOf(s) !== i)).toEqual([]);
+  });
+
   it("is solved by the pro's moves in exactly the piece count", () => {
     const wrong = MATCH_PUZZLES.filter((p) => {
       const s = solve(p);
