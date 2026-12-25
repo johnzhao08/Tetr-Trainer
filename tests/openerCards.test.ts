@@ -114,7 +114,8 @@ describe("the page", () => {
   it("shows every step with its attack in words, and offers both drills", () => {
     for (const card of OPENER_CARDS) {
       expect(html).toContain(card.name);
-      for (const { spin, allClear, piece } of card.steps) {
+      for (const { spin, allClear, piece, between } of card.steps) {
+        if (between) continue; // Has a test of its own.
         const when = piece ? `Piece ${piece}` : "Later";
         if (allClear) expect(html).toContain(`${when}: all clear, ${allClear[0]} to ${allClear[1]} lines`);
         else expect(html).toContain(spin ? `${when}: T-spin ${NAMES[spin.lines]}, ${spin.attack} lines` : `${when}: no attack`);
@@ -128,12 +129,21 @@ describe("the page", () => {
       expect(table).toContain(`<a href="#${card.id}">${card.name}</a>`);
       expect(html).toContain(`id="${card.id}"`);
     }
-    // 14 of 100 starts from B to SS rank, 24 at U and X, 29 at X+; what is left is the last row.
-    expect(table).toContain("<td>14%</td><td>24%</td><td>29%</td>");
-    const rest = [0, 1, 2].map((i) => Math.round(100 - OPENER_CARDS.reduce((sum, c) => sum + c.share[i], 0)));
-    expect(table).toContain(rest.map((n) => `<td>${n}%</td>`).join(""));
-    // One in a thousand is not "0%".
-    expect(table).toContain("<td>&lt;1%</td>");
+    // From B to SS rank, at U and X, and at X+.
+    expect(table).toContain("<td>13.7%</td><td>24.1%</td><td>29.4%</td>");
+    // What is left is the last row, so each column adds up as it stands there.
+    const shown = [...table.matchAll(/<td>([\d.]+)%<\/td>/g)].map((m) => Number(m[1]));
+    expect(shown).toHaveLength(3 * (OPENER_CARDS.length + 1));
+    for (const i of [0, 1, 2]) expect(shown.filter((_, at) => at % 3 === i).reduce((a, b) => a + b)).toBeCloseTo(100, 5);
+  });
+
+  it("tells that the double of a perfect clear opener comes when there was no all clear", () => {
+    expect(html).toContain("Without the all clear, piece 14: T-spin Double after a Single, 5 lines");
+  });
+
+  it("tells examples from averages", () => {
+    expect(html).toContain("The pictures are examples");
+    expect(html).toContain("Average lines of attack in each of the first four bags: 2, 4, 5, 7.");
   });
 
   it("offers both drills", () => {
