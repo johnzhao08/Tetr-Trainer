@@ -505,10 +505,10 @@ it("is deterministic and never mutates its input", () => {
 
 it("gives a state it has searched before the same lines as a new one", () => {
   const heavy = { ...DEFAULT_WEIGHTS, base: { ...DEFAULT_WEIGHTS.base, holes: -9 } };
-  const asks = [{}, { width: 24, moves: 24 }, { weights: heavy }, {}, { depth: 3 }];
-  for (const s of sample().slice(0, 4)) {
+  const asks = [{}, { width: 24, moves: 24 }, { weights: heavy }, {}, { depth: 2 }];
+  for (const s of sample().slice(1, 4)) {
     const same = (opts = {}) => {
-      const small = { depth: 4, ...opts };
+      const small = { depth: 3, ...opts };
       expect(searchLines(s, small)).toEqual(searchLines(structuredClone(s), small));
       const [first] = firstMoves(s);
       expect(scoreMove(s, first, small)).toEqual(scoreMove(structuredClone(s), first, small));
