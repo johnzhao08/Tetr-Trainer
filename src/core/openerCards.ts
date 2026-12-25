@@ -88,7 +88,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     id: "pco",
     name: "Perfect clear opener",
     also: "Also called PCO. It is built to empty the board with the 10th piece, but only 6 of 100 had done so by piece 11. The others stack on and go for T-spins.",
-    share: [3.8, 21.6, 16.5],
+    share: [3.8, 21.6, 16.6],
     bags: [0, 3, 5, 6],
     steps: [
       {

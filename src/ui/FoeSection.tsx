@@ -4,7 +4,7 @@ import { plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
 import { findDrill } from "../core/drillLookup";
 import { addMet, digsALot, EARLY_PIECES, SOON_OVER, strikesEarly } from "../core/foes";
-import type { Foe, Openers } from "../core/foes";
+import type { Foe, Met, Openers } from "../core/foes";
 import { OPENER_CARDS } from "../core/openerCards";
 import { drillAgainst } from "../core/openerDrills";
 import type { Start } from "../core/skills";
@@ -23,6 +23,12 @@ type Rounds = { won: number; lost: number };
 const record = ({ won, lost }: Rounds) => `${won} of ${won + lost}`;
 /** Whether the files said who won. */
 const known = ({ won, lost }: Rounds) => won + lost > 0;
+/** What came of `rounds` against an opener. */
+function outcome({ rounds, won, lost }: Met) {
+  if (!known({ won, lost })) return "";
+  const unknown = rounds - won - lost;
+  return `, you won ${won}${unknown ? ` and lost ${lost} (${unknown} unknown)` : ""}`;
+}
 const losing = ({ won, lost }: Rounds) => lost > won;
 /** Rounds that were over early, as part of all. */
 function soonOver(soon: Rounds & { unsure: number }) {
@@ -80,7 +86,7 @@ function OpenersSection({ openers: { rounds, met }, title, text, enough, onStart
           <figure key={id}>
             <MiniBoard rows={steps[0].rows} label={`First bag of ${name}`} />
             <figcaption>
-              {name}: {plural(met[id].rounds, "round")}{known(met[id]) && `, you won ${met[id].won}`}
+              {name}: {plural(met[id].rounds, "round")}{outcome(met[id])}
             </figcaption>
             {losing(met[id]) && met[id].won + met[id].lost >= enough && (
               <button

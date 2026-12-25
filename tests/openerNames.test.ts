@@ -3,6 +3,7 @@ import type { Point, Tetromino } from "../src/core/board";
 import { OPENER_CARDS } from "../src/core/openerCards";
 import { BAGS, nameStart, openerOf } from "../src/core/openerNames";
 import type { StartPiece } from "../src/core/openerNames";
+import { SWAP } from "../src/core/position";
 import { playGame } from "../src/core/replayTurns";
 import type { PlayedGame } from "../src/core/replayTurns";
 import { MATCH } from "./support/replays";
@@ -15,7 +16,7 @@ function piecesOf(rows: readonly string[], order = "IJLOSZT"): StartPiece[] {
   });
 }
 const mirror = (pieces: StartPiece[]): StartPiece[] =>
-  pieces.map((p) => ({ ...p, cells: p.cells.map(([x, y]): Point => [9 - x, y]) }));
+  pieces.map((p) => ({ ...p, type: SWAP[p.type], cells: p.cells.map(([x, y]): Point => [9 - x, y]) }));
 const all = OPENER_CARDS.flatMap(({ id }) => BAGS[id].map((rows) => ({ id, rows })));
 
 describe("the first bags an opener is known by", () => {
@@ -48,6 +49,36 @@ describe("the first bags an opener is known by", () => {
     expect(six).toHaveLength(6);
     const j: StartPiece = { type: "J", cells: [[4, 0], [5, 9], [6, 9], [7, 9]], cleared: 0 };
     expect(nameStart([...six.slice(0, 3), j, ...six.slice(3)])).toBe("mountainous-2");
+  });
+
+  describe("with one piece in hold", () => {
+    const whole = all.filter(({ rows }) => piecesOf(rows).length === 7);
+    /** The bag without `type`, then three pieces of the next bag, high above it. */
+    const holding = (pieces: StartPiece[], type: Tetromino) => {
+      const six = pieces.filter((p) => p.type !== type);
+      return [...six, ...six.slice(0, 3).map((p) => ({ ...p, cells: p.cells.map(([x, y]): Point => [x, y + 9]) }))];
+    };
+
+    it("names it, whichever piece it is", () => {
+      for (const { id, rows } of whole)
+        for (const { type } of piecesOf(rows)) {
+          // Without the J, the flat top of LST is what four.lol draws as the basic shape of TKI.
+          const name = id === "lst" && type === "J" ? "tki" : id;
+          expect(nameStart(holding(piecesOf(rows), type)), `${id} ${type}`).toBe(name);
+          expect(nameStart(mirror(holding(piecesOf(rows), type))), `${id} ${type} mirrored`).toBe(name);
+        }
+    });
+
+    it("does not when the piece went elsewhere, cannot go in any more, or is another than the picture lacks", () => {
+      const pieces = piecesOf(BAGS.pco[0]);
+      const elsewhere = pieces.map((p) => (p.type === "L" ? { ...p, cells: p.cells.map(([x, y]): Point => [x, y + 4]) } : p));
+      expect(nameStart(elsewhere)).toBeNull();
+      // What the first bag clears moves its place; what the next bag clears came after.
+      const held = holding(pieces, "L");
+      expect(nameStart(held.map((p, i) => (i === 5 ? { ...p, cleared: 1 } : p)))).toBeNull();
+      expect(nameStart(held.map((p, i) => (i === 6 ? { ...p, cleared: 1 } : p)))).toBe("pco");
+      expect(nameStart(held.map((p) => (p.type === "O" ? { ...p, type: "L" } : p)))).toBeNull();
+    });
   });
 
   it("does not name another shape, a start too short, or what comes after a clear", () => {

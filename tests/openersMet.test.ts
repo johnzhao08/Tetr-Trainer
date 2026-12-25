@@ -96,6 +96,9 @@ describe("what it says", () => {
     expect(out).toContain("Perfect clear opener: 1 round<");
     expect(out).not.toContain("other");
     expect(out).not.toContain("<button");
+    // One won and four nobody knows of are not four lost.
+    const some = after(foe({ rounds: 5, met: { pco: met(5, 1, 0) } }));
+    expect(some).toContain("Perfect clear opener: 5 rounds, you won 1 and lost 0 (4 unknown)<");
   });
 
   it("adds up the last weeks, and waits for 5 rounds before it offers a drill", () => {

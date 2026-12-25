@@ -2,6 +2,7 @@
 import { cells } from "./board";
 import type { Point, Tetromino } from "./board";
 import { OPENER_CARDS } from "./openerCards";
+import { SWAP } from "./position";
 import type { ReplayTurn } from "./replayTurns";
 
 /** Other first bags of the same openers, copied from diagrams that are numbered from 0 as they come on the page. */
@@ -63,20 +64,28 @@ export type StartPiece = {
 };
 
 const SIX = 24;
-/** The same for a shape and its mirror image. */
-function keyOf(shape: readonly Point[]): string {
-  const text = (points: readonly Point[]) => points.map(([x, y]) => y * 10 + x).sort((a, b) => a - b).join();
-  const [a, b] = [text(shape), text(shape.map(([x, y]) => [9 - x, y]))];
+/** The same for a shape and its mirror image, and for the piece it still `lacks`. */
+function keyOf(shape: readonly Point[], lacks?: Tetromino): string {
+  const text = (points: readonly Point[], piece = "") => points.map(([x, y]) => y * 10 + x).sort((a, b) => a - b).join() + piece;
+  const [a, b] = [text(shape, lacks), text(shape.map(([x, y]) => [9 - x, y]), lacks && SWAP[lacks])];
   return a < b ? a : b;
 }
 
+type Bag = ReadonlyMap<Tetromino, readonly Point[]>;
+const cellsOf = (bag: Bag, without?: Tetromino) => [...bag].flatMap(([type, at]) => (type === without ? [] : at));
+
 /** Shape to card. A whole bag is also known without its T, as that can go anywhere. */
 const KNOWN = new Map<string, string>();
+/** Whole bags less one piece, to card. */
+const LACKING = new Map<string, string>();
 for (const [id, bags] of Object.entries(BAGS))
   for (const rows of bags) {
-    const filled = rows.flatMap((row, i) => [...row].flatMap((type, x) => (type === "." ? [] : [{ type, at: [x, rows.length - 1 - i] as Point }])));
-    const others = filled.filter(({ type }) => type !== "T");
-    for (const shape of [filled, others]) if (shape.length >= SIX) KNOWN.set(keyOf(shape.map(({ at }) => at)), id);
+    const bag = new Map<Tetromino, Point[]>();
+    rows.forEach((row, i) => [...row].forEach((type, x) => {
+      if (type !== ".") bag.set(type as Tetromino, [...(bag.get(type as Tetromino) ?? []), [x, rows.length - 1 - i]]);
+    }));
+    for (const shape of [cellsOf(bag), cellsOf(bag, "T")]) if (shape.length >= SIX) KNOWN.set(keyOf(shape), id);
+    if (bag.size === 7) for (const type of bag.keys()) LACKING.set(keyOf(cellsOf(bag, type), type), id);
   }
 
 /** Pieces among which the first bag is looked for: one can wait in hold, and come after some of the next. */
@@ -85,19 +94,26 @@ const LOOK = 9;
 /** The card of the opener these first pieces build, or null. */
 export function nameStart(pieces: readonly StartPiece[]): string | null {
   const bag = new Map<Tetromino, readonly Point[]>();
+  let whole = true;
   for (const { type, cells: at, cleared } of pieces.slice(0, LOOK)) {
-    if (!bag.has(type)) bag.set(type, at);
+    const first = !bag.has(type);
+    if (first) bag.set(type, at);
     // Nothing lies where it went down any more.
-    if (cleared) break;
+    if (cleared) {
+      whole = !first;
+      break;
+    }
   }
-  const without = (left?: Tetromino) => [...bag].flatMap(([type, at]) => (type === left ? [] : at));
-  // The whole bag says most, then all but the T, then all but the piece in hold.
+  // The whole bag says most, then all but the T, then all but one where a page shows six.
   for (const left of [undefined, "T", ...bag.keys()] as (Tetromino | undefined)[]) {
-    const shape = without(left);
+    const shape = cellsOf(bag, left);
     const id = shape.length >= SIX ? KNOWN.get(keyOf(shape)) : undefined;
     if (id) return id;
   }
-  return null;
+  // The last piece is in hold and its place still open. Had the others cleared a line it would be gone: a TKI whose T
+  // clears a single before the S is there is another plan. Nor is it the same opener with that piece elsewhere.
+  const [held, ...more] = (Object.keys(SWAP) as Tetromino[]).filter((type) => !bag.has(type));
+  return whole && held && !more.length ? (LACKING.get(keyOf(cellsOf(bag), held)) ?? null) : null;
 }
 
 /** The same for a round played again. */
