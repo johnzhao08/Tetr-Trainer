@@ -3,6 +3,7 @@ import { plural } from "../core/coachSummary";
 import { findDrill } from "../core/drillLookup";
 import { OPENER_CARDS } from "../core/openerCards";
 import type { OpenerCard, OpenerStep } from "../core/openerCards";
+import { drillAgainst } from "../core/openerDrills";
 import { saveSettings } from "../core/settings";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
@@ -52,7 +53,7 @@ function Shares() {
   );
 }
 
-function Card({ card }: { card: OpenerCard }) {
+function Card({ card, onPractise }: { card: OpenerCard; onPractise: () => void }) {
   return (
     <section className="level-section opener-card" aria-labelledby={card.id}>
       <h2 id={card.id}>{card.name}</h2>
@@ -70,6 +71,9 @@ function Card({ card }: { card: OpenerCard }) {
       <ul>{card.spot.map((text) => <li key={text}>{text}</li>)}</ul>
       <h3>What to do</h3>
       <ul>{card.answer.map((text) => <li key={text}>{text}</li>)}</ul>
+      <button className="button" aria-label={`Practise against it: ${card.name}`} onClick={onPractise}>
+        Practise against it
+      </button>
       <p className="step-note">
         Boards from{" "}
         {card.sources.map(({ title, url }, i) => (
@@ -87,6 +91,7 @@ function Card({ card }: { card: OpenerCard }) {
 export function OpenerCardsScreen({ settings: initial, onHome, onStart }: ModuleScreenProps) {
   const [settings, setSettings] = useState(initial);
   const [dialog, setDialog] = useState(false);
+  const start = (id: string) => onStart({ kind: "drill", id }, settings);
   return (
     <div className="app-shell">
       <ModuleHeader title="Openers to expect" onHome={() => onHome(settings)} onSettings={() => setDialog(true)} />
@@ -99,14 +104,14 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
           </p>
           <div className="data-actions">
             {DRILLS.map((id, i) => (
-              <button key={id} className={i ? "button" : "button primary"} onClick={() => onStart({ kind: "drill", id }, settings)}>
+              <button key={id} className={i ? "button" : "button primary"} onClick={() => start(id)}>
                 Start {findDrill(id)!.drill.title}
               </button>
             ))}
           </div>
         </section>
         <Shares />
-        {OPENER_CARDS.map((card) => <Card key={card.id} card={card} />)}
+        {OPENER_CARDS.map((card) => <Card key={card.id} card={card} onPractise={() => start(drillAgainst(card.id))} />)}
       </main>
       {dialog && (
         <SettingsDialog
