@@ -37,7 +37,7 @@ describe("a bot that lives off T-spins", () => {
     expect(total(0, "spins")).toBeGreaterThan(total(1, "spins") * 1.5);
     expect(total(0, "spins")).toBeGreaterThan(total(0, "quads"));
     expect(total(0, "attack")).toBeGreaterThan(total(1, "attack"));
-  }, 60000);
+  });
 
   it("says so in its label", () => {
     expect(botLabel({ rank: "A", pps: 1.44, style: "tspin" })).toBe(
