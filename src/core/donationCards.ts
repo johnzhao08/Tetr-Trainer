@@ -14,6 +14,9 @@ import type { CoverType } from "./donation";
 
 export type Shares = readonly [low: number, middle: number, top: number];
 
+/** `by` is the piece over the column, and `column` counts from 1. */
+type Example = { rows: readonly string[]; by: string; column: number; title: string; url?: string };
+
 export type DonationCard = {
   id: string;
   name: string;
@@ -24,7 +27,9 @@ export type DonationCard = {
   share?: Shares;
   /** The tier of Spin vision that trains it. */
   tier: string;
-  examples: readonly { rows: readonly string[]; title: string; url?: string }[];
+  /** What to expect there, when the tier has other kinds too. */
+  mixed?: string;
+  examples: readonly Example[];
   spot: readonly string[];
   good: readonly string[];
   bad: readonly string[];
@@ -47,6 +52,8 @@ export const DONATION_CARDS: readonly DonationCard[] = [
         rows: [
           "........S.", "........SS", "XXXXZZ***S", "XXXXXZZ*XX", "XXXXX...XX", "XXXXX...XX", "XXXXX...XX",
         ],
+        by: "Z",
+        column: 6,
         ...four("stmb", "STMB Cave"),
       },
     ],
@@ -74,6 +81,8 @@ export const DONATION_CARDS: readonly DonationCard[] = [
       {
         // Diagram 0, page 2.
         rows: ["...IIII...", "XXXXXX***Z", "XXXXXXX*ZZ", "XXXXXXXXZ.", "XXXXXXXXX."],
+        by: "Z",
+        column: 10,
         ...four("kaidan", "Kaidan"),
       },
     ],
@@ -101,11 +110,15 @@ export const DONATION_CARDS: readonly DonationCard[] = [
       {
         // Diagram 0: a double.
         rows: ["....SS..J.", "XXXSS***JX", "XXXXXX*JJX", WELL, WELL, WELL, WELL],
+        by: "J",
+        column: 8,
         ...four("parapet", "Parapet"),
       },
       {
         // Diagram 10, page 3: a single, which leaves a row more for the quad.
         rows: ["X....SS*.J", "XXZZSS**.J", "XXXZZXX*JJ", "XXXXXXXX.X", "XXXXXXXX.X", "XXXXXXXX.X"],
+        by: "J",
+        column: 9,
         ...four("parapet", "Parapet"),
       },
     ],
@@ -129,12 +142,15 @@ export const DONATION_CARDS: readonly DonationCard[] = [
     cover: "other",
     share: [24, 24, 21],
     tier: "donate-mixed",
+    mixed: "These puzzles mix all kinds. In 18 of the 30 an O, I or T covers.",
     examples: [
       {
         rows: [
           ".X........", "XX.....XXX", "X***XOOXXX", "XX*XXOOXXX",
           "XXXXX.XXXX", "XXXXX.XXXX", "XXXXX.XXXX", "XXXXX.XXXX",
         ],
+        by: "O",
+        column: 6,
         title: "a real TETRA LEAGUE match, X+ rank, December 2026",
       },
     ],
@@ -153,12 +169,15 @@ export const DONATION_CARDS: readonly DonationCard[] = [
     name: "Two doubles in a row",
     also: "Called Shachiku Train. The slot of the second double is ready when the first one is gone.",
     tier: "donate-mixed",
+    mixed: "There are no puzzles for two doubles in a row. These mix all kinds, and each asks for one donation.",
     examples: [
       {
         // Diagram 14, page 2, with X for the four full lines under it.
         rows: [
           "...Z......", "..ZZ......", "XXZ***LLXX", "XXXX*SSLXX", "XXXXSS.LXX", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX",
         ],
+        by: "S",
+        column: 7,
         ...four("shachiku-train", "Shachiku Train"),
       },
     ],
@@ -194,5 +213,16 @@ export function pictures(rows: readonly string[]): [before: string[], covered: s
     filled(rows.map((row) => row.replace(/[^X]/g, "."))),
     [...rows],
     filled(rows.filter((row) => row.includes(".")).map((row) => row.replaceAll("*", "T"))),
+  ];
+}
+
+/** The three pictures in words, for who cannot see them. */
+export function inWords({ rows, by, column }: Example): [before: string, covered: string, after: string] {
+  const slot = rows.flatMap((row) => [...row].flatMap((cell, x) => (cell === "*" ? [x + 1] : [])));
+  const lines = rows.filter((row) => row.includes("*") && !row.includes(".")).length;
+  return [
+    `Column ${column} is open.`,
+    `The ${by} covers column ${column}. The T goes into columns ${Math.min(...slot)} to ${Math.max(...slot)}.`,
+    `The T-spin ${lines === 1 ? "single" : "double"} cleared the cover, and column ${column} is open again.`,
   ];
 }

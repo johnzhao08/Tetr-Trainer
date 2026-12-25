@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { COVERED, DONATION_CARDS, PER_100_PIECES, pictures } from "../core/donationCards";
+import { COVERED, DONATION_CARDS, inWords, PER_100_PIECES, pictures } from "../core/donationCards";
 import type { DonationCard } from "../core/donationCards";
 import { saveSettings } from "../core/settings";
 import { MiniBoard } from "./MiniBoard";
@@ -57,15 +57,16 @@ function Ends() {
         </tbody>
       </table>
       <p>
-        Counted in 300 TETRA LEAGUE matches, each time a piece went over an open column at least two deep. A
-        plain clear ends Back-to-Back, so a cover that has to be dug out costs you twice.
+        Counted in 300 TETRA LEAGUE matches, each time a piece went over an open column at least two deep.
+        Covers that were still there when the round ended, before those 21 pieces, are left out. A plain clear
+        ends Back-to-Back, so a cover that has to be dug out costs you twice.
       </p>
     </section>
   );
 }
 
 function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void }) {
-  const { id, name, also, share, examples, spot, good, bad } = card;
+  const { id, name, also, share, mixed, examples, spot, good, bad } = card;
   const list = (title: string, texts: readonly string[]) => (
     <>
       <h3>{title}</h3>
@@ -76,18 +77,19 @@ function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void
     <section className="level-section opener-card" aria-labelledby={`donation-${id}`}>
       <h2 id={`donation-${id}`}>{name}</h2>
       <p>{also}</p>
-      {examples.map(({ rows, title, url }, n) => (
+      {examples.map((example, n) => (
         <div key={n}>
           <div className="opener-steps">
-            {pictures(rows).map((picture, i) => (
+            {pictures(example.rows).map((picture, i) => (
               <figure key={i}>
-                <MiniBoard rows={picture} label={`${name}, example ${n + 1}: ${STAGES[i]}`} />
+                <MiniBoard rows={picture} label={inWords(example)[i]} />
                 <figcaption>{STAGES[i]}</figcaption>
               </figure>
             ))}
           </div>
           <p className="step-note">
-            Board from {url ? <a href={url} target="_blank" rel="noreferrer">{title}</a> : title}
+            Board from{" "}
+            {example.url ? <a href={example.url} target="_blank" rel="noreferrer">{example.title}</a> : example.title}
           </p>
         </div>
       ))}
@@ -95,7 +97,10 @@ function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void
       {list("How to spot it", spot)}
       {list("When it is good", good)}
       {list("When to leave it", bad)}
-      <button className="button" aria-label={`Practise: ${name}`} onClick={onPractise}>Practise it</button>
+      {mixed && <p>{mixed}</p>}
+      <button className="button" aria-label={mixed ? undefined : `Practise: ${name}`} onClick={onPractise}>
+        {mixed ? "Practise mixed donations" : "Practise it"}
+      </button>
     </section>
   );
 }
@@ -111,9 +116,10 @@ export function DonationsScreen({ settings: initial, onHome, onStart }: ModuleSc
       <main className="home-layout">
         <section className="level-section opener-card" aria-label="What a donation is">
           <p>
-            In a donation your own piece covers an open column for a moment. The T-spin then clears the whole
-            cover, so the column is open again and Back-to-Back goes on. You get the T-spin without filling the
-            column first, and the rows below stay as they were.
+            In a donation your own piece covers an open column for a moment, with at least two empty cells
+            below it. A full T-spin, not a mini, then clears the whole cover, so the column is open again and
+            Back-to-Back goes on. You get the T-spin without filling the column first, and the rows below stay
+            as they were.
           </p>
           <div className="data-actions">
             <button className="button primary" onClick={() => practise("donate-mixed")}>Practise all kinds</button>

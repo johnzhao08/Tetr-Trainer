@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
 import { REFERENCE } from "../src/core/catalog";
 import { donationOf } from "../src/core/donation";
-import { COVERED, DONATION_CARDS, pictures } from "../src/core/donationCards";
+import { COVERED, DONATION_CARDS, inWords, pictures } from "../src/core/donationCards";
 import { boardFromRows } from "../src/core/position";
 import { defaultSettings } from "../src/core/settings";
 import { findSpins } from "../src/core/spins";
@@ -45,11 +45,30 @@ describe("the kinds of donation", () => {
     const single = DONATION_CARDS.find((c) => c.id === "jl")!.examples[1].rows;
     expect(pictures(single)[2].slice(0, 2)).toEqual(["X....SST.J", "XXZZSSTT.J"]);
   });
-  it("leads each to a tier of Spin vision that trains it", () => {
-    for (const { tier, cover } of DONATION_CARDS) {
-      const found = TIERS.find((t) => t.id === tier)!;
-      expect(found.puzzles.every((p) => p.kind === "donation")).toBe(true);
-      if (cover && cover !== "other") expect(found.puzzles.every((p) => p.cover === cover)).toBe(true);
+  it("puts each picture in words that fit the board", () => {
+    for (const example of examples) {
+      const { rows, by, column, name } = example;
+      const letters = [...new Set(rows.join("").replace(/[.X*]/g, ""))];
+      const found = donationOf(boardFromRows(pictures(rows)[0]), [...letters.map((l) => pieceIn(rows, l)), pieceIn(rows, "*")])!;
+      expect(found.column + 1, name).toBe(column);
+      // The lowest piece over the open column.
+      expect(rows.map((row) => row[column - 1]).findLast((cell) => /[A-WYZ]/.test(cell)), name).toBe(by);
+    }
+    const told = DONATION_CARDS.map((c) => c.examples.map(inWords));
+    expect(told[0][0]).toEqual([
+      "Column 6 is open.",
+      "The Z covers column 6. The T goes into columns 7 to 9.",
+      "The T-spin double cleared the cover, and column 6 is open again.",
+    ]);
+    expect(told[2][1][2]).toBe("The T-spin single cleared the cover, and column 9 is open again.");
+  });
+  it("leads each to a tier of Spin vision that trains it, or says what the puzzles mix", () => {
+    for (const { id, tier, cover, mixed } of DONATION_CARDS) {
+      const { puzzles } = TIERS.find((t) => t.id === tier)!;
+      expect(puzzles.every((p) => p.kind === "donation")).toBe(true);
+      expect(puzzles.every((p) => p.cover === cover), id).toBe(!mixed);
+      if (cover && mixed)
+        expect(mixed).toContain(`${puzzles.filter((p) => p.cover === cover).length} of the ${puzzles.length}`);
     }
   });
   it("adds up: every donation has one kind of cover, and every cover one end", () => {
@@ -68,12 +87,19 @@ describe("the page", () => {
     expect(REFERENCE.some((m) => m.id === "donations")).toBe(true);
   });
   it("shows each kind with three pictures an example, its share and a way to practise it", () => {
-    for (const { name, share } of DONATION_CARDS) {
+    for (const { name, share, mixed } of DONATION_CARDS) {
       expect(html).toContain(name);
-      expect(html).toContain(`aria-label="Practise: ${name}"`);
+      if (mixed) expect(html).toContain(mixed);
+      else expect(html).toContain(`aria-label="Practise: ${name}"`);
       if (share) expect(html).toContain(`${share[2]} of 100 donations at X+ rank, ${share[0]} of 100 from B to SS`);
     }
     expect(html.match(/<figure/g)).toHaveLength(3 * examples.length);
+    expect(html.match(/>Practise mixed donations</g)).toHaveLength(DONATION_CARDS.filter((c) => c.mixed).length);
+  });
+  it("says what counts as a donation, and which covers were not counted", () => {
+    expect(html).toMatch(/at least two empty cells/);
+    expect(html).toMatch(/full T-spin/);
+    expect(html).toMatch(/round ended/);
   });
   it("tells good from bad and shows what became of covered columns", () => {
     expect(html).toContain("Is it worth it?");
