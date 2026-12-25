@@ -1877,7 +1877,7 @@ time {
 .opener-card .data-actions { margin-top: 16px; }
 .opener-steps figure { margin: 0; }
 .opener-steps + p { margin-top: 12px; }
-.opener-card ul + .button { margin-top: 12px; }
+.opener-card ul + :is(p, .button), .opener-card ul + p + .button { margin-top: 12px; }
 .openers-met { align-items: start; }
 .openers-met .mini-board { aspect-ratio: 2 / 1; }
 .openers-met .button { margin-top: 8px; }
