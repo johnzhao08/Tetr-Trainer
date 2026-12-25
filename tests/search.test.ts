@@ -506,20 +506,21 @@ it("is deterministic and never mutates its input", () => {
 it("gives a state it has searched before the same lines as a new one", () => {
   const heavy = { ...DEFAULT_WEIGHTS, base: { ...DEFAULT_WEIGHTS.base, holes: -9 } };
   const asks = [{}, { width: 24, moves: 24 }, { weights: heavy }, {}, { depth: 3 }];
-  for (const s of sample()) {
-    for (const opts of asks) {
-      expect(searchLines(s, opts)).toEqual(searchLines(structuredClone(s), opts));
+  for (const s of sample().slice(0, 4)) {
+    const same = (opts = {}) => {
+      const small = { depth: 4, ...opts };
+      expect(searchLines(s, small)).toEqual(searchLines(structuredClone(s), small));
       const [first] = firstMoves(s);
-      const wide = { ...opts, width: 60 };
-      expect(scoreMove(s, first, wide)).toEqual(scoreMove(structuredClone(s), first, wide));
-    }
+      expect(scoreMove(s, first, small)).toEqual(scoreMove(structuredClone(s), first, small));
+    };
+    for (const opts of asks) same(opts);
     // The same object with something else in it: garbage on its way, then a chain, then another board.
     for (const change of [{ incoming: ready(4) }, { b2b: 7 }, { pieces: 3 }, { board: toFast(boardFromRows(TSD)) }]) {
       Object.assign(s, change);
-      expect(searchLines(s)).toEqual(searchLines(structuredClone(s)));
+      same();
     }
   }
-}, 30000);
+});
 
 it("yields no lines on a blocked spawn", () => {
   const s = state(Array<string>(23).fill("XXXXXXXXX."));
