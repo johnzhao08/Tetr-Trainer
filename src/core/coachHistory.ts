@@ -9,7 +9,7 @@ import { addMet, digsALot, isKnown, isStartKnown, parseFoe, strikesEarly } from 
 import type { Foe, Openers } from "./foes";
 import { hash } from "./hash";
 import type { Progress } from "./progress";
-import type { ReplayFile } from "./replayFile";
+import type { ReplayFile, ReplayPlayer } from "./replayFile";
 import { addPlay, noPlay, parsePlay, SITUATIONS } from "./situations";
 import type { PlayTotals } from "./situations";
 import { trainSkill } from "./skills";
@@ -42,23 +42,34 @@ export type HistoryEntry = {
   play?: PlayTotals;
   /** The opponent of a match, and your rounds against them. */
   foe?: Foe;
+  /** The player of a replay it is about, as `playerId` has them. Older entries do not say. */
+  who?: string;
 };
-export type CoachHistory = { version: 1; entries: HistoryEntry[] };
+export type CoachHistory = {
+  version: 1;
+  entries: HistoryEntry[];
+  /** Replays somebody said are not theirs, each as `replayId/playerId`, so the box stays as it was left. */
+  notMine?: string[];
+};
+/** Past this many the oldest are forgotten. */
+const NOT_MINE = 100;
 
 export const emptyHistory = (): CoachHistory => ({ version: 1, entries: [] });
 
-const removeEntry = ({ entries }: CoachHistory, id: string): CoachHistory =>
-  ({ version: 1, entries: entries.filter((e) => e.id !== id) });
+const removeEntry = (history: CoachHistory, id: string): CoachHistory =>
+  ({ ...history, entries: history.entries.filter((e) => e.id !== id) });
 
 /** Replaces an entry with the same id; past the limit the oldest go. */
 export function addEntry(history: CoachHistory, entry: HistoryEntry): CoachHistory {
   const entries = [...removeEntry(history, entry.id).entries, entry].sort((a, b) => a.at - b.at);
-  return { version: 1, entries: entries.slice(-KEPT) };
+  return { ...history, entries: entries.slice(-KEPT) };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const isCount = (v: unknown): v is number => isAmount(v) && Number.isSafeInteger(v);
+/** The name of a replay or player: far shorter than this. */
+const isName = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 100;
 
 function parseSource(value: unknown): Source | null {
   if (!isObject(value)) return null;
@@ -82,13 +93,18 @@ function parseEntry(value: unknown): HistoryEntry | null {
   }
   // Only a match has these.
   const [play, foe] = source.kind === "replay" ? [parsePlay(value.play), parseFoe(value.foe)] : [];
-  return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }), ...(foe && { foe }) };
+  const who = source.kind === "replay" && isName(value.who) ? { who: value.who } : {};
+  return { id, at, source, judged, asGood, leaks, attackMissed, ...(play && { play }), ...(foe && { foe }), ...who };
 }
+
+const withNotMine = ({ version, entries }: CoachHistory, keys: string[]): CoachHistory =>
+  ({ version, entries, ...(keys.length && { notMine: keys.slice(-NOT_MINE) }) });
 
 /** Null when this is no coach history. Damaged entries are left out. */
 export function parseHistory(value: unknown): CoachHistory | null {
   if (!isObject(value) || value.version !== 1 || !Array.isArray(value.entries)) return null;
-  return value.entries.map(parseEntry).filter((e) => e !== null).reduce(addEntry, emptyHistory());
+  const history = value.entries.map(parseEntry).filter((e) => e !== null).reduce(addEntry, emptyHistory());
+  return withNotMine(history, Array.isArray(value.notMine) ? value.notMine.filter(isName) : []);
 }
 
 export function loadHistory(storage: Pick<Storage, "getItem">): CoachHistory {
@@ -117,6 +133,17 @@ export function keepReview(
   return history.entries.every((e) => e.id !== id) || saveHistory(storage, removeEntry(history, id));
 }
 
+/** Whether the games named `key` count, as they do until somebody says no. */
+export const isMine = ({ notMine }: CoachHistory, key: string) => !notMine?.includes(key);
+
+/** Remembers whether they do. True when it is saved. */
+export function keepMine(storage: Pick<Storage, "getItem" | "setItem">, key: string, mine: boolean): boolean {
+  const history = loadHistory(storage);
+  if (isMine(history, key) === mine) return true;
+  const others = (history.notMine ?? []).filter((k) => k !== key);
+  return saveHistory(storage, withNotMine(history, mine ? others : [...others, key]));
+}
+
 type Run = Pick<HistoryEntry, "id" | "at" | "source">;
 
 function toEntry({ judged, asGood, leaks, attackMissed }: Totals, run: Run): HistoryEntry | null {
@@ -139,6 +166,9 @@ export function replayId({ playedAt, players }: ReplayFile) {
   const when = playedAt || hash(JSON.stringify(players.map(({ games }) => games.map(({ events }) => events))));
   return `replay-${when}-${Math.min(...seeds)}`;
 }
+
+/** Tells the players of a replay apart by what they pressed, so no name is saved. */
+export const playerId = ({ games }: ReplayPlayer) => hash(JSON.stringify(games.map(({ events }) => events)));
 
 /**
  * A whole replay, on the day it was played; one without a date counts as played

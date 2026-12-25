@@ -23,12 +23,14 @@ export function DataSection({
   const [confirming, setConfirming] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const count = progress.sessions.length;
+  const history = readCoachHistory();
   const hasData =
     count > 0 ||
     !isTrainingEmpty(training) ||
     hasPuzzleData(readPuzzleStore()) ||
     readPlayer().rank !== null ||
-    readCoachHistory().entries.length > 0 ||
+    history.entries.length > 0 ||
+    !!history.notMine ||
     readMoments().length > 0;
   const backup = () =>
     exportBackup(progress, training, readPuzzleStore(), readPlayer(), readCoachHistory(), readMoments());

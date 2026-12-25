@@ -14,7 +14,7 @@ import { FoeSection } from "./FoeSection";
 import { FoundMoments } from "./HardMoments";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
-import { countReplay, newest, openFile, startReview } from "./openReplay";
+import { markMine, newest, openFile, pieceRead, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
 import { storage } from "./progressStorage";
 import { SpeedSection, SprintSection } from "./SpeedSection";
@@ -103,17 +103,17 @@ function PickedRound({ round, solo, name, id, theirs }: {
 
 function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Speeding & {
   replay: OpenReplay;
-  onSaved: (saved: Pick<OpenReplay, "counted" | "refused">) => void;
+  onSaved: (saved: Partial<OpenReplay>) => void;
 }) {
   const { match, picked } = picking;
   const [openedAt] = useState(Date.now);
   // Here and not in an effect, so that coming back to this screen saves nothing again.
-  const save = (counted: boolean) => {
-    const refused = !countReplay({ ...replay, counted }, openedAt);
+  const save = () => {
+    const refused = !pieceRead(replay, openedAt);
     // Not for each piece read, as that would draw the whole page again.
-    if (counted !== replay.counted || refused !== !!replay.refused) onSaved({ counted, refused });
+    if (refused !== !!replay.refused) onSaved({ refused });
   };
-  useJudges(match, picked, () => save(replay.counted));
+  useJudges(match, picked, save);
   const { done, total } = match.progress();
   const saved = replay.counted && done === total && !replay.refused;
   const { file } = replay;
@@ -125,11 +125,17 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
   return (
     <>
       <label className="checkbox-row">
-        <input type="checkbox" checked={replay.counted} onChange={(e) => save(e.target.checked)} />
+        <input type="checkbox" checked={replay.counted} onChange={(e) => onSaved(markMine(replay, e.target.checked, openedAt))} />
         These are my games. Count them in {solo ? "Your leaks" : "Your leaks and in Speed and finesse"}, on the
         day I played them{solo ? ". It is" : ", and save my hard moments. All three are"} on the Progress tab,
         {solo ? " for" : " and the first two look at"} the last 4 weeks.
       </label>
+      {replay.yours !== undefined && (
+        <p className="data-message">
+          The games of {replay.yours} in this match are saved as yours. If you are not {replay.yours}, tick the
+          box and they are taken out.
+        </p>
+      )}
       {replay.refused && (
         <p className="data-message error" role="alert">Browser storage is unavailable or full, so this was not saved.</p>
       )}

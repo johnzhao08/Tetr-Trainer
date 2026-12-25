@@ -1,5 +1,5 @@
 import { restoreBoth } from "../core/backup";
-import { emptyHistory, keepReview, loadHistory } from "../core/coachHistory";
+import { emptyHistory, keepMine, keepReview, loadHistory } from "../core/coachHistory";
 import type { CoachHistory, HistoryEntry } from "../core/coachHistory";
 import { emptyProgress, loadProgress, saveProgress } from "../core/progress";
 import type { Progress } from "../core/progress";
@@ -99,6 +99,12 @@ export function readCoachHistory(): CoachHistory {
 export function writeReview(id: string, entry: HistoryEntry | null): boolean {
   const s = storage();
   return s ? keepReview(s, id, entry) : false;
+}
+
+/** Remembers whether the games named `key` are the player's. True when it was written. */
+export function writeMine(key: string, mine: boolean): boolean {
+  const s = storage();
+  return s ? keepMine(s, key, mine) : false;
 }
 
 export function readMoments(): HardMoment[] {
