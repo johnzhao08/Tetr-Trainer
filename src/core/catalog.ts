@@ -1,6 +1,7 @@
 // Optional modules that sit beside the staged drills. The openers are a side
 // track; the T-spin and finesse modules are reference and warm-up material.
 
+import { DONATION_CARDS } from "./donationCards";
 import { OPENER_CARDS } from "./openerCards";
 import { DT_GUIDE, TKI_GUIDE } from "./scenarios";
 
@@ -59,6 +60,13 @@ export const SIDE_TRACK: readonly ModuleInfo[] = [
 ];
 
 export const REFERENCE: readonly ModuleInfo[] = [
+  {
+    id: "donations",
+    title: "Donations",
+    summary: "Cover an open column for a moment and open it again with a T-spin: the kinds, and when it is worth it.",
+    skills: ["T-spins", "Board vision"],
+    preview: DONATION_CARDS[2].examples[0].rows,
+  },
   {
     id: "t-spin-basics",
     title: "Basic T-spin setup",

@@ -133,7 +133,17 @@ export default function App() {
   if (view.kind === "vision")
     return <VisionScreen settings={settings} onHome={goHome} />;
   if (view.kind === "spin")
-    return <SpinVisionScreen tier={view.tier} settings={settings} onHome={goHome} />;
+    return (
+      <SpinVisionScreen
+        tier={view.tier}
+        settings={settings}
+        onHome={goHome}
+        onGuide={(next) => {
+          adopt(next);
+          open("donations");
+        }}
+      />
+    );
   if (view.kind === "puzzle")
     return (
       <PuzzleScreen

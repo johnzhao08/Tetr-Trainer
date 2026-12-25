@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { Settings } from "../core/settings";
 import type { Start } from "../core/skills";
+import { DonationsScreen } from "./DonationsScreen";
 import { FinesseScreen } from "./FinesseScreen";
 import { OPENERS } from "../core/openers";
 import { SCENARIO_MODULES } from "../core/scenarios";
@@ -12,7 +13,7 @@ import { TSpinDrillScreen } from "./TSpinDrillScreen";
 export type ModuleScreenProps = {
   settings: Settings;
   onHome: (settings?: Settings) => void;
-  /** Leaves for a drill (opener cards). */
+  /** Leaves for a drill or a tier of Spin vision (the cards). */
   onStart: (start: Start, settings?: Settings) => void;
   /** A due review item to start right away (opener modules). */
   item?: string;
@@ -31,6 +32,7 @@ export const READY_SCREENS: Record<
       {...props}
     />
   ),
+  donations: (props) => <DonationsScreen {...props} />,
   "opener-cards": (props) => <OpenerCardsScreen {...props} />,
   ...Object.fromEntries(
     Object.entries(SCENARIO_MODULES).map(([id, module]) => [

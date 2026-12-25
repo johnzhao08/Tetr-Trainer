@@ -110,7 +110,7 @@ export function HomeScreen({
                 <section className="level-section" aria-labelledby="spin-vision">
                   <div className="level-heading">
                     <h2 id="spin-vision">Spin vision</h2>
-                    <p>Real match boards: find the T-spin, all-spin or all clear.</p>
+                    <p>Real match boards: find the T-spin, all-spin, donation or all clear.</p>
                   </div>
                   <button className="button primary" onClick={onSpinVision}>
                     Open Spin vision
@@ -159,7 +159,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="reference"
                   title="Reference"
-                  blurb="Kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
+                  blurb="Donations, kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />

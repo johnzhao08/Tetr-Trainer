@@ -44,11 +44,14 @@ export function SpinVisionScreen({
   tier: openTier,
   settings: initial,
   onHome,
+  onGuide,
 }: {
   /** Opens straight on a puzzle of this tier. */
   tier?: string;
   settings: Settings;
   onHome: (settings?: Settings) => void;
+  /** Leaves for the page on donations. */
+  onGuide: (settings: Settings) => void;
 }) {
   const [settings, setSettings] = useState(initial);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -201,6 +204,7 @@ export function SpinVisionScreen({
           progress={readProgress()}
           onTier={(id) => play(TIERS.find((t) => t.id === id)!)}
           onRush={rush}
+          onGuide={() => onGuide(settings)}
         />
       )}
       {settingsOpen && (
