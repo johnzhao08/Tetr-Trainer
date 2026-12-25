@@ -52,7 +52,7 @@ export const SIDE_TRACK: readonly ModuleInfo[] = [
   {
     id: "opener-cards",
     title: "Openers to expect",
-    summary: "What T-spin openers look like on the other board, and when each attack comes.",
+    summary: "What the usual openers look like on the other board, how often they come, and when they attack.",
     skills: ["Openers", "Defense"],
     preview: OPENER_CARDS[0].steps[0].rows,
   },

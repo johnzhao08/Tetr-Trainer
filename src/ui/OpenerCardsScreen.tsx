@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { plural } from "../core/coachSummary";
 import { findDrill } from "../core/drillLookup";
 import { OPENER_CARDS } from "../core/openerCards";
@@ -12,8 +12,45 @@ import { SettingsDialog } from "./SettingsDialog";
 const SPINS = ["", "Single", "Double", "Triple"];
 const DRILLS = ["survive-opener", "versus-tspinner"];
 
-const attackText = ({ piece, spin }: OpenerStep) =>
-  `${piece ? `Piece ${piece}` : "Later"}: ${spin ? `T-spin ${SPINS[spin.lines]}, ${plural(spin.attack, "line")}` : "no attack"}`;
+const RANKS = ["B to SS", "U and X", "X+"];
+
+function attackText({ piece, spin, allClear }: OpenerStep) {
+  const sends = allClear ? `all clear, ${allClear[0]} to ${allClear[1]} lines`
+    : spin ? `T-spin ${SPINS[spin.lines]}, ${plural(spin.attack, "line")}` : "no attack";
+  return `${piece ? `Piece ${piece}` : "Later"}: ${sends}`;
+}
+
+/** Whole percents, but a rare opener is not one that never comes. */
+const percent = (n: number) => `${n > 0 && n < 0.5 ? "<1" : Math.round(n)}%`;
+
+function Shares() {
+  const rest = RANKS.map((_, i) => 100 - OPENER_CARDS.reduce((sum, card) => sum + card.share[i], 0));
+  const cells = (shares: readonly number[]) => shares.map((n, i) => <td key={i}>{percent(n)}</td>);
+  return (
+    <section className="level-section opener-card" aria-labelledby="opener-shares">
+      <h2 id="opener-shares">How often you meet them</h2>
+      <table className="speed-table">
+        <thead>
+          <tr><th scope="col">Opener</th>{RANKS.map((rank) => <th key={rank} scope="col">{rank}</th>)}</tr>
+        </thead>
+        <tbody>
+          {OPENER_CARDS.map(({ id, name, share }) => (
+            <tr key={id}><th scope="row"><a href={`#${id}`}>{name}</a></th>{cells(share)}</tr>
+          ))}
+          <tr><th scope="row">Rare ones, or no opener</th>{cells(rest)}</tr>
+        </tbody>
+      </table>
+      <p>
+        Counted in the 5,591 starts of 300 real TETRA LEAGUE matches, by the shape of the first bag. None of
+        them wins on its own: whoever started with one won 48 to 58 of 100 rounds.
+      </p>
+      <p>
+        The rare ones include Breakerspin, Sloth TSS, Tsar Cannon, Evil Cannon, Dot Cannon, Black Tea Cannon
+        and BT Cannon, none in more than 2 of 100 starts at any rank, and 4-wide, in 4 of 100 from B to SS.
+      </p>
+    </section>
+  );
+}
 
 function Card({ card }: { card: OpenerCard }) {
   return (
@@ -28,18 +65,25 @@ function Card({ card }: { card: OpenerCard }) {
           </figure>
         ))}
       </div>
+      {card.bags && <p>Lines of attack in each of the first four bags: {card.bags.join(", ")}.</p>}
       <h3>How to spot it</h3>
       <ul>{card.spot.map((text) => <li key={text}>{text}</li>)}</ul>
       <h3>What to do</h3>
       <ul>{card.answer.map((text) => <li key={text}>{text}</li>)}</ul>
       <p className="step-note">
-        Boards from <a href={card.source.url} target="_blank" rel="noreferrer">{card.source.title}</a>
+        Boards from{" "}
+        {card.sources.map(({ title, url }, i) => (
+          <Fragment key={title}>
+            {i > 0 && (i < card.sources.length - 1 ? ", " : " and ")}
+            {url ? <a href={url} target="_blank" rel="noreferrer">{title}</a> : title}
+          </Fragment>
+        ))}
       </p>
     </section>
   );
 }
 
-/** What the usual T-spin openers look like from the other side, and when each attack comes. */
+/** What the usual openers look like from the other side, and when each attack comes. */
 export function OpenerCardsScreen({ settings: initial, onHome, onStart }: ModuleScreenProps) {
   const [settings, setSettings] = useState(initial);
   const [dialog, setDialog] = useState(false);
@@ -49,9 +93,9 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
       <main className="home-layout">
         <section className="level-section opener-card" aria-label="About these boards">
           <p>
-            Watch the other board in the first 30 pieces. The pictures show their stack just before each
-            T-spin, and the outline is where the T goes in. Grey cells were stacked in an earlier bag. A board
-            can also come mirrored, or with other pieces in the same shape.
+            Watch the other board in the first 30 pieces. The pictures show their first bag and their stack
+            just before each big attack. The outline is where the T goes in, and grey cells were stacked in an
+            earlier bag. A board can also come mirrored, or with other pieces in the same shape.
           </p>
           <div className="data-actions">
             {DRILLS.map((id, i) => (
@@ -61,6 +105,7 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
             ))}
           </div>
         </section>
+        <Shares />
         {OPENER_CARDS.map((card) => <Card key={card.id} card={card} />)}
       </main>
       {dialog && (
