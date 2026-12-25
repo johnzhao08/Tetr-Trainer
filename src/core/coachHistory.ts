@@ -168,7 +168,7 @@ export function replayId({ playedAt, players }: ReplayFile) {
 }
 
 /** Tells the players of a replay apart by what they pressed, so no name is saved. */
-export const playerId = ({ games: [first] }: ReplayPlayer) => hash(JSON.stringify(first.events));
+export const playerId = ({ games }: ReplayPlayer) => hash(JSON.stringify(games.map(({ events }) => events)));
 
 /**
  * A whole replay, on the day it was played; one without a date counts as played

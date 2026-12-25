@@ -14,7 +14,7 @@ import { FoeSection } from "./FoeSection";
 import { FoundMoments } from "./HardMoments";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
-import { claim, countReplay, markMine, newest, openFile, startReview } from "./openReplay";
+import { markMine, newest, openFile, pieceRead, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
 import { storage } from "./progressStorage";
 import { SpeedSection, SprintSection } from "./SpeedSection";
@@ -109,7 +109,7 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
   const [openedAt] = useState(Date.now);
   // Here and not in an effect, so that coming back to this screen saves nothing again.
   const save = () => {
-    const refused = !countReplay(replay, openedAt);
+    const refused = !pieceRead(replay, openedAt);
     // Not for each piece read, as that would draw the whole page again.
     if (refused !== !!replay.refused) onSaved({ refused });
   };
@@ -130,6 +130,12 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
         day I played them{solo ? ". It is" : ", and save my hard moments. All three are"} on the Progress tab,
         {solo ? " for" : " and the first two look at"} the last 4 weeks.
       </label>
+      {replay.yours !== undefined && (
+        <p className="data-message">
+          The games of {replay.yours} in this match are saved as yours. If you are not {replay.yours}, tick the
+          box and they are taken out.
+        </p>
+      )}
       {replay.refused && (
         <p className="data-message error" role="alert">Browser storage is unavailable or full, so this was not saved.</p>
       )}
@@ -165,7 +171,7 @@ export function ReplayScreen({ replay, rank, onReplay, onStart, onHome, onSettin
     if (!result) return;
     if ("error" in result) return setStatus({ error: result.error });
     setStatus({});
-    onReplay(claim(result));
+    onReplay(result);
   };
   const onFile = (file: File | undefined) => file && void load(openFile(file));
   const onDrop = (e: DragEvent) => {
