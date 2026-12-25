@@ -40,7 +40,7 @@ export function pickOpening(rank: Rank, seed: number): Opening & { rank: MatchRa
 export type OpenerName = keyof typeof rounds;
 
 /**
- * From the same matches: the first 48 pieces of rounds in which the opener was
+ * From the same matches: up to 70 pieces of rounds in which the opener was
  * carried out at an even speed. Up to five each, by different players, from B to
  * SS, from U and X, and from X+: those closest to the middle attack after 14, 21,
  * 28 and 35 pieces. A part with fewer than three has none. In one or more of five

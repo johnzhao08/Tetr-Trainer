@@ -7,6 +7,7 @@ import { matchRank, OPENER_ROUNDS, PAST_OPENER, pickRound } from "../src/core/ma
 import type { OpenerName } from "../src/core/matchOpenings";
 import { OPENER_CARDS } from "../src/core/openerCards";
 import { drillAgainst, OPENER_DRILLS } from "../src/core/openerDrills";
+import { Opponent } from "../src/core/opponent";
 import { forPlayer, RANK_NUMBERS, rankLine } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
 import { playGreedy } from "./support/greedy";
@@ -31,6 +32,13 @@ describe("the recorded rounds of each opener", () => {
         expect(clears.every(([at], i) => at > (clears[i - 1]?.[0] ?? 0))).toBe(true);
         expect(clears.every(([, attack, cleared, b2b]) => attack >= 0 && cleared >= 1 && cleared <= 4 && b2b >= -1)).toBe(true);
       }
+    }
+  });
+
+  it("lasts for a run at three quarters of the rank's speed", () => {
+    for (const name of NAMES) for (const { pps, clears } of OPENER_ROUNDS[name]) {
+      const pieces = (clears[clears.length - 1][0] / 1000) * pps;
+      expect(35 / pieces, name).toBeLessThan(0.75);
     }
   });
 
@@ -102,6 +110,17 @@ describe("a drill for each opener", () => {
     expect(run.game.state.incoming.map((e) => e.lines)).toEqual([attack]);
     run.restart(5);
     expect(run.opening).toEqual(pickRound("lst", "S", 5));
+  });
+
+  it("does not let a slow player wait until the recording is over", () => {
+    const { clears, apm, pps } = pickRound("tki", "X+", 0);
+    const def = forPlayer(findDrill(drillAgainst("tki"))!.drill, "X+");
+    const foe = new Opponent(1, { ...def.options!.opponent!, script: clears, apm, pps });
+    foe.advance(clears[clears.length - 1][0]);
+    const later = foe.advance(60000).reduce((a, b) => a + b, 0);
+    expect(later / apm).toBeGreaterThan(0.8);
+    expect(later / apm).toBeLessThan(1.2);
+    expect(constraintLines(def).join(" ")).toContain("When the recording ends, they go on at the same rate.");
   });
 
   it("is passed by staying alive for 35 pieces", () => {
