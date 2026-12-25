@@ -8,7 +8,7 @@ Done: Season 2 attack and All-Mini+ spins, incoming garbage with travel time and
 
 Missing or partial:
 - **T-spin vision**: overhangs from all 7 pieces, forecasting, skimming, dead boards, floating T-spins; timed recognition runs.
-- **Donations**: Kaidan, SZ prop, STMB Cave, Shachiku Train, Parapet. The coach also penalises the well cover a donation needs.
+- **Donations** (done): puzzles in Spin vision, a page on the kinds, and a quiz on good and bad ones. Still open: puzzles that ask for two in a row (Shachiku Train).
 - **Named structures**: STSD, TST (beyond a one-piece puzzle), Triple Double / C-Spin, Fractal, Imperial Cross, Cut Copy, DT-STSD.
 - **Dig rules** (Hard Drop): know the next hole, blocks over holes cost lines, I only on garbage, hold the piece the hole needs, garbage doubles early, own lines vs garbage; multi-hole and clean garbage; combos for digging; efficiency = (sent + dug) / built.
 - **Tempo**: opener phase (double cancel for 14 pieces), garbage multiplier ramp after 3:00, an opponent with height and B2B that receives your attack, B2B-gap warning at 8, cancel vs send.
@@ -100,7 +100,7 @@ G = rows containing garbage; h = the hole column of the topmost garbage row.
 | 2 | Spin finder and structure library | `core/spins.ts` (all reachable T and mini spins), `core/structures.ts` with fixtures, cues and notes |
 | 3 | T-spin vision core | `core/placements.ts`, seeded realistic stack generator, question types (findSlot, whichPiece, isDead, forecast) |
 | 4 | T-spin vision UI | `VisionScreen` with streak and 3-minute timed runs, saved and gated |
-| 5 | Donations | coach exemption for covered cells a reachable spin clears, lesson framework (guided build, recognition, drill), Kaidan/STMB/Shachiku |
+| 5 (done) | Donations | coach exemption for covered cells a reachable spin clears, lesson framework (guided build, recognition, drill), Kaidan/STMB/Shachiku |
 | 6 | Structure lessons | STSD, TST, TD/C-Spin, Fractal, Imperial Cross lessons as reference, each pointing to Spin vision. Their random-bag runs were removed: they scored a count nobody plays for |
 | 7 | Dig coach | dig flags and metrics above, multi-hole and clean garbage |
 | 8 (done) | Season 2 tempo | opener phase, garbage multiplier ramp, reactive opponent, B2B-gap warning |

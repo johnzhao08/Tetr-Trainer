@@ -1862,6 +1862,13 @@ time {
 .speed-table small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .speed-table ~ p { margin: 12px 0; max-width: 620px; line-height: 1.6; }
 
+/* Donations: good or bad? */
+.cover-quiz { grid-template-columns: minmax(0, 1fr); }
+.cover-quiz h2, .cover-quiz .decision-progress { margin: 0; }
+.cover-quiz :is(h2, h3):focus { outline: none; }
+.cover-quiz .decision-board { align-items: flex-start; gap: clamp(10px, 3vw, 20px); }
+.cover-quiz .decision-grid { flex: 0 1 220px; min-width: 0; }
+
 /* Openers to expect */
 .opener-card p, .opener-card :is(ul, ol) { max-width: 680px; font-size: 14px; line-height: 1.6; }
 .opener-card :is(ul, ol) { margin: 0; padding-left: 18px; }
@@ -1870,7 +1877,7 @@ time {
 .opener-card .data-actions { margin-top: 16px; }
 .opener-steps figure { margin: 0; }
 .opener-steps + p { margin-top: 12px; }
-.opener-card ul + .button { margin-top: 12px; }
+.opener-card ul + :is(p, .button), .opener-card ul + p + .button { margin-top: 12px; }
 .openers-met { align-items: start; }
 .openers-met .mini-board { aspect-ratio: 2 / 1; }
 .openers-met .button { margin-top: 8px; }

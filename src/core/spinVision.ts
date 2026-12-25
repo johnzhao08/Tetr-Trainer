@@ -47,7 +47,11 @@ export function tierOf(puzzle: MatchPuzzle): Tier {
 }
 
 /** A random unseen puzzle of the tier; once all are seen, the longest unseen. */
-export function nextPuzzle(t: Tier, seen: readonly string[], seed: number): MatchPuzzle {
+export function nextPuzzle<P extends { id: string }>(
+  t: { puzzles: readonly P[] },
+  seen: readonly string[],
+  seed: number,
+): P {
   const age = new Map(seen.map((id, i) => [id, i]));
   const unseen = t.puzzles.filter((p) => !age.has(p.id));
   if (unseen.length) return unseen[Math.floor(nextRandom({ rng: seed }) * unseen.length)];

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { COVERED, DONATION_CARDS, inWords, PER_100_PIECES, pictures } from "../core/donationCards";
 import type { DonationCard } from "../core/donationCards";
 import { saveSettings } from "../core/settings";
+import { DonationQuiz } from "./DonationQuiz";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import type { ModuleScreenProps } from "./ModuleScreen";
@@ -109,11 +110,12 @@ function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void
 export function DonationsScreen({ settings: initial, onHome, onStart }: ModuleScreenProps) {
   const [settings, setSettings] = useState(initial);
   const [dialog, setDialog] = useState(false);
+  const [quiz, setQuiz] = useState(false);
   const practise = (tier: string) => onStart({ kind: "spin", tier }, settings);
   return (
     <div className="app-shell">
       <ModuleHeader title="Donations" onHome={() => onHome(settings)} onSettings={() => setDialog(true)} />
-      <main className="home-layout">
+      {quiz ? <DonationQuiz active={!dialog} onBack={() => setQuiz(false)} /> : <main className="home-layout">
         <section className="level-section opener-card" aria-label="What a donation is">
           <p>
             In a donation your own piece covers an open column for a moment, with at least two empty cells
@@ -122,13 +124,14 @@ export function DonationsScreen({ settings: initial, onHome, onStart }: ModuleSc
             as they were.
           </p>
           <div className="data-actions">
-            <button className="button primary" onClick={() => practise("donate-mixed")}>Practise all kinds</button>
+            <button className="button primary" onClick={() => setQuiz(true)}>Good or bad? Judge real ones</button>
+            <button className="button" onClick={() => practise("donate-mixed")}>Practise all kinds</button>
           </div>
         </section>
         <Checks />
         <Ends />
         {DONATION_CARDS.map((card) => <Card key={card.id} card={card} onPractise={() => practise(card.tier)} />)}
-      </main>
+      </main>}
       {dialog && (
         <SettingsDialog
           settings={settings}
