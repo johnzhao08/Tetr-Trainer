@@ -149,4 +149,8 @@ describe("the page", () => {
   it("offers both drills", () => {
     for (const id of ["survive-opener", "versus-tspinner"]) expect(html).toContain(`Start ${findDrill(id)!.drill.title}`);
   });
+
+  it("offers a drill on every card", () => {
+    for (const card of OPENER_CARDS) expect(html).toContain(`aria-label="Practise against it: ${card.name}"`);
+  });
 });

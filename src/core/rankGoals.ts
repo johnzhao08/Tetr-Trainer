@@ -3,7 +3,7 @@ import { estimateRank, RANK_BENCHMARKS } from "./curriculum";
 import type { Rank } from "./curriculum";
 import type { DrillDef } from "./drill";
 import { recentSkill } from "./level";
-import { matchRank, PAST_OPENING } from "./matchOpenings";
+import { matchRank, PAST_OPENER, PAST_OPENING } from "./matchOpenings";
 import type { MetricId, Progress } from "./progress";
 
 /**
@@ -105,7 +105,7 @@ export function rankLine(
           : [];
       case "attack":
         return def.opener
-          ? `When ${def.opener} rank players got past such an opener, half the time they made ${PAST_OPENING[matchRank(def.opener)]} or more lines of attack in 35 pieces. You made ${you} in ${metrics.pieces}.`
+          ? `When ${def.opener} rank players got past ${def.against ? "one of these openers" : "such an opener"}, half the time they made ${(def.against ? PAST_OPENER : PAST_OPENING)[matchRank(def.opener)]} or more lines of attack in 35 pieces. You made ${you} in ${metrics.pieces}.`
           : [];
       default:
         return [];

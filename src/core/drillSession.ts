@@ -9,7 +9,7 @@ import type { HardMoment } from "./hardMoments";
 import type { GameOptions } from "./incoming";
 import { pickStart } from "./matchStarts";
 import type { MatchStart } from "./matchStarts";
-import { pickOpening } from "./matchOpenings";
+import { pickOpening, pickRound } from "./matchOpenings";
 import { SCORED_FIRST } from "./playerView";
 import type { RunEnd } from "./playerView";
 import { playStats } from "./playStats";
@@ -135,11 +135,12 @@ export class DrillSession {
 
   // Each run faces a different but reproducible attacker and start.
   private seeded(seed: number): Partial<GameOptions> {
-    const { opponent, bot } = this.def.options ?? {};
+    const { opener, against, options } = this.def;
+    const { opponent, bot } = options ?? {};
     this.start = this.def.start && pickStart(this.def.start, seed);
     this.moment = this.def.moments && pickMoment(this.def.moments, seed);
     const start = this.start ?? this.moment;
-    this.opening = this.def.opener && pickOpening(this.def.opener, seed);
+    this.opening = opener && (against ? pickRound(against, opener, seed) : pickOpening(opener, seed));
     const recorded = this.opening && { script: this.opening.clears, apm: this.opening.apm, pps: this.opening.pps };
     return {
       ...(start && { start }),

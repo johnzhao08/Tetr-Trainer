@@ -1,6 +1,7 @@
 import { STAGES, STRETCH } from "./curriculum";
 import type { Stage } from "./curriculum";
 import type { DrillDef } from "./drill";
+import { OPENER_DRILLS } from "./openerDrills";
 import { best, betterOf, METRIC_INFO } from "./progress";
 import type { Gate, Progress } from "./progress";
 
@@ -10,7 +11,8 @@ export function findDrill(id: string): { drill: DrillDef; stage: Stage } | null 
     const drill = stage.drills.find((d) => d.id === id);
     if (drill) return { drill, stage };
   }
-  return null;
+  const drill = OPENER_DRILLS.find((d) => d.id === id);
+  return drill ? { drill, stage: STAGES.find((s) => s.id === "pressure")! } : null;
 }
 
 /**
