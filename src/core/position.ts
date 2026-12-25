@@ -65,7 +65,8 @@ export function boardFromRows(rows: readonly string[]): Board {
   return board;
 }
 
-const SWAP: Record<Tetromino, Tetromino> = {
+/** What each piece is in a mirror. */
+export const SWAP: Record<Tetromino, Tetromino> = {
   I: "I", O: "O", T: "T", J: "L", L: "J", S: "Z", Z: "S",
 };
 

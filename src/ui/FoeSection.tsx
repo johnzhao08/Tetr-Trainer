@@ -1,11 +1,15 @@
-import { againstDiggers, againstEarly } from "../core/coachHistory";
+import { againstDiggers, againstEarly, openersMet } from "../core/coachHistory";
 import type { CoachHistory } from "../core/coachHistory";
+import { plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
 import { findDrill } from "../core/drillLookup";
-import { digsALot, EARLY_PIECES, SOON_OVER, strikesEarly } from "../core/foes";
-import type { Foe } from "../core/foes";
+import { addMet, digsALot, EARLY_PIECES, SOON_OVER, strikesEarly } from "../core/foes";
+import type { Foe, Met, Openers } from "../core/foes";
+import { OPENER_CARDS } from "../core/openerCards";
+import { drillAgainst } from "../core/openerDrills";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
+import { MiniBoard } from "./MiniBoard";
 
 const KINDS = {
   dig: { title: "Against downstackers", ids: ["versus-digger"] },
@@ -19,6 +23,12 @@ type Rounds = { won: number; lost: number };
 const record = ({ won, lost }: Rounds) => `${won} of ${won + lost}`;
 /** Whether the files said who won. */
 const known = ({ won, lost }: Rounds) => won + lost > 0;
+/** What came of `rounds` against an opener. */
+function outcome({ rounds, won, lost }: Met) {
+  if (!known({ won, lost })) return "";
+  const unknown = rounds - won - lost;
+  return `, you won ${won}${unknown ? ` and lost ${lost} (${unknown} unknown)` : ""}`;
+}
 const losing = ({ won, lost }: Rounds) => lost > won;
 /** Rounds that were over early, as part of all. */
 function soonOver(soon: Rounds & { unsure: number }) {
@@ -55,11 +65,60 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
   );
 }
 
+/** The openers met, the most common first, with a drill for each that beats you in `enough` rounds or more. */
+function OpenersSection({ openers: { rounds, met }, title, text, enough, onStart }: Pick<Asked, "onStart"> & {
+  openers: Openers;
+  title: string;
+  text: string;
+  enough: number;
+}) {
+  const cards = OPENER_CARDS.filter(({ id }) => met[id]).sort((a, b) => met[b.id].rounds - met[a.id].rounds);
+  if (!cards.length) return null;
+  const rest = rounds - addMet(Object.values(met)).rounds;
+  return (
+    <section className="level-section" aria-labelledby="foe-openers">
+      <div className="level-heading">
+        <h2 id="foe-openers">{title}</h2>
+        <p>{text}</p>
+      </div>
+      <div className="opener-steps openers-met">
+        {cards.map(({ id, name, steps }) => (
+          <figure key={id}>
+            <MiniBoard rows={steps[0].rows} label={`First bag of ${name}`} />
+            <figcaption>
+              {name}: {plural(met[id].rounds, "round")}{outcome(met[id])}
+            </figcaption>
+            {losing(met[id]) && met[id].won + met[id].lost >= enough && (
+              <button
+                className="button"
+                aria-label={`Practise against it: ${name}`}
+                onClick={() => onStart({ kind: "drill", id: drillAgainst(id) })}
+              >
+                Practise against it
+              </button>
+            )}
+          </figure>
+        ))}
+      </div>
+      {rest > 0 && <p>In the other {plural(rest, "round")} they started with a rarer opener, or with none.</p>}
+    </section>
+  );
+}
+
 /** After a match against somebody who dug or attacked early far more than most do. */
 export function FoeSection({ foe, rank, onStart }: Asked & { foe: Foe }) {
-  const { early } = foe;
+  const { early, openers } = foe;
   return (
     <>
+      {openers && (
+        <OpenersSection
+          openers={openers}
+          title="Their openers"
+          text="By the shape of their first bag. The pictures show it as it is usually drawn; theirs can be mirrored."
+          enough={1}
+          onStart={onStart}
+        />
+      )}
       {early && strikesEarly(foe, rank) && (
         <Section
           kind="early"
@@ -88,12 +147,20 @@ const share = (matches: number, them: number) =>
   `${matches === 1 ? "In your match" : `In ${them} of your ${matches} matches`} of the last 4 weeks the opponent`;
 const rest = (others: Rounds) => (known(others) ? `, and ${record(others)} against the others` : "");
 
-/** The matches of the last weeks; nothing until one was against such a player. */
+/** The matches of the last weeks; nothing until one was against such a player, or one who used a known opener. */
 export function RecentFoes({ history, now, rank, onStart }: Asked & { history: CoachHistory; now: number }) {
   const early = againstEarly(history, now, rank);
   const { matches, diggers, others } = againstDiggers(history, now, rank);
+  const openers = openersMet(history, now);
   return (
     <>
+      <OpenersSection
+        openers={openers}
+        title="Openers you met"
+        text={`${openers.matches === 1 ? "In your match" : `In your ${openers.matches} matches`} of the last 4 weeks, by the shape of the first bag.`}
+        enough={ROUNDS}
+        onStart={onStart}
+      />
       {early.them.matches > 0 && (
         <Section
           kind="early"

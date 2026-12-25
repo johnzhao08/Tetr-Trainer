@@ -1,5 +1,6 @@
 // Opponents who live off digging or win with their opener, and how your rounds against them went.
 import type { Rank } from "./curriculum";
+import { OPENER_CARDS } from "./openerCards";
 import type { ReplayFile, ReplayPlayer } from "./replayFile";
 
 export type Early = {
@@ -11,6 +12,15 @@ export type Early = {
   lost: number;
   unsure: number;
 };
+/** Rounds in which they started with an opener, and yours among them that are known to be won or lost. */
+export type Met = { rounds: number; won: number; lost: number };
+export type Openers = {
+  /** Rounds in which their start could be seen. */
+  rounds: number;
+  /** By the id of the card. */
+  met: Record<string, Met>;
+};
+
 export const EARLY_PIECES = 28;
 export const SOON_OVER = 35;
 
@@ -22,6 +32,7 @@ export type Foe = {
   won: number;
   lost: number;
   early?: Early;
+  openers?: Openers;
 };
 
 /**
@@ -76,10 +87,42 @@ export function foeOf({ players }: ReplayFile, player: ReplayPlayer): Foe | null
 
 /** Null when this is no such count, as in a damaged store. */
 export function parseFoe(value: unknown): Foe | null {
-  const { attack, dug, won, lost, early } = (value ?? {}) as Record<string, unknown>;
+  const { attack, dug, won, lost, early, openers } = (value ?? {}) as Record<string, unknown>;
   if (!isCount(attack) || !isCount(dug) || !isCount(won) || !isCount(lost)) return null;
   const start = parseEarly(early);
-  return { attack, dug, won, lost, ...(start && start.won <= won && start.lost <= lost && { early: start }) };
+  const known = parseOpeners(openers);
+  const all = known && addMet(Object.values(known.met));
+  return {
+    ...{ attack, dug, won, lost },
+    ...(start && start.won <= won && start.lost <= lost && { early: start }),
+    ...(all && all.rounds <= known.rounds && all.won <= won && all.lost <= lost && { openers: known }),
+  };
+}
+
+export const addMet = (list: readonly Met[]): Met => ({
+  rounds: list.reduce((n, m) => n + m.rounds, 0),
+  won: list.reduce((n, m) => n + m.won, 0),
+  lost: list.reduce((n, m) => n + m.lost, 0),
+});
+
+function parseMet(value: unknown): Met | null {
+  const { rounds, won, lost } = (value ?? {}) as Record<string, unknown>;
+  if (!isCount(rounds) || !isCount(won) || !isCount(lost) || won + lost > rounds) return null;
+  return { rounds, won, lost };
+}
+
+/** Leaves out an opener that has no card any more. */
+function parseOpeners(value: unknown): Openers | null {
+  const { rounds, met } = (value ?? {}) as Record<string, unknown>;
+  if (!isCount(rounds) || !met || typeof met !== "object" || Array.isArray(met)) return null;
+  const known: Openers = { rounds, met: {} };
+  for (const { id } of OPENER_CARDS) {
+    if (!Object.hasOwn(met, id)) continue;
+    const one = parseMet((met as Record<string, unknown>)[id]);
+    if (!one) return null;
+    known.met[id] = one;
+  }
+  return known;
 }
 
 function parseEarly(value: unknown): Early | null {
