@@ -260,8 +260,11 @@ function beam(
   forced?: FirstMove,
 ): { groups: Node[][]; nodes: number } {
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  const { rows, garbage } = state.board;
   const root: Node = {
     ...state,
+    // A copy, as the caller may change theirs while it is remembered here.
+    board: { rows: rows.slice(), garbage: garbage.slice() },
     canHold: state.canHold && !state.noHold,
     ...{ next: 0, rise: 0, reward: 0, score: 0, dead: false, over: false },
     ...{ draws: [], parent: null, move: null, hash: hashBoard(state.board) },

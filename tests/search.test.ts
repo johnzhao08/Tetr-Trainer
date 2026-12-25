@@ -537,6 +537,9 @@ it("does not take a board or weights for others that look the same", () => {
     s.board = board;
     same();
   }
+  // Also when it is changed in place.
+  s.board.rows.set(twins[0].rows);
+  same();
   weights.base.height += 100;
   same();
 });
