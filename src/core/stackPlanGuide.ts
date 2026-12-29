@@ -284,7 +284,7 @@ export const STACK_PLAN: Guide = {
               text: "The row three wide now lies right on a row one wide, and that is the slot.",
             },
           ],
-          end: "Five rows with three pieces. The J ends Back-to-Back, so it fits when no chain is running or the chain is 4 or longer. Then the J sends the Surge.",
+          end: "Five rows with three pieces. The J ends Back-to-Back. Use it when no chain is running or the chain is 4 or longer. In the second case it sends the Surge.",
         },
         {
           id: "next-roof",

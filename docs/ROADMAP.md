@@ -58,7 +58,7 @@ XXX.XXXXXX     XXX.XXXXXX      XXXXXXXXX.           XXXX.XXXXX
 
 Lesson builds use the pieces of the same pages' build diagrams: TST diagrams 1 and 2 (L or J overhang), STSD diagrams 1 and 4 (J, then I or Z), Triple Double diagrams 1 to 3 (the J and L of the C-Spin). Kaidan has no piece-by-piece build to the sourced board, so its lesson starts from diagram 11 (spin the double, then quad the reopened well). No four.lol build diagram ends in the Fractal or Imperial Cross headline board, and none other than the C-Spin ends in the Triple Double one, so those guided steps start from the ready board and only the spins remain.
 
-Not sourced, so not shipped: STMB Cave, Shachiku Train, Parapet and SZ prop shapes (no fixture; see the cue-only notes below), and Cut Copy / DT-STSD.
+No lesson fixture, so no lesson: STMB Cave, Shachiku Train, Parapet and SZ prop shapes (see the cue-only notes below), Cut Copy and DT-STSD. The pages on donations and on two T-spins show STMB Cave, Shachiku Train and Cut Copy on sourced boards.
 
 Values with B2B active and no combo: TSD 5, TST 7, TSS 3, quad 5, non-T mini double 2.
 
