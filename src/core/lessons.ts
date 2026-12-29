@@ -326,7 +326,7 @@ const lessons: Lesson[] = [
     ],
     goal: tst,
     spins: 1,
-    build: "Fill beside the notch with the pieces shown, then spin a triple down it.",
+    build: "Lay the piece over the notch as a roof, then spin a triple down it.",
     a: TST_A,
     b: TST_B,
     rounds: [
