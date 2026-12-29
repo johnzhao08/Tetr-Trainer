@@ -171,6 +171,11 @@ describe("a run", () => {
   });
   it("asks for no single step when a tap already goes to the wall", () => {
     const instant = settings({ das: 0, arr: 0 });
+    // The second column comes after DAS alone, or after ARR when there is no DAS.
+    for (const [das, arr, step] of [[10, 10, false], [0, 10, false], [0, 40, true], [40, 0, true]] as const) {
+      const steps = Array.from({ length: 20 }, (_, i) => new ChargeDrill(i + 1, settings({ das, arr })).targets.some((t) => t.step));
+      expect(steps.some(Boolean), `${das} ${arr}`).toBe(step);
+    }
     for (let seed = 1; seed < 20; seed++) {
       const d = new ChargeDrill(seed, instant);
       while (!d.done) {

@@ -28,7 +28,7 @@ function summary(drill: ChargeDrill): string {
   const { kept, chances, missed, keptMs, freshMs, passed } = drill;
   const times = [
     keptMs !== null && `${keptMs} ms with the key down`,
-    freshMs !== null && `${freshMs} ms without`,
+    freshMs !== null && `${freshMs} ms without it down`,
   ].filter(Boolean).join(", ");
   return `${passed ? "Goal reached" : "Not there yet"}: kept ${kept} of ${chances} chances, ${missed} beside the outline.` +
     (times && ` Middle time to the drop: ${times}.`);

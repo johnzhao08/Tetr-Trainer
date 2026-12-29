@@ -120,7 +120,7 @@ export class ChargeDrill extends Game {
 
   /** With less than a frame of delay a tap already goes further, so nobody could make a single step. */
   private get canStep() {
-    return this.settings.das + this.settings.arr >= 17;
+    return (this.settings.das || this.settings.arr) >= 17;
   }
   private aim(type: Tetromino, side: Side, wanted: boolean): ChargeTarget {
     const step = wanted && this.canStep;
