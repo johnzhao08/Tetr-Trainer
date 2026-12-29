@@ -51,6 +51,7 @@ export function DrillScreen({
   settings,
   onDrill,
   onStart,
+  onGuide,
   onHome,
 }: {
   id: string;
@@ -59,6 +60,8 @@ export function DrillScreen({
   /** Opens another drill, carrying the settings this screen ended with. */
   onDrill?: (id: string, settings: Settings) => void;
   onStart?: (start: Start, settings: Settings) => void;
+  /** Opens the page that explains the drill. */
+  onGuide?: (id: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const [found, setFound] = useState(() => lookUp(id));
@@ -99,6 +102,7 @@ export function DrillScreen({
             rank={rank}
             active={!dialog}
             onStart={() => setAttempt(1)}
+            onGuide={onGuide && ((guide) => onGuide(guide, current))}
           />
           {dialog && (
             <SettingsDialog

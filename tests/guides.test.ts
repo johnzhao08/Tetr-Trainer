@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MODULES, TECHNIQUES } from "../src/core/catalog";
-import { before, examplePuzzle, GUIDES, guideExamples, leftOver, playExample } from "../src/core/guides";
+import { before, examplePuzzle, GUIDES, guideExamples, leftOver, playExample, turnPictures } from "../src/core/guides";
 import { emptyProgress } from "../src/core/progress";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
@@ -25,7 +25,8 @@ describe("the examples of every guide", () => {
   });
   it.each(cases)("%s: every piece gets where it is drawn, and each picture follows from the last", (_, example) => {
     for (const { rows, order } of example.steps) {
-      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZX*]{10}$/);
+      // Small letters are the player's own blocks from before.
+      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZXijlostz*]{10}$/);
       expect(rows.join("").match(/\*/g)).toHaveLength(4);
       // The last piece is drawn as the target, every other one with its own letter.
       const drawn = [...rows.join("")].filter((c) => /[A-WYZ]/.test(c)).sort().join("");
@@ -90,6 +91,16 @@ describe("the examples of every guide", () => {
       standing: "S-spin mini Triple",
       flat: "I-spin mini Single",
     });
+    expect(told("digging")).toEqual({
+      count: "I Quad clear",
+      run: "Clear 3 garbage lines",
+      flat: "Clear 2 garbage lines",
+      turn: "T Double clear",
+      ahead: "I Quad clear",
+      three: "Clear 3 garbage lines",
+      "open-well": "Full T-spin Double, then I Quad clear",
+      "fifth-row": "I Quad clear, then L-spin mini Double",
+    });
   });
 });
 
@@ -108,7 +119,13 @@ describe("a guide", () => {
       .replace(/<!-- -->/g, "").replaceAll("&#x27;", "'");
     for (const { name } of guide.cards) expect(html).toContain(name);
     const steps = guideExamples(guide).flatMap((e) => e.steps);
-    expect(html.match(/<figure/g)).toHaveLength(steps.length + guideExamples(guide).length);
+    // Each spin with its keys, and in a guide about turns with a picture from before the last one.
+    const turns = guideExamples(guide).flatMap(turnPictures).filter((t) => t !== null);
+    expect(html.match(/<figure/g)).toHaveLength(steps.length + guideExamples(guide).length + (guide.turns ? turns.length : 0));
+    for (const { keys, shift } of turns) {
+      expect(html).toContain(`Keys: ${keys}.`);
+      expect(html.includes(shift)).toBe(!!guide.turns);
+    }
     for (const { text } of steps) expect(html).toContain(text);
     expect(html).toContain("creativecommons.org/licenses/by-sa/4.0");
     expect(html).not.toMatch(/four\.lol/);

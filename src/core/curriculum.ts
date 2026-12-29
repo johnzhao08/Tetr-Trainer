@@ -155,6 +155,7 @@ const slowRoom: DrillDef = {
 };
 const cheese10: DrillDef = {
   id: "cheese-10",
+  guide: "digging",
   title: "Cheese 10",
   summary: "Dig a 10-line garbage race in as few pieces as possible.",
   why: "Hard Drop opens its downstacking guide with a 10-line dig race, and winterNebs says cheese efficiency is about placing the fewest blocks. Dig efficiency separates low and middle ranks the most.",
@@ -166,6 +167,7 @@ const cheese10: DrillDef = {
 };
 const cheeseMessy: DrillDef = {
   id: "cheese-messy",
+  guide: "digging",
   title: "Messy cheese",
   summary: "Dig 18 lines where every hole moves.",
   why: "Fully messy garbage removes the easy vertical dig and forces real downstacking decisions, the skill that quadruples from D to U.",
@@ -177,6 +179,7 @@ const cheeseMessy: DrillDef = {
 };
 const cheeseClean: DrillDef = {
   id: "cheese-clean",
+  guide: "digging",
   title: "Clean cheese",
   summary: "Dig 20 lines of garbage whose holes stay in the same column for runs of rows.",
   why: "Hard Drop's downstacking rules reward garbage doubles early: with clean cheese, two rows share a hole column, so one placement can clear both. 61bi's advice is the same, finish with the fewest pieces, not the least time.",
@@ -199,6 +202,7 @@ const cheese2Hole: DrillDef = {
 };
 const cheese100: DrillDef = {
   id: "cheese-100",
+  guide: "digging",
   title: "Cheese 100",
   summary: "Dig a 100-line race using as few pieces as possible.",
   why: "A player at high SS reports a best of 244 pieces on Jstris's 100-line cheese race and finishes under 300 only about 30% of the time, roughly 2.4-3.0 pieces per garbage line. It is scored by pieces, not time.",

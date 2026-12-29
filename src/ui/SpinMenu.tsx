@@ -71,6 +71,7 @@ export function SpinMenu({
           <button className="button" onClick={() => onGuide("t-singles")}>T-spin singles and minis, and when to take one</button>
           <button className="button" onClick={() => onGuide("two-t-spins")}>Two T-spins from one build</button>
           <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
+          <button className="button" onClick={() => onGuide("kicks")}>Kicks: how a piece gets in under a roof</button>
         </div>
       </section>
       <section className="level-section" aria-labelledby="spin-donations">

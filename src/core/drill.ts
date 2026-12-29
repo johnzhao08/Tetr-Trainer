@@ -15,6 +15,8 @@ export type DrillDef = {
   why: string;
   /** Short tips shown before starting. */
   how: readonly string[];
+  /** The id of a page that explains it (see guides.ts). */
+  guide?: string;
   /** Gravity, lock delay, cheese, opponent, garbageCap... */
   options?: Partial<GameOptions>;
   /** Start from a real match position of this kind, picked by the run's seed. */

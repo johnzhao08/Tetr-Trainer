@@ -96,10 +96,10 @@ export const ALL_SPINS: Guide = {
             {
               rows: [".....S....", "X....SS..L", "XXX***SLLL", "XXXX*XXXXX"],
               order: "SLT",
-              text: "The same J is now the roof of a T slot. S and L fill the row, then the T goes in.",
+              text: "The Z leaves a gap one wide, the bottom of a T slot. The S lies over it as the roof and the L fills the row. The T stands, drops and turns in.",
             },
           ],
-          end: "One roof was used for two spins. That is what to look for: a single that leaves a slot for the T.",
+          end: "Three lines and two spins. That is what to look for: a single that leaves the bottom of a slot for the T.",
         },
       ],
       lists: [
@@ -115,7 +115,7 @@ export const ALL_SPINS: Guide = {
           title: "When it is good",
           items: [
             "The S or Z has no flat place and would leave a hole. Covered by a roof, that hole is a spin.",
-            "The roof is also the overhang of a T slot, as in the passage.",
+            "The clear leaves the bottom of a T slot, as in the passage.",
           ],
         },
         {
@@ -219,7 +219,7 @@ export const ALL_SPINS: Guide = {
             {
               rows: ["XXXX*.XXXX", "XXXX***XXX", "XXXXX..XXX", "XXXXXX.XXX", "XXXXX..XXX"],
               order: "J",
-              text: "A J with its short end up first, as in the card above. It clears one line and leaves a well with a foot.",
+              text: "First a J with its short end up, the shape of its own card on this page. It clears one line and leaves a well with a foot.",
             },
             {
               rows: [".....*....", "XXXXX*XXXX", "XXXXX**XXX", "XXXXXX.XXX", "XXXXX..XXX"],
@@ -248,7 +248,7 @@ export const ALL_SPINS: Guide = {
             {
               rows: ["XXXX..XXXX", "XXXX***XXX", "XXXXX*XXXX"],
               order: "T",
-              text: "What is left of the J is one side of a T slot. The T goes straight in.",
+              text: "What is left of the J is one side of a T slot. The T comes down standing and turns in.",
             },
           ],
           end: "Four lines, two spins and the chain two higher.",
