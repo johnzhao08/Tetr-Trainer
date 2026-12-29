@@ -87,11 +87,11 @@ describe("match puzzles", () => {
     }
   });
   it("solves a donation only when the column is open again", () => {
-    // https://four.lol/methods/parapet, diagram 0: the J covers the hole, the S is the overhang.
-    const rows = ["XXX......X", "XXXXXX...X", "XXXXXXX.XX", "XXXXXXX.XX", "XXXXXXX.XX"];
+    // Hard Drop, Donation, diagram 14 ("J Donation 2"): the J covers the column, the I is the overhang.
+    const rows = ["XXXXXX....", "XXXXXXX...", ...Array(5).fill("XXXXXXXX.X")];
     const def = (kind: "donation" | "tspin", more = 0): PuzzleDef => ({
       id: "a", title: "A", themes: [], prompt: "", explanation: "",
-      position: { rows, queue: [..."JSTOO"] as Tetromino[] }, goal: { kind, lines: 2 }, pieceLimit: 3 + more,
+      position: { rows, queue: [..."JITOO"] as Tetromino[] }, goal: { kind, lines: 2 }, pieceLimit: 3 + more,
     });
     const run = (d: PuzzleDef, moves: ProMove[]) => {
       const s = start(d);
@@ -101,12 +101,12 @@ describe("match puzzles", () => {
       }
       return s;
     };
-    const cover = proMoves({ moves: "J8,4,3 S4,4,0 T6,4,2f" });
+    const cover = proMoves({ moves: "J9,6,3 I4,6,0 T7,6,2f" });
     expect(run(def("donation"), cover).status).toBe("solved");
     expect(run(def("donation"), cover).progress.matched).toEqual([2]);
     // Nothing went over an open column: the same double, but no donation.
     const plain = def("donation");
-    plain.position = { rows: ["XXX.....JX", "XXXXXX.JJX", ...rows.slice(2)], queue: [..."STOOO"] as Tetromino[] };
+    plain.position = { rows: [".........J", "XXXXXX...J", "XXXXXXX.JJ", ...rows.slice(2)], queue: [..."ITOOO"] as Tetromino[] };
     const missed = run({ ...plain, pieceLimit: 2 }, cover.slice(1));
     expect(missed.status).toBe("failed");
     expect(missed.explainResult()).toBe("T-spin Double, but it did not open a column that you had covered.");
