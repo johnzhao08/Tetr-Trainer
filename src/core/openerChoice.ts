@@ -64,7 +64,7 @@ export const PICKS: Record<string, readonly (readonly [chosen: number, allowed: 
   "mountainous-2": [[15, 929], [46, 887], [207, 3775]],
   gamushiro: [[0, 929], [14, 887], [102, 3775]],
   "stray-cannon": [[16, 835], [2, 788], [96, 3350]],
-  mko: [[4, 561], [19, 475], [72, 2199]],
+  mko: [[4, 425], [19, 375], [72, 1659]],
   "honey-cup": [[5, 615], [1, 572], [76, 2558]],
   "dt-cannon": [[56, 897], [8, 859], [8, 3655]],
   "mechanical-tsd": [[3, 600], [1, 572], [0, 2507]],
@@ -111,6 +111,7 @@ export function buildModule(id: string, bag: string): ScenarioModule | null {
   return {
     title: openerName(id),
     intro: "Build it with this bag.",
+    source: build.source,
     steps: [{
       title: openerName(id),
       notes: [`One way: ${orderText(build).join(". ")}.`, "Any order that ends in this shape counts."],

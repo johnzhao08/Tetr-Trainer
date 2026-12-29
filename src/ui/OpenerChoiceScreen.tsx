@@ -19,6 +19,7 @@ import { readProgress, writeProgress } from "./progressStorage";
 import { ScenarioScreen } from "./ScenarioScreen";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
+import { SourceNote } from "./SourceNote";
 
 const pick = () => ask(crypto.getRandomValues(new Uint32Array(1))[0]);
 
@@ -38,6 +39,8 @@ function Answer({ question: { bag, options, right } }: { question: Question }) {
   const build = buildFrom(shown, bag)!;
   const others = all.filter((id) => id !== shown);
   const left = [...bag].find((type) => !build.rows.join("").includes(type));
+  const failing = options.filter((id) => id !== right).map((id) => ({ id, ...whyNot(id, bag) }));
+  const sources = [...new Map([build, ...failing].map(({ source }) => [source.title, source])).values()];
   return (
     <>
       {!right && <p>This bag allows something else: {openerName(shown)}.</p>}
@@ -53,20 +56,18 @@ function Answer({ question: { bag, options, right } }: { question: Question }) {
       <p>{pickText(shown)}</p>
       <h4>Why {right ? "the others" : "these"} fail</h4>
       <div className="opener-steps">
-        {options.filter((id) => id !== right).map((id) => {
-          const { rows, text } = whyNot(id, bag);
-          return (
-            <figure key={id}>
-              <MiniBoard rows={rows} label={`${openerName(id)}. ${rowsInWords(rows)}`} />
-              <figcaption><strong>{openerName(id)}.</strong> {text}</figcaption>
-            </figure>
-          );
-        })}
+        {failing.map(({ id, rows, text }) => (
+          <figure key={id}>
+            <MiniBoard rows={rows} label={`${openerName(id)}. ${rowsInWords(rows)}`} />
+            <figcaption><strong>{openerName(id)}.</strong> {text}</figcaption>
+          </figure>
+        ))}
       </div>
       <p className="step-note">
         The first bag of each that gets furthest is shown. Its mirror, its other first bags and the same outline
         made of other pieces fail too.
       </p>
+      <SourceNote sources={sources} label="Boards from" />
       <p>
         Also possible with this bag, by how many X+ rounds start with it when they can: {others.map(nameAndShare).join(", ")}.
       </p>

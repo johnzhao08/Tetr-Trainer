@@ -13,6 +13,7 @@ import { PUZZLES } from "../src/core/puzzles";
 import { defaultSettings } from "../src/core/settings";
 import { hardDrop, LICENSE, realMatch } from "../src/core/sources";
 import type { BoardSource } from "../src/core/sources";
+import { FIRST_BAGS } from "../src/core/openerNames";
 import { OPENERS } from "../src/core/openers";
 import { SCENARIO_MODULES } from "../src/core/scenarios";
 import { STRUCTURES } from "../src/core/structures";
@@ -117,10 +118,10 @@ it("docs/SOURCES.md lists every page of the wiki that the app has a board from",
     ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
     ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
     ...OPENER_CARDS.flatMap((c) => c.sources),
+    ...Object.values(FIRST_BAGS).flatMap((bags) => bags.map((b) => b.source)),
     ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
   ];
-  const cited = readFileSync("src/core/openerNames.ts", "utf8").match(/harddrop\.com\/wiki\/[^,\s]+/g)!.map((url) => `https://${url}`);
-  const urls = new Set([...sources.flatMap((s) => s.url ?? []), ...cited]);
+  const urls = new Set(sources.flatMap((s) => s.url ?? []));
   expect(urls.size).toBeGreaterThan(20);
   for (const url of urls) expect(doc).toContain(`(${url})`);
   expect(doc).toContain(LICENSE.url);

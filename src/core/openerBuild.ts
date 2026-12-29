@@ -4,7 +4,8 @@
 
 import { cells, emptyBoard, SHAPES, TYPES } from "./board";
 import type { Piece, Point, Tetromino } from "./board";
-import { BAGS } from "./openerNames";
+import { FIRST_BAGS } from "./openerNames";
+import type { FirstBag } from "./openerNames";
 import { mirrorPosition, rowsToCells } from "./position";
 import { findPlacements, findSpins } from "./spins";
 
@@ -16,13 +17,12 @@ export type Move = {
   kept?: Tetromino;
   spins?: true;
 };
-export type Build = { rows: readonly string[]; moves: Move[] };
+export type Build = FirstBag & { moves: Move[] };
 
 /** Sets of pieces are bits, in the order of `TYPES`. */
 const bit = (type: Tetromino) => 1 << TYPES.indexOf(type);
 
-type Picture = {
-  rows: readonly string[];
+type Picture = FirstBag & {
   at: ReadonlyMap<Tetromino, readonly Point[]>;
   /** All its pieces. One of the bag is missing where a page shows six. */
   all: number;
@@ -36,7 +36,7 @@ type Picture = {
   known: Map<number, boolean>;
 };
 
-function picture(rows: readonly string[], loose: boolean): Picture {
+function picture({ rows, source }: FirstBag, loose: boolean): Picture {
   const at = new Map<Tetromino, Point[]>();
   for (const { x, y, char } of rowsToCells(rows)) {
     const type = char as Tetromino;
@@ -45,6 +45,7 @@ function picture(rows: readonly string[], loose: boolean): Picture {
   const full = rows.flatMap((row, i) => (row.includes(".") ? [] : [rows.length - 1 - i]));
   return {
     rows,
+    source,
     at,
     all: [...at.keys()].reduce((set, type) => set | bit(type), 0),
     full,
@@ -117,8 +118,8 @@ function attempt(p: Picture, bag: string): Tried {
   }
 }
 
-const both = (rows: readonly string[], loose = false) =>
-  [rows, mirrorPosition({ rows: [...rows], queue: [] }).rows].map((side) => picture(side, loose));
+const both = ({ rows, source }: FirstBag, loose = false) =>
+  [rows, mirrorPosition({ rows: [...rows], queue: [] }).rows].map((side) => picture({ rows: side, source }, loose));
 function lazily<T>(make: (id: string) => T): (id: string) => T {
   const made = new Map<string, T>();
   return (id) => {
@@ -127,13 +128,13 @@ function lazily<T>(make: (id: string) => T): (id: string) => T {
   };
 }
 /** The first bags of an opener as they are drawn, the one of its card first, each with its mirror. */
-const drawn = lazily((id) => BAGS[id].flatMap((rows) => both(rows)));
+const drawn = lazily((id) => FIRST_BAGS[id].flatMap((bag) => both(bag)));
 
 /** The opener as its page draws it, with this bag, or null. */
 export function buildFrom(id: string, bag: string): Build | null {
   for (const p of drawn(id)) {
     const tried = attempt(p, bag);
-    if (!("down" in tried)) return { rows: p.rows, moves: tried.moves };
+    if (!("down" in tried)) return { rows: p.rows, source: p.source, moves: tried.moves };
   }
   return null;
 }
@@ -167,9 +168,9 @@ export function arrangements(rows: readonly string[]): string[][] {
   fill(TYPES);
   return [...found].map((text) => text.split("/"));
 }
-const outlines = lazily((id) => BAGS[id].flatMap((rows) => {
-  const { spun } = picture(rows, true);
-  return arrangements(rows).flatMap((other) => both(other, true)).filter((p) => p.spun === spun);
+const outlines = lazily((id) => FIRST_BAGS[id].flatMap((bag) => {
+  const { spun } = picture(bag, true);
+  return arrangements(bag.rows).flatMap((rows) => both({ ...bag, rows }, true)).filter((p) => p.spun === spun);
 }));
 
 /**
@@ -202,7 +203,7 @@ function needs(p: Picture, type: Tetromino): number {
 const SPARE = "has no place in this picture";
 
 /** The first bag that gets furthest before a piece has nowhere to go, and in a sentence what stops it there. */
-export function whyNot(id: string, bag: string): { rows: readonly string[]; text: string } {
+export function whyNot(id: string, bag: string): FirstBag & { text: string } {
   const [{ p, down, hold, next }] = drawn(id)
     .flatMap((p) => {
       const tried = attempt(p, bag);
@@ -228,5 +229,5 @@ export function whyNot(id: string, bag: string): { rows: readonly string[]; text
       : later.length ? `the ${type} comes before the ${later.at(-1)}, which has to go down first`
       : `the ${type} comes after the ${cover(type)}, which covers its place`;
   };
-  return { rows: p.rows, text: `${held(hold!)}${next ? `, and ${coming(next)}` : ""}.` };
+  return { rows: p.rows, source: p.source, text: `${held(hold!)}${next ? `, and ${coming(next)}` : ""}.` };
 }

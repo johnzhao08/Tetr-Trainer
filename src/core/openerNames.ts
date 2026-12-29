@@ -4,61 +4,70 @@ import type { Point, Tetromino } from "./board";
 import { OPENER_CARDS } from "./openerCards";
 import { SWAP } from "./position";
 import type { ReplayTurn } from "./replayTurns";
+import { hardDrop, realMatch } from "./sources";
+import type { BoardSource } from "./sources";
+
+const EYEVY: BoardSource = { title: "Eyevy's Comprehensive Opener Database" };
+export type FirstBag = { rows: readonly string[]; source: BoardSource };
 
 /**
  * Other first bags of the same openers, copied from diagrams that are numbered from 0 as they come on the page.
  * A few that no page of the wiki draws are from real TETRA LEAGUE matches.
  */
-const OTHERS: Record<string, readonly (readonly string[])[]> = {
+const OTHERS: Record<string, readonly FirstBag[]> = {
   "sdpc-c-spin": [
-    // harddrop.com/wiki/Stickfin, diagram 3.
-    ["........T.", "J......TTI", "JJJ....STI", "OOLLLZZSSI", "OOL...ZZSI"],
+    // Diagram 3.
+    { source: hardDrop("Stickfin"), rows: ["........T.", "J......TTI", "JJJ....STI", "OOLLLZZSSI", "OOL...ZZSI"] },
   ],
   pco: [
-    // harddrop.com/wiki/Perfect_Clear_Opener, diagram 1.
-    ["LLL.....SS", "LOO....SST", "JOO...ZZTT", "JJJ....ZZT"],
+    // Diagram 1.
+    { source: hardDrop("Perfect Clear Opener"), rows: ["LLL.....SS", "LOO....SST", "JOO...ZZTT", "JJJ....ZZT"] },
   ],
   tki: [
-    // harddrop.com/wiki/TKI_3_Opening, diagram 6.
-    [".........J", ".........J", "L..ZZ.S.JJ", "LTTTZZSSOO", "LLTIIIISOO"],
-    // harddrop.com/wiki/Ajanba_TSD, diagram 1.
-    ["S.........", "SS..ZZ.LLL", "JSTTTZZLOO", "JJJTIIIIOO"],
-    // harddrop.com/wiki/TKI_3_Opening, diagram 179.
-    ["...S......", "L..SSOOZZ.", "LTTTSOOJZZ", "LLTIIIIJJJ"],
-    // harddrop.com/wiki/T-Spin_Triple_Setups, diagram 143.
-    [".....S....", "L..ZZSS.OO", "LTTTZZSJOO", "LLTIIIIJJJ"],
-    // harddrop.com/wiki/Glitter_Brooch, diagram 92.
-    [".....S....", "L....SS...", "LZZTTTSJJJ", "LLZZTIIIIJ"],
-    // harddrop.com/wiki/TKI_3_Opening, diagram 162.
-    ["L..ZZ.S...", "LTTTZZSSOO", "LLTIIIISOO"],
-    // harddrop.com/wiki/Reliable_TSD, diagram 0. The T goes in where it is open.
-    ["S.........", "SS...Z....", "LS..ZZ....", "L...ZJJJOO", "LL.IIIIJOO"],
-    // Eyevy's Comprehensive Opener Database, "[1st Bag TSD]-related", diagram 0, fourth picture.
-    ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"],
+    // Diagram 6.
+    { source: hardDrop("TKI 3 Opening"), rows: [".........J", ".........J", "L..ZZ.S.JJ", "LTTTZZSSOO", "LLTIIIISOO"] },
+    // Diagram 1.
+    { source: hardDrop("Ajanba TSD"), rows: ["S.........", "SS..ZZ.LLL", "JSTTTZZLOO", "JJJTIIIIOO"] },
+    // Diagram 179.
+    { source: hardDrop("TKI 3 Opening"), rows: ["...S......", "L..SSOOZZ.", "LTTTSOOJZZ", "LLTIIIIJJJ"] },
+    // Diagram 143.
+    { source: hardDrop("T-Spin Triple Setups"), rows: [".....S....", "L..ZZSS.OO", "LTTTZZSJOO", "LLTIIIIJJJ"] },
+    // Diagram 92.
+    { source: hardDrop("Glitter Brooch"), rows: [".....S....", "L....SS...", "LZZTTTSJJJ", "LLZZTIIIIJ"] },
+    // Diagram 162.
+    { source: hardDrop("TKI 3 Opening"), rows: ["L..ZZ.S...", "LTTTZZSSOO", "LLTIIIISOO"] },
+    // Diagram 0. The T goes in where it is open.
+    { source: hardDrop("Reliable TSD"), rows: ["S.........", "SS...Z....", "LS..ZZ....", "L...ZJJJOO", "LL.IIIIJOO"] },
+    // "[1st Bag TSD]-related", diagram 0, fourth picture.
+    { source: EYEVY, rows: ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"] },
   ],
   gamushiro: [
     // Real matches: 4 of the starts counted in openerCards.ts, X+ rank, December 2026.
-    [".....L....", ".....L....", "S....LLI..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
-    // harddrop.com/wiki/Gamushiro_Stacking, diagram 8.
-    ["S......I..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
+    { source: realMatch("X+", "December 2026"), rows: [".....L....", ".....L....", "S....LLI..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"] },
+    // Diagram 8.
+    { source: hardDrop("Gamushiro Stacking"), rows: ["S......I..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"] },
   ],
   mko: [
     // Real matches: 13 of those starts, SS, X and X+ rank, December 2026.
-    ["S.....ZI..", "SS...ZZI..", "JS...ZLIOO", "JJJ.LLLIOO"],
+    { source: realMatch("X+", "December 2026"), rows: ["S.....ZI..", "SS...ZZI..", "JS...ZLIOO", "JJJ.LLLIOO"] },
   ],
   "honey-cup": [
-    // Eyevy's Comprehensive Opener Database, "Honey Cup", diagram 6.
-    [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"],
+    // "Honey Cup", diagram 6.
+    { source: EYEVY, rows: [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"] },
   ],
   "dt-cannon": [
     // Real matches: 2 of those starts, B and S rank, December 2026.
-    ["....J.....", "....J.....", "...JJ....I", "....Z.SLLI", "OO.ZZTSSLI", "OO.ZTTTSLI"],
+    { source: realMatch("S", "December 2026"), rows: ["....J.....", "....J.....", "...JJ....I", "....Z.SLLI", "OO.ZZTSSLI", "OO.ZTTTSLI"] },
   ],
 };
 
 /** The first bags of each card: its picture with the T in place, then the others. */
+export const FIRST_BAGS: Record<string, readonly FirstBag[]> = Object.fromEntries(
+  OPENER_CARDS.map(({ id, steps, sources }) =>
+    [id, [{ rows: steps[0].rows.map((row) => row.replaceAll("*", "T")), source: sources[0] }, ...(OTHERS[id] ?? [])]]),
+);
 export const BAGS: Record<string, readonly (readonly string[])[]> = Object.fromEntries(
-  OPENER_CARDS.map(({ id, steps }) => [id, [steps[0].rows.map((row) => row.replaceAll("*", "T")), ...(OTHERS[id] ?? [])]]),
+  Object.entries(FIRST_BAGS).map(([id, bags]) => [id, bags.map(({ rows }) => rows)]),
 );
 
 export type StartPiece = {
