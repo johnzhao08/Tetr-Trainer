@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { Settings } from "../core/settings";
 import type { Start } from "../core/skills";
+import { ChargeScreen } from "./ChargeScreen";
 import { DonationsScreen } from "./DonationsScreen";
 import { FinesseScreen } from "./FinesseScreen";
 import { GUIDES } from "../core/guides";
@@ -34,6 +35,7 @@ export const READY_SCREENS: Record<
       {...props}
     />
   ),
+  "das-charge": (props) => <ChargeScreen {...props} />,
   donations: (props) => <DonationsScreen {...props} />,
   "opener-cards": (props) => <OpenerCardsScreen {...props} />,
   ...Object.fromEntries(
