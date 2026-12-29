@@ -1,9 +1,10 @@
 // The kinds of donation, told apart by the piece that covers the column.
 //
 // Boards are copied from diagrams of the Hard Drop wiki, numbered from 0 as they
-// come on the page, and one from a real match: "X" was on the board, letters are the pieces that make the setup, and "*" is where
-// the T spins in. tests/donationCards.test.ts checks in the engine that every T
-// gets in and opens a covered column.
+// come on the page, and one from a real match: "X" was on the board, letters are
+// the pieces that make the setup, and "*" is where the T spins in.
+// tests/donationCards.test.ts checks in the engine that every T gets in and
+// opens a covered column.
 //
 // The numbers come from 300 real TETRA LEAGUE matches, November and December
 // 2026: 684,940 pieces, 90,041 of them from B to SS rank, 90,767 at U and X and

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DONATION_CARDS } from "../src/core/donationCards";
+import { GUIDES, guideExamples } from "../src/core/guides";
 import { LESSONS } from "../src/core/lessons";
 import { practiceQueue } from "../src/core/lesson";
 import { OPENER_CARDS } from "../src/core/openerCards";
@@ -77,6 +78,7 @@ it("docs/SOURCES.md lists every page of the wiki that the app has a board from",
     ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
     ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
     ...OPENER_CARDS.flatMap((c) => c.sources),
+    ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
   ];
   const cited = readFileSync("src/core/openerNames.ts", "utf8").match(/harddrop\.com\/wiki\/[^,\s]+/g)!.map((url) => `https://${url}`);
   const urls = new Set([...sources.flatMap((s) => s.url ?? []), ...cited]);

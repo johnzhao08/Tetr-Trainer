@@ -2,10 +2,10 @@
 // just before each attack, and when it comes.
 //
 // Boards are copied from diagrams of the Hard Drop wiki, on the page that a card
-// names first and numbered from 0 as they come there. "X" is stacked in an earlier bag, "*" is where the T spins in: marked in the
-// diagram, or the T of the next one, or of the step the text describes. Where a
-// page has no board for a step, it is the one most real players of that opener
-// had. tests/openerCards.test.ts checks every spin and its attack in the engine,
+// names first and numbered from 0 as they come there. "X" is stacked in an
+// earlier bag, "*" is where the T spins in: marked in the diagram, or the T of
+// the next one, or of the step the text describes. Where a page has no board for
+// a step, it is the one most real players of that opener had. tests/openerCards.test.ts checks every spin and its attack in the engine,
 // and that the pieces named can make the picture.
 //
 // The numbers come from the 5,591 starts in 300 real TETRA LEAGUE matches,
