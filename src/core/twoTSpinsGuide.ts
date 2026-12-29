@@ -131,9 +131,9 @@ export const TWO_T_SPINS: Guide = {
         {
           title: "When it is good",
           items: [
-            "Both Ts are in sight when you cover the hole. At X+ rank the second one was then played in 72 of 100, otherwise in 55.",
+            "Both Ts are in sight when you cover the hole. Of the second slots that got ready at X+ rank, 72 of 100 then took their T, otherwise 55.",
             "You want to hit twice. When the second T was played, it was the very next piece in 46 of 100, and in 80 at most three pieces lay between.",
-            "It seldom goes to waste. In 35 of 100 another spin took cells of the slot, and only in 3 a plain clear or a piece without a clear did.",
+            "Once the second slot is ready, it seldom goes to waste. In 35 of 100 another spin took cells of it, and only in 3 a plain clear or a piece without a clear did.",
           ],
         },
         {
@@ -189,7 +189,7 @@ export const TWO_T_SPINS: Guide = {
             {
               rows: ["XX..X.....", "XX..XXXXXX", "X***XXXXXX", "XX*XXXXXXX"],
               order: "T",
-              text: "Nothing has to be added. The S was the roof before, now the O is.",
+              text: "Nothing has to be added. The S on the right was the roof before, now it is the O on the left.",
             },
           ],
           end: "Two doubles with six pieces, and no other piece between them.",
@@ -238,12 +238,12 @@ export const TWO_T_SPINS: Guide = {
             {
               rows: ["..X.......", ".XX..XXXXX", "XX***XXXXX", "XXX*XXXXXX", "XXX...XXXX", "XXXX.XXXXX"],
               order: "T",
-              text: "The first kind: the hole under the I is the foot of this T.",
+              text: "The first kind: the hole that lay under the I is the foot of this T.",
             },
             {
               rows: ["..X.......", ".XX..XXXXX", "XXX***XXXX", "XXXX*XXXXX"],
               order: "T",
-              text: "The second kind: the slot from the start is open again, and the L is its roof.",
+              text: "The second kind: the slot from the start is open again, and the L on the right is its roof.",
             },
           ],
           end: "Six lines with nine pieces.",

@@ -9,7 +9,7 @@ Done: Season 2 attack and All-Mini+ spins, incoming garbage with travel time and
 Missing or partial:
 - **T-spin vision**: overhangs from all 7 pieces, forecasting, skimming, dead boards, floating T-spins; timed recognition runs.
 - **Donations** (done): puzzles in Spin vision, a page on the kinds, and a quiz on good and bad ones. Puzzles that ask for two doubles in a row, Shachiku Train among them, are a tier of their own.
-- **Named structures**: STSD, TST (beyond a one-piece puzzle), Triple Double / C-Spin, Fractal, Imperial Cross, Cut Copy, DT-STSD.
+- **Named structures**: STSD, TST (beyond a one-piece puzzle), Triple Double / C-Spin, Fractal, Imperial Cross, Cut Copy (a page and puzzles, no lesson), DT-STSD.
 - **Dig rules** (Hard Drop): know the next hole, blocks over holes cost lines, I only on garbage, hold the piece the hole needs, garbage doubles early, own lines vs garbage; multi-hole and clean garbage; combos for digging; efficiency = (sent + dug) / built.
 - **Tempo**: opener phase (double cancel for 14 pieces), garbage multiplier ramp after 3:00, an opponent with height and B2B that receives your attack, B2B-gap warning at 8, cancel vs send.
 - **Puzzles**: positions harvested from your own sessions, themes, Glicko rating, spaced review of failures.
