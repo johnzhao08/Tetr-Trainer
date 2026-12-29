@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { attackFor } from "../src/core/attack";
 import { cells } from "../src/core/board";
@@ -7,7 +9,10 @@ import { before, examplePuzzle, guideExamples, GUIDES, playExample } from "../sr
 import type { GuideExample } from "../src/core/guides";
 import { MATCH_DRILLS } from "../src/core/matchDrills";
 import { boardFromRows } from "../src/core/position";
+import { PuzzleSession } from "../src/core/puzzle";
+import { defaultSettings } from "../src/core/settings";
 import { findPlacements } from "../src/core/spins";
+import { PuzzlePanel } from "../src/ui/PuzzlePanel";
 
 const guide = GUIDES.find((g) => g.id === "clean-up")!;
 const examplesOf = (card: string) => guide.cards.find((c) => c.id === card)!.examples;
@@ -25,22 +30,20 @@ describe("cleaning up", () => {
     expect(covered(before(example.steps[0]))).toBeGreaterThan(0);
     expect(covered(playExample(example).at(-1)!.after)).toBe(0);
   });
-  /** The Back-to-Back counter at the start and after each clear, and the lines each clear sends, as the game counts them. */
+  /** Plays the example as its puzzle: the Back-to-Back counter at the start and after each clear, and the lines each sends. */
   const chain = (example: GuideExample) => {
-    let b2b = examplePuzzle(example).position.b2b ?? -1;
-    let combo = -1;
-    const all = [b2b];
+    const { game } = new PuzzleSession(examplePuzzle(example), 1, defaultSettings());
+    const all = [game.state.b2b];
     const sent: number[] = [];
-    for (const { moves, after } of playExample(example))
-      moves.forEach(({ spin, lines }, i) => {
-        const allClear = lines > 0 && i === moves.length - 1 && !after.length;
-        const result = attackFor({ lines, spin, b2b, combo, garbageCleared: false, allClear });
-        ({ b2b, combo } = result);
-        if (lines) {
-          all.push(b2b);
-          sent.push(result.total);
-        }
-      });
+    for (const { piece, spin, lines } of playExample(example).flatMap(({ moves }) => moves)) {
+      const before = game.state.stats.attack;
+      // A piece in the middle of a step may turn in without a clear.
+      expect(game.placeAt(piece, false, spin) || game.placeAt(piece, false, "mini"), example.id).toBe(true);
+      if (lines) {
+        all.push(game.state.b2b);
+        sent.push(game.state.stats.attack - before);
+      }
+    }
     return { b2b: all, sent };
   };
   const chains = (card: string) => Object.fromEntries(examplesOf(card).map((e) => [e.id, chain(e).b2b]));
@@ -61,7 +64,20 @@ describe("cleaning up", () => {
   it("says what a mini single sends with a chain, with garbage in the row and without", () => {
     const mini = (garbageCleared: boolean) => attackFor({ lines: 1, spin: "mini", b2b: 1, combo: -1, garbageCleared, allClear: false }).total;
     expect([mini(false), mini(true)]).toEqual([1, 2]);
-    expect(examplesOf("triple").find((e) => e.id === "t-under")!.steps[0].text).toContain("sends 1 with Back-to-Back running, or 2 with garbage in the row");
+    const under = examplesOf("triple").find((e) => e.id === "t-under")!;
+    // To play, the grey blocks count as garbage.
+    expect(chain(under).sent).toEqual([2]);
+    expect(under.steps[0].text).toContain("sends 1 with Back-to-Back running, or 2 with garbage in the row");
+  });
+  it("says in the puzzle which chain is running", () => {
+    const panel = (example: GuideExample) => {
+      const def = examplePuzzle(example);
+      const { progress } = new PuzzleSession(def, 1, defaultSettings());
+      return renderToString(createElement(PuzzlePanel, { def, progress, pieces: 0, seconds: 0, hintShown: false, onHint: () => {}, settings: defaultSettings() }));
+    };
+    for (const example of guideExamples(guide))
+      if (example.b2b === undefined) expect(panel(example), example.id).not.toContain("Back-to-Back");
+      else expect(panel(example), example.id).toContain(`A Back-to-Back chain of ${example.b2b} is running at the start.`);
   });
   it("says which pieces get under a misdrop", () => {
     const under = (id: string, x: number, y: number) => {

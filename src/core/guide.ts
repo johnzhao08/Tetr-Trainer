@@ -125,7 +125,7 @@ function goalOf({ piece, spin, lines }: GuideMove): Goal {
 
 /** The example as a puzzle: the same pieces in the same order, and any way to the same clears. */
 export function examplePuzzle(example: GuideExample): PuzzleDef {
-  const { id, title, steps, end } = example;
+  const { id, title, steps, end, b2b } = example;
   const played = playExample(example);
   const goals = played.map(({ moves }) => goalOf(moves[moves.length - 1]));
   const [first] = played[0].moves;
@@ -135,9 +135,10 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     title,
     themes: [],
     prompt: title,
+    ...(b2b !== undefined && { note: `A Back-to-Back chain of ${b2b} is running at the start.` }),
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: start(steps[0]), queue, ...(example.b2b !== undefined && { b2b: example.b2b }) },
+    position: { rows: start(steps[0]), queue, ...(b2b !== undefined && { b2b }) },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],

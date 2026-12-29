@@ -31,6 +31,7 @@ export function PuzzlePanel({
   return (
     <section className="drill-instructions" aria-labelledby="puzzle-prompt">
       <h2 id="puzzle-prompt">{def.prompt}</h2>
+      {def.note && <p>{def.note}</p>}
       {def.source === "session" && <p className="puzzle-origin">From your games</p>}
       {/* The coach's move can depend on what the board does not show. */}
       {def.goal.kind === "place" &&
