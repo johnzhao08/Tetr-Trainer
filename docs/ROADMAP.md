@@ -63,7 +63,7 @@ No fixture: STMB Cave, Shachiku Train, Parapet and SZ prop shapes (the first thr
 Values with B2B active and no combo: TSD 5, TST 7, TSS 3, quad 5, non-T mini double 2.
 
 - **TSD**: the default attack.
-- **STSD**: two TSDs from one small space, mostly in mid-game. Needs T pieces soon or it leaves a hole; garbage with its hole in the wrong column breaks it.
+- **STSD**: two TSDs from one small space, often in mid-game. Needs T pieces soon or it leaves a hole; garbage with its hole in the wrong column breaks it.
 - **TST**: a roof over a notch. The roof stays behind and has to be cleared, with a T-spin single for example; sometimes a TSD is better.
 - **Triple Double**: a TST first, then a TSD (7 and 5 with B2B and no combo); built over a notch; also called C-Spin, after the C that a J and an L form.
 - **Fractal**: one TSD on top of another, among the most common T-spin setups in multiplayer; a risk when the Ts do not come in time.

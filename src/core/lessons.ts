@@ -6,8 +6,9 @@ import { hardDrop } from "./sources";
 import type { BoardSource } from "./sources";
 import { KAIDAN_QUAD, STRUCTURES } from "./structures";
 
-// Every start is a diagram of the Hard Drop wiki with the pieces that the player
-// puts back taken off, or the ready board itself, where only the spins remain.
+// Every start is a diagram of the Hard Drop wiki, or of winterNebs for two of the
+// overhangs, with the pieces that the player puts back taken off, or the ready
+// board itself, where only the spins remain.
 // Pages and diagrams, numbered from 0 as they come on the page, are cited on each
 // build. The engine never picks a shape; tests/sourcedBoards.test.ts keeps every
 // diagram, piece letters included, and checks the starts and the guides against
@@ -297,8 +298,8 @@ const lessons: Lesson[] = [
     structureId: "stsd",
     title: "STSD (super T-spin double)",
     summary: "Two doubles from a 3x3 space: the first T opens the slot for the second.",
-    why: "winterNebs: STSD is very space-efficient but needs T pieces immediately, or it leaves a hole and can leave a dead board. Hard Drop: it is used most in mid-game, and garbage with its hole in the wrong column breaks it.",
-    whenToUse: "A 3-column, 3-row empty space with a roof on one side, and two Ts available across hold and preview or across a bag boundary (the J and L pair is the common build).",
+    why: "winterNebs: STSD is very space-efficient but needs T pieces immediately, or it leaves a hole and can leave a dead board. Hard Drop: it is often used in mid-game, and garbage with its hole in the wrong column breaks it.",
+    whenToUse: "A 3-column, 3-row empty space with a roof on one side, and two Ts available across hold and preview or across a bag boundary.",
     mistakes: [
       "Starting it without T pieces soon, which leaves a hole.",
       "Using it by habit when a single TSD would do.",

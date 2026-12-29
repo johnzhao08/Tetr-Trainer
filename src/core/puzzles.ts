@@ -51,7 +51,7 @@ const STRUCTURE_PUZZLES: readonly PuzzleDef[] = [
     prompt: "Two T-spin doubles in a row.",
     hint: "The first T fills the upper slot. The second finds a new slot once the lines clear.",
     explanation:
-      "Two doubles from one small space, used most in mid-game. It needs two Ts soon, or it leaves a hole, and garbage with its hole in the wrong column breaks it.",
+      "Two doubles from one small space, often used in mid-game. It needs two Ts soon, or it leaves a hole, and garbage with its hole in the wrong column breaks it.",
     themes: ["Attack"],
     ts: 2,
     goal: { kind: "chain", steps: [tsd, tsd] },
