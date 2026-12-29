@@ -79,7 +79,10 @@ export default function App() {
     adopt(next);
     setView(to.kind === "spin" ? to : { kind: "drill", id: to.id });
   };
-  const open = (id: string) => setView({ kind: "module", id });
+  const open = (id: string, next?: Settings) => {
+    adopt(next);
+    setView({ kind: "module", id });
+  };
   const applySettings = (next: Settings) => {
     setSettings(next);
     freeplay?.configure(next);
@@ -127,6 +130,7 @@ export default function App() {
           setView({ kind: "drill", id });
         }}
         onStart={start}
+        onGuide={open}
         onHome={goHome}
       />
     );
@@ -138,10 +142,7 @@ export default function App() {
         tier={view.tier}
         settings={settings}
         onHome={goHome}
-        onGuide={(id, next) => {
-          adopt(next);
-          open(id);
-        }}
+        onGuide={open}
       />
     );
   if (view.kind === "puzzle")
