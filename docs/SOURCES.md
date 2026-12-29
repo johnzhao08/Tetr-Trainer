@@ -9,6 +9,7 @@ The boards below come from the [Hard Drop wiki](https://harddrop.com/wiki/) and 
 | Where in the app | Pages |
 | --- | --- |
 | Structures, their puzzles, lessons and Spin vision questions | [T-Spin Double Overhang Setups](https://harddrop.com/wiki/T-Spin_Double_Overhang_Setups), [T-Spin Triple Overhang Setups](https://harddrop.com/wiki/T-Spin_Triple_Overhang_Setups), [Super T-Spin Double](https://harddrop.com/wiki/Super_T-Spin_Double), [Triple Double Attack Setups](https://harddrop.com/wiki/Triple_Double_Attack_Setups), [Fractal](https://harddrop.com/wiki/Fractal), [Imperial Cross Setups](https://harddrop.com/wiki/Imperial_Cross_Setups), [Kaidan Setups](https://harddrop.com/wiki/Kaidan_Setups), [Donation](https://harddrop.com/wiki/Donation) |
+| All-Mini puzzles | [Perfect Clear Opener](https://harddrop.com/wiki/Perfect_Clear_Opener), [List of twists](https://harddrop.com/wiki/List_of_twists) |
 | T-spin drill | [T-Spin Double Overhang Setups](https://harddrop.com/wiki/T-Spin_Double_Overhang_Setups), [TKI 3 Opening](https://harddrop.com/wiki/TKI_3_Opening) |
 | Opener drills and the T-spin triple entry | [TKI 3 Opening](https://harddrop.com/wiki/TKI_3_Opening), [Double Triple Cannon Setups](https://harddrop.com/wiki/Double_Triple_Cannon_Setups), [Perfect Clear Opener](https://harddrop.com/wiki/Perfect_Clear_Opener), [T-Spin Triple Overhang Setups](https://harddrop.com/wiki/T-Spin_Triple_Overhang_Setups) |
 | Donation cards | [STMB Cave](https://harddrop.com/wiki/STMB_Cave), [Kaidan Setups](https://harddrop.com/wiki/Kaidan_Setups), [Parapet](https://harddrop.com/wiki/Parapet), [Donation](https://harddrop.com/wiki/Donation), [Shachiku Train](https://harddrop.com/wiki/Shachiku_Train) |
@@ -28,9 +29,6 @@ What was changed:
 
 The texts are our own words.
 
-## Other sources
+## Real matches
 
-- **Real matches**: match puzzles, drill starts, the donation quiz, some opener boards and three first bags come from public TETRA LEAGUE replays of November and December 2026. The app gives the rank and the month, never the names of the players.
-- **[TETR.IO wiki, Spins](https://tetrio.wiki.gg/wiki/Spins)**: the All-Mini puzzles.
-- **[winterNebs' TETRIS FAQ](https://winternebs.github.io/TETRIS-FAQ/tspin)**: the J and S boards of the overhang lesson.
-- **Eyevy's Comprehensive Opener Database**: two of the first bags, one for TKI-3 and one for Honey Cup.
+Match puzzles, drill starts, the donation quiz, some opener boards and five first bags come from public TETRA LEAGUE replays of November and December 2026. The app gives the rank and the month, never the names of the players.

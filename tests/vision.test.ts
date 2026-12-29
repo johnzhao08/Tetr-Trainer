@@ -257,18 +257,31 @@ describe("board sourcing", () => {
         const q = generateQuestion(seed, kind);
         if (q.source === "generated") expect(isSourced(q.board)).toBe(false);
         else {
-          expect(isSourced(q.board)).toBe(true);
-          const { structure } = q.source;
+          const { structure, built } = q.source;
+          expect(isSourced(q.board)).toBe(!built);
           expect(STRUCTURES.find((s) => s.id === structure)!.source.url).toMatch(/^https:\/\/harddrop\.com\/wiki\//);
         }
       }
+  });
+
+  it("names the structure under every board that random pieces were stacked on", () => {
+    // Only a question about a ready slot starts from a structure.
+    let built = 0;
+    for (const kind of ["findSlot", "noSlot"] as const)
+      for (const seed of SEEDS) {
+        const q = generateQuestion(seed, kind);
+        if (q.kind === "noSlot" && !q.answer) expect(q.source).toBe("generated");
+        else expect(q.source).not.toBe("generated");
+        if (q.source !== "generated" && q.source.built) built++;
+      }
+    expect(built).toBeGreaterThan(10);
   });
 
   it("structure questions use only sourced boards and are verified by cue", () => {
     const seen = new Set<string>();
     for (const seed of SEEDS) {
       const q = generateQuestion(seed, "structure");
-      expect(q.source).not.toBe("generated");
+      expect(q.source.built).toBe(false);
       expect(isSourced(q.board)).toBe(true);
       const matching = q.options.filter(
         (id) => STRUCTURES.find((s) => s.id === id)!.cue(q.board),
@@ -290,7 +303,7 @@ describe("board sourcing", () => {
       for (const seed of SEEDS.slice(0, 20)) {
         const q = generateQuestion(seed, kind);
         const found = names(q.why);
-        if (q.source === "generated") expect(found).toEqual([]);
+        if (q.source === "generated" || q.source.built) expect(found).toEqual([]);
         for (const s of found) {
           named++;
           expect(isSourced(q.board)).toBe(true);

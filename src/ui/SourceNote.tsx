@@ -3,11 +3,13 @@ import type { BoardSource } from "../core/sources";
 
 const link = (url: string, text: string) => <a href={url} target="_blank" rel="noreferrer">{text}</a>;
 
+export const WikiLink = () => link("https://harddrop.com/wiki/", "Hard Drop wiki");
+export const LicenseLink = () => link(LICENSE.url, LICENSE.name);
+
 /** Below cards that show a board and lead to its page. They are buttons, so none can hold a link. */
 export const WikiNote = () => (
   <p className="step-note">
-    Many boards here are diagrams of the {link("https://harddrop.com/wiki/", "Hard Drop wiki")}, under{" "}
-    {link(LICENSE.url, LICENSE.name)}. What a card opens names the page.
+    Many boards here are diagrams of the <WikiLink />, under <LicenseLink />. What a card opens names the page.
   </p>
 );
 
@@ -24,7 +26,7 @@ export function SourceNote({ sources, label = "Board from" }: { sources: readonl
         <span key={title}>
           {i > 0 && ", "}
           {url ? link(url, title) : title}
-          {i === wiki.length - 1 && <> ({link(LICENSE.url, LICENSE.name)})</>}
+          {i === wiki.length - 1 && <> (<LicenseLink />)</>}
         </span>
       ))}
     </p>

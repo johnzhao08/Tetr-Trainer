@@ -57,10 +57,15 @@ describe("credit for the boards of the wiki", () => {
   it("is on every structure", () => {
     for (const s of STRUCTURES) expect(s.source.url, s.id).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
   });
-  it("is beside every structure puzzle", () => {
-    for (const s of STRUCTURES) {
-      const def = PUZZLES.find((p) => p.id === s.id);
-      if (def) expect(panel(def), s.id).toContain(`href="${s.source.url}"`);
+  it("is beside every puzzle", () => {
+    for (const s of STRUCTURES)
+      // A Kaidan is only in the lessons.
+      expect(PUZZLES.find((p) => p.id === s.id)?.from, s.id).toEqual(s.id === "kaidan" ? undefined : s.source);
+    expect(PUZZLES).toHaveLength(10);
+    for (const def of PUZZLES) {
+      expect(def.from!.url, def.id).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
+      expect(panel(def), def.id).toContain(`href="${def.from!.url}"`);
+      expect(panel(def), def.id).toContain(LICENSE.name);
     }
   });
   it("is beside every build and practice of a lesson, mirrored too", () => {
@@ -69,14 +74,14 @@ describe("credit for the boards of the wiki", () => {
     expect(defs).toHaveLength(23);
     for (const def of defs) {
       expect(panel(def), def.id).toContain(`href="${def.from!.url}"`);
-      expect(panel(def).includes(LICENSE.name), def.id).toBe(def.from!.url!.startsWith("https://harddrop.com/wiki/"));
+      expect(panel(def), def.id).toContain(LICENSE.name);
     }
     const page = (id: string) => defs.find((d) => d.id === `lesson-overhangs-${id}`)!.from!.title;
     expect([..."IJLSZ"].map(page)).toEqual([
       "Hard Drop: T-Spin Double Overhang Setups",
-      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Double Overhang Setups",
       "Hard Drop: T-Spin Triple Overhang Setups",
-      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Double Overhang Setups",
       "Hard Drop: T-Spin Double Overhang Setups",
     ]);
   });
@@ -124,17 +129,20 @@ describe("credit for the boards of the wiki", () => {
   });
 });
 
+/** Every source that a screen names. */
+const sources = [
+  ...STRUCTURES.map((s) => s.source),
+  ...PUZZLES.flatMap((p) => p.from ?? []),
+  ...Object.values(SCENARIO_MODULES).map((m) => m.source),
+  BASIC_T_SPIN_SOURCE,
+  ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
+  ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
+  ...OPENER_CARDS.flatMap((c) => c.sources),
+  ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
+];
+
 it("docs/SOURCES.md lists every page of the wiki that the app has a board from", () => {
   const doc = readFileSync("docs/SOURCES.md", "utf8");
-  const sources = [
-    ...STRUCTURES.map((s) => s.source),
-    ...Object.values(SCENARIO_MODULES).map((m) => m.source),
-    BASIC_T_SPIN_SOURCE,
-    ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
-    ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
-    ...OPENER_CARDS.flatMap((c) => c.sources),
-    ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
-  ];
   const cited = readFileSync("src/core/openerNames.ts", "utf8").match(/harddrop\.com\/wiki\/[^,\s]+/g)!.map((url) => `https://${url}`);
   const urls = new Set([...sources.flatMap((s) => s.url ?? []), ...cited]);
   expect(urls.size).toBeGreaterThan(20);
@@ -142,8 +150,14 @@ it("docs/SOURCES.md lists every page of the wiki that the app has a board from",
   expect(doc).toContain(LICENSE.url);
 });
 
-it("nothing in the app comes from a site that allows no reuse", () => {
+it("every board is from the Hard Drop wiki or from a real match", () => {
+  for (const { title, url } of sources)
+    if (url) expect(url).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
+    else expect(title).toMatch(/^a real TETRA LEAGUE match, /);
+});
+
+it("nothing in the app names a page or database that allows no reuse", () => {
   const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(tsx?|css|json)$/.test(f));
   expect(files.length).toBeGreaterThan(100);
-  expect(files.filter((f) => /four\.lol/i.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
+  expect(files.filter((f) => /four\.lol|eyevy|winternebs\.github|tetrio\.wiki/i.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
 });

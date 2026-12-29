@@ -33,11 +33,11 @@ const OTHERS: Record<string, readonly (readonly string[])[]> = {
     ["L..ZZ.S...", "LTTTZZSSOO", "LLTIIIISOO"],
     // harddrop.com/wiki/Reliable_TSD, diagram 0. The T goes in where it is open.
     ["S.........", "SS...Z....", "LS..ZZ....", "L...ZJJJOO", "LL.IIIIJOO"],
-    // Eyevy's Comprehensive Opener Database, "[1st Bag TSD]-related", diagram 0, fourth picture.
+    // A real match: 1 of the starts counted in openerCards.ts, S rank, December 2026.
     ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"],
   ],
   gamushiro: [
-    // Real matches: 4 of the starts counted in openerCards.ts, X+ rank, December 2026.
+    // Real matches: 4 of those starts, X+ rank, December 2026.
     [".....L....", ".....L....", "S....LLI..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
     // harddrop.com/wiki/Gamushiro_Stacking, diagram 8.
     ["S......I..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
@@ -47,7 +47,7 @@ const OTHERS: Record<string, readonly (readonly string[])[]> = {
     ["S.....ZI..", "SS...ZZI..", "JS...ZLIOO", "JJJ.LLLIOO"],
   ],
   "honey-cup": [
-    // Eyevy's Comprehensive Opener Database, "Honey Cup", diagram 6.
+    // Real matches: 50 of those starts, S, SS and X+ rank, December 2026.
     [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"],
   ],
   "dt-cannon": [

@@ -32,10 +32,10 @@ export const VISION_PROMPT: Record<VisionKind, string> = {
   structure: "Which structure is this?",
 };
 
+/** A structure of the wiki, as drawn, or with random pieces `built` on top of it. */
+export type SourcedFrom = { structure: string; mirrored: boolean; built: boolean };
 /** Where a question's board comes from. */
-export type Source =
-  | "generated"
-  | { structure: string; mirrored: boolean };
+export type Source = "generated" | SourcedFrom;
 /** The label shown over a generated board. */
 export const GENERATED_LABEL = "Generated position";
 
@@ -76,7 +76,7 @@ export type ForecastQ = Base & {
 };
 export type StructureQ = Base & {
   kind: "structure";
-  source: Exclude<Source, "generated">;
+  source: SourcedFrom;
   /** Structure ids offered, in display order; exactly one cue matches. */
   options: string[];
   answer: string;
@@ -105,9 +105,10 @@ export function sourcedBoards(): Sourced[] {
   return sourcedList;
 }
 const slotBases = () => sourcedBoards().filter((s) => slotReady(s.board));
-const refOf = (s: Sourced): Exclude<Source, "generated"> => ({
+const refOf = (s: Sourced, built = false): SourcedFrom => ({
   structure: s.structure.id,
   mirrored: s.mirrored,
+  built,
 });
 type Rng = { rng: number };
 const rand = (rng: Rng, n: number) => Math.floor(nextRandom(rng) * n);
@@ -122,8 +123,9 @@ function shuffled<T>(rng: Rng, list: readonly T[]): T[] {
 }
 
 /**
- * A board for a slot question: half the time a sourced fixture exactly as
- * drawn, otherwise a generated stack built up around one.
+ * A board for a slot question: a sourced fixture, now and then exactly as drawn
+ * and otherwise with random pieces stacked on top. `named` is only for the first:
+ * the pieces on top may leave another slot than the one of the structure.
  */
 function slotBoard(rng: Rng): { board: Board; source: Source; named: Structure | null } {
   const base = pick(rng, slotBases());
@@ -135,7 +137,7 @@ function slotBoard(rng: Rng): { board: Board; source: Source; named: Structure |
     keep: slotReady,
     well: rand(rng, 10),
   });
-  return { board, source: "generated", named: null };
+  return { board, source: refOf(base, true), named: null };
 }
 
 /**
