@@ -235,7 +235,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
         spin: null,
       },
       {
-        piece: 14, // Diagram 13, with the T that is marked in diagram 2.
+        piece: 14, // Diagram 13.
         rows: ["I.......LL", "I.......LL", "IJJ.....LL", "IJ....SSLL", "XJ*ZZSSXOO", "XX**ZZXXOO", "XX*XXXXXXX", "XXX.XXXXXX"],
         spin: { lines: 3, attack: 6 },
       },

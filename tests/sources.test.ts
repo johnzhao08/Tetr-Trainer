@@ -2,8 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { DONATION_CARDS } from "../src/core/donationCards";
 import { LESSONS } from "../src/core/lessons";
 import { practiceQueue } from "../src/core/lesson";
+import { OPENER_CARDS } from "../src/core/openerCards";
 import { PuzzleSession } from "../src/core/puzzle";
 import type { PuzzleDef } from "../src/core/puzzle";
 import { PUZZLES } from "../src/core/puzzles";
@@ -66,6 +68,21 @@ describe("credit for the boards of the wiki", () => {
         for (const { url } of step.rounds[0].sources) expect(html).toContain(`href="${url}"`);
       }
   });
+});
+
+it("docs/SOURCES.md lists every page of the wiki that the app has a board from", () => {
+  const doc = readFileSync("docs/SOURCES.md", "utf8");
+  const sources = [
+    ...STRUCTURES.map((s) => s.source),
+    ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
+    ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
+    ...OPENER_CARDS.flatMap((c) => c.sources),
+  ];
+  const cited = readFileSync("src/core/openerNames.ts", "utf8").match(/harddrop\.com\/wiki\/[^,\s]+/g)!.map((url) => `https://${url}`);
+  const urls = new Set([...sources.flatMap((s) => s.url ?? []), ...cited]);
+  expect(urls.size).toBeGreaterThan(20);
+  for (const url of urls) expect(doc).toContain(`(${url})`);
+  expect(doc).toContain(LICENSE.url);
 });
 
 it("nothing in the app comes from a site that allows no reuse", () => {
