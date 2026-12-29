@@ -24,7 +24,7 @@ export const TWO_T_SPINS: Guide = {
   skills: ["T-spins", "Board vision"],
   intro:
     "Some builds hold two T-spins: once the rows of the first are gone, the slot of the second is there. At X+ rank " +
-    "that was so after 8 of 100 full doubles and triples. Late in a round its players mostly get a Fractal or a " +
+    "that was so after 8 of 100 full doubles and triples. Late in a round X+ players mostly get a Fractal or a " +
     "Cut Copy, and this page is about the second.",
   practise: [{ label: "Make two doubles in a row", start: { kind: "spin", tier: "two-doubles" } }],
   basics: {
