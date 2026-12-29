@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { MODULES, TECHNIQUES } from "../src/core/catalog";
-import { before, examplePuzzle, GUIDES, guideExamples, leftOver, playExample } from "../src/core/guides";
+import { before, examplePuzzle, GUIDES, guideExamples, leftOver, playExample, turnPictures } from "../src/core/guides";
 import { emptyProgress } from "../src/core/progress";
 import { goalLabel, PuzzleSession } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
@@ -99,7 +99,13 @@ describe("a guide", () => {
       .replace(/<!-- -->/g, "").replaceAll("&#x27;", "'");
     for (const { name } of guide.cards) expect(html).toContain(name);
     const steps = guideExamples(guide).flatMap((e) => e.steps);
-    expect(html.match(/<figure/g)).toHaveLength(steps.length + guideExamples(guide).length);
+    // Each spin with its keys, and in a guide about turns with a picture from before the last one.
+    const turns = guideExamples(guide).flatMap(turnPictures).filter((t) => t !== null);
+    expect(html.match(/<figure/g)).toHaveLength(steps.length + guideExamples(guide).length + (guide.turns ? turns.length : 0));
+    for (const { keys, shift } of turns) {
+      expect(html).toContain(`Keys: ${keys}.`);
+      expect(html.includes(shift)).toBe(!!guide.turns);
+    }
     for (const { text } of steps) expect(html).toContain(text);
     expect(html).toContain("creativecommons.org/licenses/by-sa/4.0");
     expect(html).not.toMatch(/four\.lol/);
