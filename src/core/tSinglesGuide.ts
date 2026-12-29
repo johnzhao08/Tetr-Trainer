@@ -33,7 +33,7 @@ export const T_SINGLES: Guide = {
       ],
       [
         "Full or mini depends on the point of the T.",
-        "When the last turn is done, look at the four corners around the middle of the T. Three must be filled. With both corners beside the point filled it is full, with only one of them it is a mini. The deep kick into a triple slot always counts as full.",
+        "When the last turn is done, look at the four corners around the middle of the T. Three must be filled. With both corners beside the point filled it is full, with only one of them it is a mini. One more rule: when the turn has to jump all the way, two rows down and one to the side, it is full in any case, also when only one line clears.",
       ],
       [
         "Look for the double first.",
