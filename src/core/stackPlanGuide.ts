@@ -284,7 +284,7 @@ export const STACK_PLAN: Guide = {
               text: "The row three wide now lies right on a row one wide, and that is the slot.",
             },
           ],
-          end: "Five rows with three pieces. The J ends Back-to-Back, so do it when no chain is running.",
+          end: "Five rows with three pieces. The J ends Back-to-Back, so it fits when no chain is running or the chain is 4 or longer. Then the J sends the Surge.",
         },
         {
           id: "next-roof",
@@ -337,7 +337,7 @@ export const STACK_PLAN: Guide = {
           title: "When it is good",
           items: [
             "The T is in hold or among the next five, and you know where each piece before it goes.",
-            "The order is up to you. At X+ rank the roof was the last part of the slot in 49 of 100 doubles.",
+            "The roof can come first or last, as long as each piece has something to lie on. At X+ rank it was the last part of the slot in 49 of 100 doubles.",
           ],
         },
         {
