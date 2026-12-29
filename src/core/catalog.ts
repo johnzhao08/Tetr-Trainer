@@ -58,6 +58,13 @@ export const SIDE_TRACK: readonly ModuleInfo[] = [
     skills: ["Openers", "Defense"],
     preview: OPENER_CARDS[0].steps[0].rows,
   },
+  {
+    id: "opener-choice",
+    title: "Choose your opener",
+    summary: "See the first bag, pick the opener it allows, and build it.",
+    skills: ["Openers", "Board vision"],
+    preview: OPENER_CARDS.find((card) => card.id === "lst")!.steps[0].rows,
+  },
 ];
 
 /** Pages that explain a technique on boards. */
