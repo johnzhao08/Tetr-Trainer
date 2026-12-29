@@ -167,9 +167,9 @@ export const DONATION_CARDS: readonly DonationCard[] = [
   {
     id: "train",
     name: "Two doubles in a row",
-    also: "Called Shachiku Train. The slot of the second double is ready when the first one is gone.",
-    tier: "donate-mixed",
-    mixed: "There are no puzzles for two doubles in a row. These mix all kinds, and each asks for one donation.",
+    also: "Called Shachiku Train. The first double opens the hole of the second. That slot then still needs the rest of its row and a roof.",
+    tier: "two-doubles",
+    mixed: "These puzzles ask for two doubles in a row, in any shape. In 9 of the 36 the second hole is two columns from the first and covered, as it is here.",
     examples: [
       {
         // Diagram 14, page 2, with X for the four full lines under it.
