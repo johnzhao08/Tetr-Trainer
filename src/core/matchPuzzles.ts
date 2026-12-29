@@ -9,7 +9,7 @@ import type { ProMove } from "./matchStarts";
 import { boardFromRows } from "./position";
 import type { Goal, PuzzleDef } from "./puzzle";
 
-export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear" | "donation" | "single" | "mini";
+export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear" | "donation" | "single" | "mini" | "twoDoubles";
 export type MatchPuzzle = PuzzleDef & {
   kind: MatchKind;
   /** The fewest pieces that reach the goal. */
@@ -40,6 +40,10 @@ function target(raw: Raw): { name: string; goal: Goal } {
     };
   if (raw.kind === "mini")
     return { name: "T-spin mini", goal: { kind: "spinClear", piece: "T", lines, mini: true } };
+  if (raw.kind === "twoDoubles") {
+    const double: Goal = { kind: "tspin", lines };
+    return { name: "two T-spin doubles", goal: { kind: "chain", steps: [double, double] } };
+  }
   const kind = raw.kind === "donation" ? "donation" : "tspin";
   return { name: `T-spin ${CLEARS[lines]}`, goal: { kind, lines } };
 }
@@ -54,8 +58,8 @@ type Words = Pick<MatchPuzzle, "title" | "prompt" | "explanation" | "cover">;
 
 function wording(raw: Raw, moves: ProMove[], name: string): Words {
   const steps = moves.map((m) => `${m.piece.type} in ${columns(m.piece)}`).join(", then ");
-  // "an S", "an L", "an all clear"; T-spin and the rest take "a".
-  const a = `${/^(all|[SLI]-)/.test(name) ? "an" : "a"} ${name}`;
+  // "an S", "an L", "an all clear"; T-spin and the rest take "a", and two of them nothing.
+  const a = raw.kind === "twoDoubles" ? name : `${/^(all|[SLI]-)/.test(name) ? "an" : "a"} ${name}`;
   const played = `The pro played ${steps} for ${a}.`;
   const only = raw.ways === 1 ? " Only one first move works." : "";
   const count = `${raw.pieces} piece${raw.pieces === 1 ? "" : "s"}`;

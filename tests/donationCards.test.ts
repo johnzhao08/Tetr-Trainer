@@ -65,6 +65,11 @@ describe("the kinds of donation", () => {
   it("leads each to a tier of Spin vision that trains it, or says what the puzzles mix", () => {
     for (const { id, tier, cover, mixed } of DONATION_CARDS) {
       const { puzzles } = TIERS.find((t) => t.id === tier)!;
+      // Two doubles in a row have a tier of their own, see twoTSpins.test.ts.
+      if (id === "train") {
+        expect(puzzles.every((p) => p.kind === "twoDoubles")).toBe(true);
+        continue;
+      }
       expect(puzzles.every((p) => p.kind === "donation")).toBe(true);
       expect(puzzles.every((p) => p.cover === cover), id).toBe(!mixed);
       if (cover && mixed)
@@ -94,7 +99,8 @@ describe("the page", () => {
       if (share) expect(html).toContain(`${share[2]} of 100 donations at X+ rank, ${share[0]} of 100 from B to SS`);
     }
     expect(html.match(/<figure/g)).toHaveLength(3 * examples.length);
-    expect(html.match(/>Practise mixed donations</g)).toHaveLength(DONATION_CARDS.filter((c) => c.mixed).length);
+    expect(html.match(/>Practise mixed donations</g)).toHaveLength(1);
+    expect(html.match(/>Practise two doubles in a row</g)).toHaveLength(1);
   });
   it("says what counts as a donation, and which covers were not counted", () => {
     expect(html).toMatch(/at least two empty cells/);

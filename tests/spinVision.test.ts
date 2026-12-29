@@ -41,9 +41,9 @@ function drop(s: PuzzleSession, n = 1) {
 }
 
 describe("match puzzles", () => {
-  it("has 538 valid, unsolved puzzles with unique ids", () => {
-    expect(MATCH_PUZZLES).toHaveLength(538);
-    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(538);
+  it("has 574 valid, unsolved puzzles with unique ids", () => {
+    expect(MATCH_PUZZLES).toHaveLength(574);
+    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(574);
     for (const p of MATCH_PUZZLES) {
       expect(validatePosition(p.position), p.id).toEqual([]);
       expect(p.pieceLimit).toBe(p.pieces);
@@ -63,10 +63,10 @@ describe("match puzzles", () => {
     }).map((p) => p.id);
     expect(wrong).toEqual([]);
   });
-  it("shows only donations and singles that work with instant soft drop", () => {
+  it("shows only puzzles that work with instant soft drop, where that was asked for", () => {
     const at = (piece: Piece) => JSON.stringify(cells(piece).sort());
     const instantSoftDrop = true;
-    const stuck = MATCH_PUZZLES.filter((p) => ["donation", "single", "mini"].includes(p.kind)).filter((p) => {
+    const stuck = MATCH_PUZZLES.filter((p) => ["donation", "single", "mini", "twoDoubles"].includes(p.kind)).filter((p) => {
       let board = boardFromRows(p.position.rows);
       return p.moves.some(({ piece, spin }) => {
         const find = spin ? findSpins : findPlacements;
@@ -227,11 +227,11 @@ describe("tiers", () => {
   it("puts every puzzle in exactly one tier", () => {
     expect(TIERS.map((t) => t.id)).toEqual([
       "hand", "setup-1", "setup-2", "setup-3", "triple", "all-spin-1", "all-spin-2", "all-clear",
-      "donate-flat", "donate-upright", "donate-jl", "donate-mixed", "single", "mini",
+      "donate-flat", "donate-upright", "donate-jl", "donate-mixed", "single", "mini", "two-doubles",
     ]);
     const all = TIERS.flatMap((t) => t.puzzles.map((p) => p.id));
-    expect(all).toHaveLength(538);
-    expect(new Set(all).size).toBe(538);
+    expect(all).toHaveLength(574);
+    expect(new Set(all).size).toBe(574);
     const shape = (id: string) =>
       [...new Set(tier(id).puzzles.map((p) => `${p.kind} ${p.pieces}`))].sort();
     expect(shape("hand")).toEqual(["tsd 1"]);
@@ -394,7 +394,7 @@ it("keeps spin results apart from the drill history cap", () => {
     id: `${drillId}-${i}`, drillId, endedAt: i, durationMs: 1, completed: true, metrics: { score: 1 },
   });
   const drills = Array.from({ length: MAX_TOTAL }, (_, i) => session(`drill-${i % 15}`, i));
-  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 16}`, 1000 + i));
+  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 17}`, 1000 + i));
   const saved = importProgress(exportProgress({ version: 1, sessions: [...drills, ...spins] }))!;
   const count = (spin: boolean) =>
     saved.sessions.filter((s) => s.drillId.startsWith("spin:") === spin).length;
