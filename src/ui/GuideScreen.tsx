@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { examplePuzzle, guideExamples, inWords, leftOver } from "../core/guide";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { findDrill } from "../core/drillLookup";
+import { examplePuzzle, guideExamples, inWords, leftOver, turnPictures } from "../core/guide";
 import type { Guide, GuideCard, GuideExample } from "../core/guide";
 import { saveSettings } from "../core/settings";
 import { MiniBoard } from "./MiniBoard";
@@ -12,17 +13,30 @@ import { SourceNote } from "./SourceNote";
 /** Examples show the answer first, so solving one says nothing worth saving. */
 const noHistory = () => {};
 
-function Example({ example, onTry }: { example: GuideExample; onTry: () => void }) {
+/** `turns`: with a picture of each piece that spins from right before its last turn. */
+function Example({ example, turns = false, onTry }: { example: GuideExample; turns?: boolean; onTry: () => void }) {
   const { id, title, source, steps, end } = example;
+  const spun = useMemo(() => turnPictures(example), [example]);
   return (
     <div className="guide-example" data-example={id}>
       <h3>{title}</h3>
       <div className="opener-steps">
         {steps.map((step, i) => (
-          <figure key={i}>
-            <MiniBoard rows={step.rows} label={inWords(step)} />
-            <figcaption>{step.text}</figcaption>
-          </figure>
+          <Fragment key={i}>
+            {turns && spun[i] && (
+              <figure>
+                <MiniBoard rows={spun[i].rows} label={`The ${step.order[step.order.length - 1]} right before its last turn`} />
+                <figcaption>Right before the last turn. {spun[i].shift}</figcaption>
+              </figure>
+            )}
+            <figure>
+              <MiniBoard rows={step.rows} label={inWords(step)} />
+              <figcaption>
+                {step.text}
+                {spun[i] && <> <strong>Keys: {spun[i].keys}.</strong></>}
+              </figcaption>
+            </figure>
+          </Fragment>
         ))}
         <figure>
           <MiniBoard rows={leftOver(example)} label="The board after it" />
@@ -35,13 +49,13 @@ function Example({ example, onTry }: { example: GuideExample; onTry: () => void 
   );
 }
 
-function Card({ card, onTry }: { card: GuideCard; onTry: (id: string) => void }) {
+function Card({ card, turns, onTry }: { card: GuideCard; turns?: boolean; onTry: (id: string) => void }) {
   const { id, name, also, examples, lists } = card;
   return (
     <section className="level-section opener-card" aria-labelledby={`guide-${id}`}>
       <h2 id={`guide-${id}`}>{name}</h2>
       <p>{also}</p>
-      {examples.map((e) => <Example key={e.id} example={e} onTry={() => onTry(e.id)} />)}
+      {examples.map((e) => <Example key={e.id} example={e} turns={turns} onTry={() => onTry(e.id)} />)}
       {lists.map(({ title, items }) => (
         <div key={title}>
           <h3>{title}</h3>
@@ -88,11 +102,12 @@ function Basics({ guide: { basics, table } }: { guide: Guide }) {
 }
 
 /** One technique: what it is for, the shapes, and each example to play. */
-export function GuideScreen({ guide, settings: initial, onHome, onStart }: ModuleScreenProps & { guide: Guide }) {
+export function GuideScreen({ guide, settings: initial, onHome, onStart, from }: ModuleScreenProps & { guide: Guide }) {
   const [settings, setSettings] = useState(initial);
   const [dialog, setDialog] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
   const page = useRef<HTMLElement>(null);
+  const drill = from && findDrill(from)?.drill;
   const examples = useMemo(() => guideExamples(guide), [guide]);
   const at = examples.findIndex((e) => e.id === tried);
   const def = useMemo(() => (at < 0 ? null : examplePuzzle(examples[at])), [examples, at]);
@@ -136,10 +151,13 @@ export function GuideScreen({ guide, settings: initial, onHome, onStart }: Modul
                 {label}
               </button>
             ))}
+            {drill && (
+              <button className="button quiet" onClick={() => onStart({ kind: "drill", id: drill.id }, settings)}>Back to {drill.title}</button>
+            )}
           </div>
         </section>
         <Basics guide={guide} />
-        {guide.cards.map((card) => <Card key={card.id} card={card} onTry={setTried} />)}
+        {guide.cards.map((card) => <Card key={card.id} card={card} turns={guide.turns} onTry={setTried} />)}
       </main>
       {dialog && (
         <SettingsDialog

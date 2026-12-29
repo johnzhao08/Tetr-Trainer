@@ -67,7 +67,7 @@ function Ends() {
 }
 
 function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void }) {
-  const { id, name, also, share, mixed, examples, spot, good, bad } = card;
+  const { id, name, also, share, tier, mixed, examples, spot, good, bad } = card;
   const list = (title: string, texts: readonly string[]) => (
     <>
       <h3>{title}</h3>
@@ -100,7 +100,7 @@ function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void
       {list("When to leave it", bad)}
       {mixed && <p>{mixed}</p>}
       <button className="button" aria-label={mixed ? undefined : `Practise: ${name}`} onClick={onPractise}>
-        {mixed ? "Practise mixed donations" : "Practise it"}
+        {tier === "two-doubles" ? "Practise two doubles in a row" : mixed ? "Practise mixed donations" : "Practise it"}
       </button>
     </section>
   );

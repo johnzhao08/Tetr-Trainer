@@ -166,7 +166,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="reference"
                   title="Reference"
-                  blurb="Kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
+                  blurb="Kick puzzles and warm-ups for your fingers, to dip into any time. They do not count toward your skills."
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />

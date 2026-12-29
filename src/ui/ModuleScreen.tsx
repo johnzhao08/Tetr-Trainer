@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { Settings } from "../core/settings";
 import type { Start } from "../core/skills";
+import { ChargeScreen } from "./ChargeScreen";
 import { DonationsScreen } from "./DonationsScreen";
 import { FinesseScreen } from "./FinesseScreen";
 import { GUIDES } from "../core/guides";
@@ -19,6 +20,8 @@ export type ModuleScreenProps = {
   onStart: (start: Start, settings?: Settings) => void;
   /** A due review item to start right away (opener modules). */
   item?: string;
+  /** The drill that led here (guides). */
+  from?: string;
 };
 
 // Playable screens by catalog id. Every catalog entry must have one.
@@ -34,6 +37,7 @@ export const READY_SCREENS: Record<
       {...props}
     />
   ),
+  "das-charge": (props) => <ChargeScreen {...props} />,
   donations: (props) => <DonationsScreen {...props} />,
   "opener-cards": (props) => <OpenerCardsScreen {...props} />,
   ...Object.fromEntries(
@@ -59,6 +63,7 @@ export function ModuleScreen({
   onHome,
   onStart,
   item,
+  from,
 }: ModuleScreenProps & { id: string }) {
-  return READY_SCREENS[id]?.({ settings, onHome, onStart, item }) ?? null;
+  return READY_SCREENS[id]?.({ settings, onHome, onStart, item, from }) ?? null;
 }

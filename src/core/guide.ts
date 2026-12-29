@@ -3,6 +3,7 @@
 import { cells, lock } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import type { Spin } from "./attack";
+import { keysIn, keysText, shiftText } from "./keysIn";
 import { boardFromRows, rowsToCells } from "./position";
 import type { Goal, PuzzleDef } from "./puzzle";
 import type { Start } from "./skills";
@@ -12,6 +13,8 @@ import { findPlacements, findSpins } from "./spins";
 /**
  * A few pieces, up to the one worth looking at. In `rows`, top row first, "X"
  * was there before, a letter is a piece of this step and "*" is the last one.
+ * Where it matters what is garbage, a small letter is a block of the player's
+ * own that was there before, and "X" is garbage.
  */
 export type GuideStep = {
   rows: readonly string[];
@@ -60,6 +63,8 @@ export type Guide = {
   basics: { title: string; points: readonly (readonly [name: string, text: string])[] };
   table?: GuideTable;
   cards: readonly GuideCard[];
+  /** Draws each piece that spins once more, right before its last turn. */
+  turns?: true;
 };
 
 export type GuideMove = { piece: Piece; spin: Spin; lines: number };
@@ -71,8 +76,11 @@ const trim = (rows: string[]) => {
 };
 const toRows = (board: Board) => trim(board.map((row) => row.map((c) => (c ? "X" : ".")).join("")).reverse());
 
-/** The board before the first piece of a step. */
-export const before = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[^X.]/g, ".")));
+/** The board before the first piece of a step, with the player's own blocks as capitals. */
+const start = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[A-WYZ*]/g, ".").toUpperCase()));
+
+/** The same board as it is compared: every block is an "X". */
+export const before = (step: GuideStep) => start(step).map((row) => row.replace(/[A-Z]/g, "X"));
 
 export const guideExamples = (guide: Guide) => guide.cards.flatMap((card) => card.examples);
 
@@ -127,11 +135,30 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     prompt: title,
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: before(steps[0]), queue },
+    position: { rows: start(steps[0]), queue },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],
   };
+}
+
+/** For each step whose last piece spins in: its keys, and where it stands before the last turn. */
+export function turnPictures(example: GuideExample): ({ rows: string[]; keys: string; shift: string } | null)[] {
+  let board = boardFromRows(before(example.steps[0]));
+  return playExample(example).map(({ moves }, i) => {
+    const { piece, spin } = moves[moves.length - 1];
+    for (const { piece: placed } of moves.slice(0, -1)) board = lock(board, placed).board;
+    const found = spin && keysIn(board, piece);
+    board = lock(board, piece).board;
+    if (!found) return null;
+    const { rows } = example.steps[i];
+    const at = cells(found.before);
+    const height = Math.max(rows.length, ...at.map(([, y]) => y + 1));
+    const drawn = [...Array<string>(height - rows.length).fill(".".repeat(10)), ...rows.map((row) => row.replaceAll("*", "."))]
+      .map((row) => [...row]);
+    for (const [x, y] of at) drawn[height - 1 - y][x] = piece.type;
+    return { rows: drawn.map((row) => row.join("")), keys: keysText(found.keys), shift: shiftText(found.shift) };
+  });
 }
 
 /** A step in words, for who cannot see the board. */

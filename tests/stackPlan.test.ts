@@ -2,15 +2,18 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
-import type { Tetromino } from "../src/core/board";
-import { guideExamples, GUIDES, playExample } from "../src/core/guides";
+import type { Piece, Tetromino } from "../src/core/board";
+import { before, guideExamples, GUIDES, playExample } from "../src/core/guides";
 import type { GuideStep } from "../src/core/guides";
+import { boardFromRows } from "../src/core/position";
 import { emptyProgress } from "../src/core/progress";
+import { findPlacements } from "../src/core/spins";
 import { SpinMenu } from "../src/ui/SpinMenu";
 
 const guide = GUIDES.find((g) => g.id === "stack-plan")!;
 const examplesOf = (card: string) => guide.cards.find((c) => c.id === card)!.examples;
 const pieces = [..."IJLOSTZ"] as Tetromino[];
+const where = (piece: Piece) => cells(piece).map((c) => c.join()).sort().join(" ");
 const dark = ([x, y]: readonly number[]) => (x + y) % 2 === 0;
 
 describe("counting towards a quad", () => {
@@ -70,6 +73,17 @@ describe("LST stacking", () => {
     for (const { rows } of steps) expect(rows.find((row) => row.includes("***"))!.slice(1, 4)).toBe("***");
     const roof = ({ rows }: GuideStep) => rows[rows.findIndex((row) => row.includes("***")) - 1][1];
     expect(steps.slice(1).map(roof)).toEqual(["S", "L"]);
+  });
+  it("turns one piece in, the J under the Z, and says so", () => {
+    let board = boardFromRows(before(examplesOf("lst")[1].steps[0]));
+    const turned: string[] = [];
+    for (const { piece } of playExample(examplesOf("lst")[1])[0].moves) {
+      const at = findPlacements(board, piece.type, { instantSoftDrop: true }).find((p) => where(p.piece) === where(piece))!;
+      if (!at.plain && piece.type !== "T") turned.push(piece.type);
+      board = at.after;
+    }
+    expect(turned).toEqual(["J"]);
+    expect(steps[1].text).toContain("the J turns in under the Z");
   });
   it("leaves column 3 open", () => {
     for (const example of examplesOf("lst"))

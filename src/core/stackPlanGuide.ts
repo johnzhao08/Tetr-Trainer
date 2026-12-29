@@ -211,7 +211,7 @@ export const STACK_PLAN: Guide = {
             {
               rows: [".........I", "S........I", "SS...ZJ..I", "LS..ZZJX.I", "L***ZJJXOO", "LL*XXXXXOO", "XX.XXXXXXX"],
               order: "ZLSJOIT",
-              text: "The L stands at the wall and the S on it is the roof. Z, J, O and I fill the right side.",
+              text: "The L stands at the wall and the S on it is the roof. Z, J, O and I fill the right side, and the J turns in under the Z.",
             },
             {
               rows: ["L.......I.", "L....JJJI.", "LL...OOJIX", "X***ZOOSIX", "XX*ZZXXSSX", "XX.ZXXXXSX", "XX.XXXXXXX"],
