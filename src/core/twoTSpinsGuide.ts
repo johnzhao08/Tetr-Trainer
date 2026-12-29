@@ -24,8 +24,8 @@ export const TWO_T_SPINS: Guide = {
   skills: ["T-spins", "Board vision"],
   intro:
     "Some builds hold two T-spins: once the rows of the first are gone, the slot of the second is there. At X+ rank " +
-    "that was so after 8 of 100 full doubles and triples. Late in a round the two usual shapes are the Fractal and " +
-    "the Cut Copy, and this page is about the second.",
+    "that was so after 8 of 100 full doubles and triples. Late in a round its players mostly get a Fractal or a " +
+    "Cut Copy, and this page is about the second.",
   practise: [{ label: "Make two doubles in a row", start: { kind: "spin", tier: "two-doubles" } }],
   basics: {
     title: "Look under the first T",
@@ -43,8 +43,8 @@ export const TWO_T_SPINS: Guide = {
         "The first T cannot lie in that gap. It goes in deeper and standing, as for a triple. It takes no piece of its own, only a roof that hangs one cell too far for a Fractal.",
       ],
       [
-        "The next T has a place.",
-        "At X+ rank the T after a Cut Copy made a full double or triple in 84 of 100. After a double or triple that left no slot it was 47.",
+        "The next T seldom goes to waste.",
+        "At X+ rank the T after a Cut Copy made a full double or triple in 84 of 100, in that slot or another. After a double or triple that left no slot it was 47.",
       ],
       [
         "What two doubles send.",

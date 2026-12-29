@@ -137,7 +137,11 @@ describe("the puzzles with two doubles in a row", () => {
     place(1);
     expect(good.status).toBe("solved");
     expect(good.explainResult()).toBe("T-spin Double, then T-spin Double in 2 pieces.");
-    const lost = start();
+    // Two Ts and other pieces to spare, with a T first: dropping it leaves enough pieces, but one T too few.
+    const spare = tier.puzzles.find(({ pieces, position: { queue, hold } }) =>
+      pieces >= 4 && queue[0] === "T" && [...queue.slice(0, pieces), hold].filter((t) => t === "T").length === 2)!;
+    const lost = new PuzzleSession(spare, 1, defaultSettings());
+    expect(lost.game.state.active?.type).toBe("T");
     lost.keyDown("hardDrop");
     lost.keyUp("hardDrop");
     expect([lost.status, lost.failReason]).toEqual(["failed", "impossible"]);
