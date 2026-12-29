@@ -81,6 +81,7 @@ export const CLEAN_UP: Guide = {
           title: "An L turns in under the overhang",
           // Diagram 11.
           source: hardDrop("T-Spin Triple Setups"),
+          b2b: 1,
           steps: [
             {
               rows: ["....XXXXXX", "XX..XXXXXX", "X***XXXXXX", "X*XXXXXXXX"],
@@ -95,11 +96,12 @@ export const CLEAN_UP: Guide = {
           title: "With a T it is a mini",
           // Diagram 10. The page calls it a T-spin single, the game a mini.
           source: hardDrop("T-Spin Triple Setups"),
+          b2b: 1,
           steps: [
             {
               rows: ["....XXXXXX", "....XXXXXX", "XX*.XXXXXX", "X***XXXXXX"],
               order: "T",
-              text: "The T turns in under the overhang and fills the row. That sends 1 with Back-to-Back running, so do it when no slot for a double is near.",
+              text: "The T turns in under the overhang and fills the row. That sends 1 with Back-to-Back running, or 2 with garbage in the row, so do it when no slot for a double is near.",
             },
           ],
           end: "The next row lacks only column 4, and that is open from above.",
@@ -109,6 +111,7 @@ export const CLEAN_UP: Guide = {
           title: "Leave the cell, and take the rows over it with a quad",
           // Diagrams 26 and 27. The page stops with the I still to come.
           source: hardDrop("Tetris stacking"),
+          b2b: 1,
           steps: [
             {
               rows: ["XXXXXXJJJ*", "XXXXXXXXJ*", "XXXXXXXXL*", "XXXXXXXXL*", "XXXXXXX.LL"],
@@ -207,6 +210,7 @@ export const CLEAN_UP: Guide = {
           title: "Two spins empty a gap that bends",
           // Diagrams 1 to 6.
           source: hardDrop("Hook"),
+          b2b: 1,
           steps: [
             {
               rows: ["..XXXXXXXX", "***XXXXXXX", "XX*XXXXXXX", "X..XXXXXXX"],
@@ -226,6 +230,7 @@ export const CLEAN_UP: Guide = {
           title: "A single block over the gap",
           // Diagrams 56 to 59. The T for the gap below is a mini in this game.
           source: hardDrop("Regular T-Spin Single Skimming Setups"),
+          b2b: 1,
           steps: [
             {
               rows: ["...X......", "X***XXXXXX", "X*XXXXXXXX", "XXXX..XXXX", "XXXX...XXX"],
@@ -244,6 +249,7 @@ export const CLEAN_UP: Guide = {
           id: "into-slot",
           title: "Turn it into a slot after all",
           source: realMatch("X+", "December 2026"),
+          b2b: 1,
           steps: [
             {
               rows: [".........J", "...XX....J", "XXXX***XJJ", "XXXXX*XXXX"],
@@ -274,18 +280,19 @@ export const CLEAN_UP: Guide = {
     {
       id: "break",
       name: "A plain clear that ends the chain",
-      also: "A single, double or triple without a spin ends Back-to-Back. If you pay that price, get something for it.",
+      also: "A single, double or triple without a spin ends Back-to-Back, unless it empties the board. If you pay that price, get something for it. On both boards a chain of 8 is running.",
       examples: [
         {
           id: "restart",
           title: "End it with a clear that leaves the next slot",
           // Diagrams 0 and 5 to 7.
           source: hardDrop("Alternative Line Clear"),
+          b2b: 8,
           steps: [
             {
               rows: ["XXXXXXXX.*", "XXXXXXXX**", "XXXXXXXX*X", "XXXXXXXXX.", "XXXXXXXXX."],
               order: "Z",
-              text: "The Z clears two rows and ends the chain. Its last block still covers column 10, and the gap beside it is one wide.",
+              text: "The Z clears two rows and ends the chain, and the Surge goes out. The last block of the Z still covers column 10, and the gap beside it is one wide.",
             },
             {
               rows: ["......SS*.", ".....SS**.", "XXXXXXXX*X", "XXXXXXXXX.", "XXXXXXXXX."],
@@ -300,6 +307,7 @@ export const CLEAN_UP: Guide = {
           title: "One plain clear instead of two",
           // Diagrams 8 and 9.
           source: hardDrop("Alternative Line Clear"),
+          b2b: 8,
           steps: [
             {
               rows: ["XX........", "XXLL**XXXX", "XXXL*XXXXX", "XXXL*XXXX.", "XXXXXXXXX.", "XXXXXXXXX."],
@@ -315,7 +323,7 @@ export const CLEAN_UP: Guide = {
           title: "When it is worth it",
           items: [
             "The columns are eight rows high on average or higher, and neither a spin nor a quad is at hand. From B to SS rank such boards were lost half as often with the clear.",
-            "The chain is 8 or longer. At X+ rank ending it sent 22.7 in 14 pieces and keeping it 20.9, because the Surge goes out with the clear.",
+            "The chain is 8 or longer. At X+ rank players who ended it sent 22.7 in 14 pieces, and those who kept it 20.9. The 22.7 has the Surge in it, which goes out with the clear from a chain of 4 up.",
           ],
         },
         {

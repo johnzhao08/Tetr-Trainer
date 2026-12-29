@@ -30,6 +30,8 @@ export type GuideExample = {
   steps: readonly GuideStep[];
   /** What to see in the board that is left. */
   end: string;
+  /** The Back-to-Back chain running at the start, where the text counts on one. None when left out. */
+  b2b?: number;
   /** What playing it asks for, when that is not the clears as they are drawn. */
   goal?: Goal;
 };
@@ -135,7 +137,7 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     prompt: title,
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: start(steps[0]), queue },
+    position: { rows: start(steps[0]), queue, ...(example.b2b !== undefined && { b2b: example.b2b }) },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],

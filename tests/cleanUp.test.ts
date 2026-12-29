@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { attackFor } from "../src/core/attack";
 import { cells } from "../src/core/board";
 import type { Tetromino } from "../src/core/board";
 import { STAGES } from "../src/core/curriculum";
-import { before, guideExamples, GUIDES, playExample } from "../src/core/guides";
+import { before, examplePuzzle, guideExamples, GUIDES, playExample } from "../src/core/guides";
+import type { GuideExample } from "../src/core/guides";
 import { MATCH_DRILLS } from "../src/core/matchDrills";
 import { boardFromRows } from "../src/core/position";
 import { findPlacements } from "../src/core/spins";
@@ -23,13 +25,43 @@ describe("cleaning up", () => {
     expect(covered(before(example.steps[0]))).toBeGreaterThan(0);
     expect(covered(playExample(example).at(-1)!.after)).toBe(0);
   });
-  const clears = (card: string) =>
-    examplesOf(card).map((e) => playExample(e).map(({ moves }) => moves.at(-1)!).map(({ spin, lines }) => Boolean(spin) || lines === 4));
-  it("keeps the chain after a triple and under an overhang", () => {
-    for (const card of ["triple", "overhang"]) expect(clears(card).flat().every(Boolean), card).toBe(true);
+  /** The Back-to-Back counter at the start and after each clear, and the lines each clear sends, as the game counts them. */
+  const chain = (example: GuideExample) => {
+    let b2b = examplePuzzle(example).position.b2b ?? -1;
+    let combo = -1;
+    const all = [b2b];
+    const sent: number[] = [];
+    for (const { moves, after } of playExample(example))
+      moves.forEach(({ spin, lines }, i) => {
+        const allClear = lines > 0 && i === moves.length - 1 && !after.length;
+        const result = attackFor({ lines, spin, b2b, combo, garbageCleared: false, allClear });
+        ({ b2b, combo } = result);
+        if (lines) {
+          all.push(b2b);
+          sent.push(result.total);
+        }
+      });
+    return { b2b: all, sent };
+  };
+  const chains = (card: string) => Object.fromEntries(examplesOf(card).map((e) => [e.id, chain(e).b2b]));
+  it("starts with a chain running, and keeps it after a triple and under an overhang", () => {
+    expect(chains("triple")).toEqual({ "l-under": [1, 2], "t-under": [1, 2], "quad-after": [1, 2] });
+    expect(chains("overhang")).toEqual({ "two-spins": [1, 2, 3], "one-block": [1, 2, 3], "into-slot": [1, 2] });
   });
-  it("ends it on purpose on the last boards, and starts a new one on the first of them", () => {
-    expect(clears("break")).toEqual([[false, true], [false]]);
+  it("ends a chain of 8 on purpose on the last boards, and starts a new one on the first of them", () => {
+    expect(chains("break")).toEqual({ restart: [8, -1, 0], "one-for-two": [8, -1] });
+    // The Surge of 8 goes out with the first clear.
+    for (const example of examplesOf("break")) expect(chain(example).sent[0], example.id).toBe(8 + 1);
+  });
+  it("does not say that a plain clear ends the chain when it empties the board", () => {
+    const double = attackFor({ lines: 2, spin: null, b2b: 3, combo: -1, garbageCleared: false, allClear: true });
+    expect(double.b2b).toBe(4);
+    expect(guide.cards.find((c) => c.id === "break")!.also).toContain("unless it empties the board");
+  });
+  it("says what a mini single sends with a chain, with garbage in the row and without", () => {
+    const mini = (garbageCleared: boolean) => attackFor({ lines: 1, spin: "mini", b2b: 1, combo: -1, garbageCleared, allClear: false }).total;
+    expect([mini(false), mini(true)]).toEqual([1, 2]);
+    expect(examplesOf("triple").find((e) => e.id === "t-under")!.steps[0].text).toContain("sends 1 with Back-to-Back running, or 2 with garbage in the row");
   });
   it("says which pieces get under a misdrop", () => {
     const under = (id: string, x: number, y: number) => {
