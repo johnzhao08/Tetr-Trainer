@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
 import type { Tetromino } from "../src/core/board";
+import { STAGES } from "../src/core/curriculum";
 import { before, guideExamples, GUIDES, playExample } from "../src/core/guides";
+import { MATCH_DRILLS } from "../src/core/matchDrills";
 import { boardFromRows } from "../src/core/position";
 import { findPlacements } from "../src/core/spins";
 
@@ -13,6 +15,10 @@ const covered = (rows: readonly string[]) =>
   rows.reduce((n, row, y) => n + [...row].filter((c, x) => c === "." && rows.slice(0, y).some((r) => r[x] !== ".")).length, 0);
 
 describe("cleaning up", () => {
+  it("is the page of the drill on covered holes, and leads there", () => {
+    expect([...MATCH_DRILLS, ...STAGES.flatMap((s) => s.drills)].filter((d) => d.guide === guide.id).map((d) => d.id)).toContain("match-repair");
+    expect(guide.practise.map(({ start }) => start)).toContainEqual({ kind: "drill", id: "match-repair" });
+  });
   it.each(guideExamples(guide).map((e) => [e.id, e] as const))("%s: starts with a covered cell and ends without one", (_, example) => {
     expect(covered(before(example.steps[0]))).toBeGreaterThan(0);
     expect(covered(playExample(example).at(-1)!.after)).toBe(0);

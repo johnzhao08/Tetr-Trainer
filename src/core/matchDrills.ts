@@ -17,7 +17,7 @@ export const MATCH_DIG: DrillDef = {
 
 export const MATCH_REPAIR: DrillDef = {
   id: "match-repair",
-  guide: "digging",
+  guide: "clean-up",
   title: "Fix a bad stack",
   summary: "Open up every covered hole on a messy board from a real match.",
   why: "Every game goes wrong somewhere. A covered hole is an empty cell with a block above it, and it gets in the way until you clear the rows on top.",
