@@ -142,6 +142,7 @@ export function DrillScreen({
             setNow(look());
             setAttempt(0);
           }}
+          onGuide={onGuide}
           onHome={onHome}
         />
       )}
@@ -164,6 +165,7 @@ function DrillRun({
   onRetry,
   onNext,
   onStart,
+  onGuide,
   onHome,
 }: {
   def: DrillDef;
@@ -175,6 +177,7 @@ function DrillRun({
   onRetry: (same?: HardMoment) => void;
   onNext?: (id: string, settings: Settings) => void;
   onStart?: (start: Start, settings: Settings) => void;
+  onGuide?: (id: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
   const [goal] = useState(() => {
@@ -349,6 +352,7 @@ function DrillRun({
           onPractise={practise}
           onNext={onNext && ((id) => onNext(id, settings))}
           onStart={onStart && ((start) => onStart(start, settings))}
+          onGuide={onGuide && ((id) => onGuide(id, settings))}
           onHome={goHome}
         />
       ) : null}

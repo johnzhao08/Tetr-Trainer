@@ -4,11 +4,11 @@ import type { DrillDef } from "../core/drill";
 import { coachable } from "../core/coachSummary";
 import { constraintLines, endText } from "../core/drillView";
 import { drillBest } from "../core/drillLookup";
-import { GUIDES } from "../core/guides";
 import { METRIC_INFO } from "../core/progress";
 import { levelFor } from "../core/skills";
 import type { Progress } from "../core/progress";
 import { GateBars } from "./GateBars";
+import { GuideLink } from "./GuideLink";
 import { LeftToBeat, NO_MOMENTS } from "./HardMoments";
 
 export function DrillIntro({
@@ -55,7 +55,6 @@ export function DrillIntro({
   const constraints = constraintLines(def);
   const found = levelFor(rank, progress, def.id);
   const level = found?.skill.levels[found.index];
-  const guide = onGuide && GUIDES.find((g) => g.id === def.guide);
   return (
     <main className="drill-intro">
       <section aria-labelledby="drill-title">
@@ -76,9 +75,7 @@ export function DrillIntro({
             <li key={tip}>{tip}</li>
           ))}
         </ul>
-        {guide && (
-          <button className="button" onClick={() => onGuide(guide.id)}>{guide.title}: how to do it, on example boards</button>
-        )}
+        <GuideLink def={def} onGuide={onGuide} />
         <h3>Objective</h3>
         <p>
           {endText(def.end)}.{" "}
