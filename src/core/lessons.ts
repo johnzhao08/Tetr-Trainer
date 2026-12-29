@@ -375,7 +375,7 @@ const lessons: Lesson[] = [
     b: FRACTAL,
     rounds: [
       round(["tsd", "fractal", "kaidan", "tst"], 1, "Two TSD pockets stacked one above the other, a one-cell notch under each."),
-      round(["kaidan", "tst", "tsd", "fractal"], 3, "Mirrored: the pockets lean the other way.", [3]),
+      round(["kaidan", "tst", "tsd", "fractal"], 3, "Mirrored: the overhang is on the other side.", [3]),
     ],
     spinTiers: DOUBLE_TIERS,
   }),
