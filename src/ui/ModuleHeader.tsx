@@ -6,11 +6,14 @@ import { SettingsButton } from "./SettingsButton";
 // rightmost control (see AGENTS.md); screens only change what it does.
 export function ModuleHeader({
   title,
+  back = "Home",
   onHome,
   onSettings,
   children,
 }: {
   title: string;
+  /** Where the first button leads. */
+  back?: string;
   onHome: () => void;
   onSettings: () => void;
   children?: ReactNode;
@@ -20,7 +23,7 @@ export function ModuleHeader({
       <div className="header-navigation">
         <button className="button quiet" onClick={onHome}>
           <Icon name="back" />
-          Home
+          {back}
         </button>
         <h1 className="brand">{title}</h1>
       </div>
