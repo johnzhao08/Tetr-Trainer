@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { RecognizeRound } from "../core/lesson";
 import { MiniBoard } from "./MiniBoard";
+import { SourceNote } from "./SourceNote";
 
 const ROWS = 8;
 /** Bottom-aligned so boards of different heights line up. */
@@ -106,6 +107,7 @@ export function LessonRecognize({
         </button>
       )}
       {finished && <p>All rounds done.</p>}
+      <SourceNote sources={round.sources} label="Boards from" />
     </section>
   );
 }

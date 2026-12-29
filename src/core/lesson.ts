@@ -4,6 +4,7 @@ import type { Goal, PuzzleDef } from "./puzzle";
 import { mirrorPosition } from "./position";
 import { sessionsFor } from "./progress";
 import type { Progress, SessionRecord } from "./progress";
+import type { BoardSource } from "./sources";
 import { tierStatus } from "./spinVision";
 
 /** Four boards, exactly one of which holds the structure. */
@@ -12,6 +13,8 @@ export type RecognizeRound = {
   answer: 0 | 1 | 2 | 3;
   /** Why the answer is the structure and the others are not. */
   note: string;
+  /** Where the boards come from, sorted by title, so the order gives nothing away. */
+  sources: readonly BoardSource[];
 };
 
 export type LessonStep = { id: string; title: string; text: string } & (
@@ -86,6 +89,7 @@ export function buildPuzzle(opts: {
   guide?: Piece[];
   noMirror?: boolean;
   allowHold?: boolean;
+  from?: BoardSource;
 }): PuzzleDef {
   const { rows, place, spins, after = [], ...rest } = opts;
   const queue = [...place, ...Array<Tetromino>(spins).fill("T"), ...after];

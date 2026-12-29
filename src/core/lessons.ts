@@ -2,94 +2,69 @@ import type { Piece, Tetromino } from "./board";
 import { buildPuzzle } from "./lesson";
 import type { Lesson, LessonStep, RecognizeRound } from "./lesson";
 import type { Goal } from "./puzzle";
-import { KAIDAN_PARITY, STRUCTURES } from "./structures";
+import { hardDrop } from "./sources";
+import type { BoardSource } from "./sources";
+import { KAIDAN_QUAD, STRUCTURES } from "./structures";
 
-// Every start is a four.lol diagram: the sourced board with the pieces its
-// build pages show taken off, so the player puts them back (the page and
-// diagram are cited on each build). Where no four.lol build diagram reaches
-// the sourced board, the start is the ready board itself and only the spins
-// remain. The engine never picks a shape; tests/lessons.test.ts only checks
-// that each build ends in its structure and that every puzzle is solvable,
-// mirrors included. `guides` lists the ghost for each piece in order.
+// Every start is a diagram of the Hard Drop wiki with the pieces that the player
+// puts back taken off, or the ready board itself, where only the spins remain.
+// Pages and diagrams, numbered from 0 as they come on the page, are cited on each
+// build. The engine never picks a shape; tests/sourcedBoards.test.ts keeps every
+// diagram, piece letters included, and checks the starts and the guides against
+// it, and tests/lessons.test.ts checks that each build ends in its structure and
+// that every puzzle is solvable, mirrors included. `guides` lists the ghost for
+// each piece in order.
 
-type Build = { rows: string[]; place: Tetromino[]; guides: Piece[] };
+type Build = { rows: string[]; from: BoardSource; place: Tetromino[]; guides: Piece[] };
 
-const fixtureRows = (id: string): string[] =>
-  STRUCTURES.find((s) => s.id === id)?.fixture ?? [];
-
-// Kaidan, https://four.lol/methods/kaidan, diagram 11 ("Fixing Parity"): the
-// completed Kaidan, which the engine verifies as a full TSD with the well
-// quad-ready after it. No page diagram builds it piece by piece, so both
-// starts are the ready board and the ghosts show the spin and the quad. The
-// stair fixture (diagram 0) is what the recognition rounds use.
-const KAIDAN: Build = {
-  rows: KAIDAN_PARITY,
-  place: [],
-  guides: [{ type: "T", x: 4, y: 5, rotation: 2 }, { type: "I", x: 1, y: 1, rotation: 1 }],
+/** The ready board of a structure, whose diagram is cited in structures.ts. */
+const ready = (id: string, guides: Piece[]): Build => {
+  const { fixture, source } = STRUCTURES.find((s) => s.id === id)!;
+  return { rows: fixture, from: source, place: [], guides };
 };
-// Each start is the source diagram with the guided pieces taken off and
-// nothing else changed; tests/sourcedBoards.test.ts keeps every diagram, piece
-// letters included, and checks the start and the guides against it.
-// TST, https://four.lol/methods/tspin-triple: the overhang piece of diagram 1
-// (an L) for A, diagram 2 (a J) for B.
+
+// The stair of the recognition rounds has a shallow well, so the lesson uses a
+// Kaidan over a deep one: Hard Drop, Donation, diagram 5.
+const KAIDAN: Build = {
+  rows: KAIDAN_QUAD,
+  from: hardDrop("Donation"),
+  place: [],
+  guides: [{ type: "T", x: 7, y: 5, rotation: 2 }, { type: "I", x: 8, y: 1, rotation: 1 }],
+};
+// Hard Drop, T-Spin Triple Overhang Setups: diagram 8 ("L-3") without its L, and
+// diagram 2 ("J-1") without its J.
+const TST_OVERHANGS = hardDrop("T-Spin Triple Overhang Setups");
 const TST_A: Build = {
-  rows: ["X.........", "X.........", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"],
+  rows: ["..........", ".X........", "XX.XXXXXXX", "XX..XXXXXX", "XX.XXXXXXX"],
+  from: TST_OVERHANGS,
   place: ["L"],
-  guides: [{ type: "L", x: 2, y: 4, rotation: 2 }, { type: "T", x: 3, y: 1, rotation: 1 }],
+  guides: [{ type: "L", x: 1, y: 4, rotation: 2 }, { type: "T", x: 2, y: 1, rotation: 1 }],
 };
 const TST_B: Build = {
-  rows: ["..........", "..........", "XX........", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"],
+  rows: ["..........", "..........", "XX........", "XX.XXXXXXX", "XX..XXXXXX", "XX.XXXXXXX"],
+  from: TST_OVERHANGS,
   place: ["J"],
-  guides: [{ type: "J", x: 2, y: 4, rotation: 0 }, { type: "T", x: 3, y: 1, rotation: 1 }],
+  guides: [{ type: "J", x: 1, y: 4, rotation: 0 }, { type: "T", x: 2, y: 1, rotation: 1 }],
 };
-// STSD, https://four.lol/methods/stsd: A is diagram 4 (a J, then the I
-// overhang). Diagram 3 (a J, then a Z overhang) does not reach two doubles in
-// the engine (its second spin clears one line), so B starts from the ready
-// board of diagram 0 and only the spins remain.
+// Hard Drop, Super T-Spin Double, diagram 26 ("J base, Z overhang") without both.
 const STSD_A: Build = {
-  rows: ["..........", "...XXXXXXX", "...XXXXXXX", "...XXXXXXX", "...XXXXXXX"],
-  place: ["J", "I"],
-  guides: [{ type: "J", x: 0, y: 1, rotation: 1 }, { type: "I", x: 3, y: 3, rotation: 0 }, { type: "T", x: 2, y: 1, rotation: 3 }, { type: "T", x: 1, y: 1, rotation: 2 }],
+  rows: ["..........", ".....XXXXX", "...XXXXXXX", "...XXXXXXX", "...XXXXXXX"],
+  from: hardDrop("Super T-Spin Double"),
+  place: ["J", "Z"],
+  guides: [{ type: "J", x: 0, y: 1, rotation: 1 }, { type: "Z", x: 3, y: 3, rotation: 0 }, { type: "T", x: 2, y: 1, rotation: 3 }, { type: "T", x: 1, y: 1, rotation: 2 }],
 };
-const STSD_B: Build = {
-  rows: fixtureRows("stsd"),
-  place: [],
-  guides: [{ type: "T", x: 2, y: 1, rotation: 3 }, { type: "T", x: 1, y: 1, rotation: 2 }],
-};
-// Triple Double, https://four.lol/methods/triple-double, diagram 15 page 3
-// ("Using S or Z"): an S, an I and an L finish a build that the engine
-// verifies as a full triple then a full double. The page's diagram 3 (the
-// C-Spin J and L) does not chain as drawn, so it is not used. The practice
-// start is the ready board of diagram 0, so only the spins remain.
-const TD_FIXTURE: Build = {
-  rows: fixtureRows("triple-double"),
-  place: [],
-  guides: [{ type: "T", x: 3, y: 2, rotation: 1 }, { type: "T", x: 4, y: 1, rotation: 2 }],
-};
+const STSD_B = ready("stsd", [{ type: "T", x: 2, y: 1, rotation: 3 }, { type: "T", x: 1, y: 1, rotation: 2 }]);
+// Hard Drop, Triple Double Attack Setups, diagram 23 ("Shallow Grave") without
+// its J. The L of the overhang lies there already.
 const TD_BUILD: Build = {
-  rows: [".......XXX", "XX.....XXX", "XX.....XXX", "XX.....XXX", "XX....XXXX", "XXXXX.XXXX", "XXXX.XXXXX"],
-  place: ["S", "I", "L"],
-  guides: [
-    { type: "S", x: 3, y: 2, rotation: 0 },
-    { type: "I", x: 2, y: 4, rotation: 3 },
-    { type: "L", x: 6, y: 4, rotation: 3 },
-    { type: "T", x: 5, y: 2, rotation: 3 },
-    { type: "T", x: 4, y: 1, rotation: 2 },
-  ],
+  rows: ["........XX", "XXXX....XX", "XXXX..XXXX", "XXXXX..XXX", "XXXXX.XXXX", "XXXXXX.XXX"],
+  from: hardDrop("Triple Double Attack Setups"),
+  place: ["J"],
+  guides: [{ type: "J", x: 4, y: 4, rotation: 1 }, { type: "T", x: 5, y: 2, rotation: 1 }, { type: "T", x: 6, y: 1, rotation: 2 }],
 };
-// Fractal and Imperial Cross, https://four.lol/methods/fractal and
-// /methods/imperial-cross, diagram 0: no build diagram on either page ends in
-// the headline board, so both start from the ready board.
-const FRACTAL: Build = {
-  rows: fixtureRows("fractal"),
-  place: [],
-  guides: [{ type: "T", x: 3, y: 3, rotation: 2 }, { type: "T", x: 3, y: 1, rotation: 2 }],
-};
-const IMPERIAL_CROSS: Build = {
-  rows: fixtureRows("imperial-cross"),
-  place: [],
-  guides: [{ type: "T", x: 3, y: 1, rotation: 3 }, { type: "T", x: 4, y: 1, rotation: 2 }],
-};
+const TD_READY = ready("triple-double", [{ type: "T", x: 3, y: 2, rotation: 1 }, { type: "T", x: 4, y: 1, rotation: 2 }]);
+const FRACTAL = ready("fractal", [{ type: "T", x: 5, y: 3, rotation: 2 }, { type: "T", x: 5, y: 1, rotation: 2 }]);
+const IMPERIAL_CROSS = ready("imperial-cross", [{ type: "T", x: 2, y: 1, rotation: 1 }, { type: "T", x: 1, y: 1, rotation: 2 }]);
 
 const tsd: Goal = { kind: "tspin", lines: 2 };
 const tst: Goal = { kind: "tspin", lines: 3 };
@@ -98,21 +73,21 @@ const DOUBLE_TIERS = ["hand", "setup-1", "setup-2", "setup-3"];
 const TRIPLE_TIERS = ["triple"];
 const DONATION_TIERS = ["donate-upright", "donate-flat", "donate-jl", "donate-mixed"];
 
-const fixture = (id: string, mirror = false): string[] => {
-  const rows = fixtureRows(id);
-  return mirror ? rows.map((r) => [...r].reverse().join("")) : rows;
-};
-
 const round = (
   ids: readonly [string, string, string, string],
   answer: 0 | 1 | 2 | 3,
   note: string,
   mirrored: readonly number[] = [],
-): RecognizeRound => ({
-  boards: [0, 1, 2, 3].map((i) => fixture(ids[i], mirrored.includes(i))) as unknown as RecognizeRound["boards"],
-  answer,
-  note,
-});
+): RecognizeRound => {
+  const shown = ids.map((id) => STRUCTURES.find((s) => s.id === id)!);
+  return {
+    boards: shown.map(({ fixture }, i) =>
+      mirrored.includes(i) ? fixture.map((r) => [...r].reverse().join("")) : fixture) as unknown as RecognizeRound["boards"],
+    answer,
+    note,
+    sources: shown.map((s) => s.source).sort((a, b) => (a.title < b.title ? -1 : 1)),
+  };
+};
 
 type StructureLesson = {
   id: string;
@@ -145,6 +120,7 @@ function structureLesson(l: StructureLesson): Lesson {
       hint: guided ? "Hold is off. The ghost shows where each piece goes, in order." : undefined,
       explanation: l.whenToUse,
       rows: b.rows,
+      from: b.from,
       place: b.place,
       spins: l.spins,
       after: l.after,
@@ -191,24 +167,24 @@ function structureLesson(l: StructureLesson): Lesson {
 
 // One guided step per piece with a sourced diagram: the first piece makes the
 // overhang, the second is the T that spins under it. Each board is the source
-// diagram with the overhang piece taken off (tests/sourcedBoards.test.ts keeps
-// the diagrams). The O and the T have no diagram of an overhang, so they are
-// left out.
-//  I: https://four.lol/methods/stsd, diagram 4 (the J below it is drawn solid).
+// diagram with the overhang piece taken off. The O and the T are left out.
+//  I: Hard Drop, T-Spin Double Overhang Setups, diagram 1 ("I-1").
 //  J: https://winternebs.github.io/TETRIS-FAQ/tspin, "Building overhangs",
 //     third image (imgur B2a40do), the blue piece.
-//  L: https://four.lol/methods/tspin-triple, diagram 1 (a triple, not a double).
+//  L: the board of the TST lesson (a triple, not a double).
 //  S: the same winterNebs section, second image (imgur lZrASYB), the green piece.
-//  Z: https://four.lol/methods/stsd, diagram 3 (the J below it is drawn solid).
-type Overhang = { type: Tetromino; rows: string[]; piece: Piece; t: Piece; goal: Goal; how: string };
+//  Z: Hard Drop, T-Spin Double Overhang Setups, diagram 13 ("Z-2").
+type Overhang = { type: Tetromino; rows: string[]; from?: BoardSource; piece: Piece; t: Piece; goal: Goal; how: string };
+const TSD_OVERHANGS = hardDrop("T-Spin Double Overhang Setups");
 const OVERHANGS: Overhang[] = [
   {
     type: "I",
-    rows: ["..........", "...XXXXXXX", "XX.XXXXXXX", "X..XXXXXXX", "X..XXXXXXX"],
-    piece: { type: "I", x: 3, y: 3, rotation: 0 },
-    t: { type: "T", x: 2, y: 1, rotation: 3 },
+    rows: ["..........", "XXX...XXXX", "XXXX.XXXXX"],
+    from: TSD_OVERHANGS,
+    piece: { type: "I", x: 1, y: 1, rotation: 0 },
+    t: { type: "T", x: 4, y: 1, rotation: 2 },
     goal: tsd,
-    how: "Lay the I flat on the stack so its left end hangs over the gap.",
+    how: "Lay the I flat on the stack so its right end hangs over the gap.",
   },
   {
     type: "J",
@@ -221,10 +197,11 @@ const OVERHANGS: Overhang[] = [
   {
     type: "L",
     rows: TST_A.rows,
-    piece: { type: "L", x: 2, y: 4, rotation: 2 },
-    t: { type: "T", x: 3, y: 1, rotation: 1 },
+    from: TST_A.from,
+    piece: TST_A.guides[0],
+    t: TST_A.guides[1],
     goal: tst,
-    how: "Hang the L from the left wall, its foot on the stack and its flat top over the shaft.",
+    how: "Lay the L with its foot on the stack at the wall, so its flat top reaches over the shaft.",
   },
   {
     type: "S",
@@ -236,11 +213,12 @@ const OVERHANGS: Overhang[] = [
   },
   {
     type: "Z",
-    rows: ["..........", "..........", "XX.XXXXXXX", "X..XXXXXXX", "X..XXXXXXX"],
-    piece: { type: "Z", x: 3, y: 3, rotation: 0 },
-    t: { type: "T", x: 2, y: 1, rotation: 3 },
+    rows: ["..........", "X.........", "XX...XXXXX", "XXX.XXXXXX"],
+    from: TSD_OVERHANGS,
+    piece: { type: "Z", x: 1, y: 2, rotation: 0 },
+    t: { type: "T", x: 3, y: 1, rotation: 2 },
     goal: tsd,
-    how: "Lay the Z flat so its lower pair rests on the stack and its upper left cell hangs over the gap.",
+    how: "Lay the Z flat on the block at the wall, so its lower right cell hangs over the gap.",
   },
 ];
 
@@ -257,7 +235,7 @@ const overhangs: Lesson = {
     "Compromising the stack for a T-spin: never do it.",
   ],
   steps: [
-    ...OVERHANGS.map(({ type, rows, piece, t, goal, how }): LessonStep => ({
+    ...OVERHANGS.map(({ type, rows, from, piece, t, goal, how }): LessonStep => ({
       id: `piece-${type}`,
       title: `${type} piece`,
       kind: "guided",
@@ -269,6 +247,7 @@ const overhangs: Lesson = {
         hint: "Hold is off. The ghost shows both placements, in order.",
         explanation: "A cell hanging over the notch, with the stack on the far side, makes the T-spin.",
         rows,
+        from,
         place: [type],
         spins: 1,
         goal,
@@ -293,9 +272,9 @@ const lessons: Lesson[] = [
     id: "kaidan",
     structureId: "kaidan",
     title: "Kaidan (donation)",
-    summary: "Cover a side well with a stair, spin the cover away, and the well reopens for a quad.",
-    why: "four.lol: donations have become essential for stacking efficiency, and Kaidan fixes stack parity. winterNebs: a T-slot cannot form above a side well, so side wells need donations.",
-    whenToUse: "A two-step stair beside a well, with a T coming and an I to follow. Kaidan is a subset of the SZ prop.",
+    summary: "Cover the well beside a stair with an S or Z, spin the cover away, and the well reopens for a quad.",
+    why: "You send a double without giving up the well, and both the double and the quad after it keep Back-to-Back. The name is Japanese for stairs. winterNebs: a T-slot cannot form above a side well, so side wells need donations.",
+    whenToUse: "A stair of two steps beside a well, with a T coming and an I to follow.",
     mistakes: [
       "Donating with no I coming, which wastes the reopened well.",
       "Misusing a donation: it can leave a worse stack than plain stacking.",
@@ -316,9 +295,9 @@ const lessons: Lesson[] = [
   structureLesson({
     id: "stsd",
     structureId: "stsd",
-    title: "STSD (stacked T-spin doubles)",
+    title: "STSD (super T-spin double)",
     summary: "Two doubles from a 3x3 space: the first T opens the slot for the second.",
-    why: "winterNebs: STSD is very space-efficient but needs T pieces immediately, or it leaves a hole and can leave a dead board. four.lol: build it over Tetris columns or to recover from a misdrop.",
+    why: "winterNebs: STSD is very space-efficient but needs T pieces immediately, or it leaves a hole and can leave a dead board. Hard Drop: it is used most in mid-game, and garbage with its hole in the wrong column breaks it.",
     whenToUse: "A 3-column, 3-row empty space with a roof on one side, and two Ts available across hold and preview or across a bag boundary (the J and L pair is the common build).",
     mistakes: [
       "Starting it without T pieces soon, which leaves a hole.",
@@ -341,7 +320,7 @@ const lessons: Lesson[] = [
     structureId: "tst",
     title: "TST (T-spin triple)",
     summary: "A tall notch takes the T for three lines when a triple fits the stack better than a double.",
-    why: "four.lol: TST setups come from a notch, a two-step stair, S/Z one-step stairs or a converted TSD. A TST sends 7 with B2B but leaves an overhang to clean.",
+    why: "Three lines with one T send 7 with B2B, against 5 for a TSD. The roof stays behind, though. Hard Drop: a T-spin single can clear it, but the longer you wait with that, the higher and worse the stack gets.",
     whenToUse: "A 3-deep shaft whose middle row is 2 wide, with a roof two rows above, and a T within reach.",
     mistakes: [
       "Leaving an overhang that costs pieces to clean afterwards.",
@@ -363,8 +342,8 @@ const lessons: Lesson[] = [
     structureId: "triple-double",
     title: "Triple Double (C-Spin)",
     summary: "A TST that opens a TSD: the triple clears the notch and leaves the double slot on top.",
-    why: "four.lol: a powerful midgame setup; a Triple Double sends 12 with B2B maintained. The J/L build is called C-Spin, and it leaves a clean field.",
-    whenToUse: "A notch or two-step stair with a TSD slot stacked on top, and two Ts coming.",
+    why: "The two Ts send 7 and 5 with B2B and no combo. Hard Drop: the notch it needs is common, for example where one block lies on top of garbage. A J and an L often make the overhang, and the C they form gave it its other name, C-Spin.",
+    whenToUse: "A notch with a TSD slot stacked on top, and two Ts coming.",
     mistakes: [
       "Spending the setup when no T arrives in time.",
       "Skipping the check that the triple leaves the double slot intact.",
@@ -373,7 +352,7 @@ const lessons: Lesson[] = [
     spins: 2,
     build: "Spin the triple down the notch, then the double above it.",
     a: TD_BUILD,
-    b: TD_FIXTURE,
+    b: TD_READY,
     rounds: [
       round(["tst", "stsd", "triple-double", "tsd"], 2, "A TSD slot sits on top of a notch."),
       round(["kaidan", "triple-double", "fractal", "tsd"], 1, "Mirrored: the stacked slot and notch swap sides.", [1]),
@@ -384,9 +363,9 @@ const lessons: Lesson[] = [
     id: "fractal",
     structureId: "fractal",
     title: "Fractal",
-    summary: "Two interlocked TSD pockets: when no I is coming, build one TSD on top of another.",
-    why: "four.lol: a Fractal is usually built when you do not expect an I soon, most often on top of an existing TSD. Repeated, the LSJZ pattern is the basis of LST stacking.",
-    whenToUse: "No I in sight, an existing TSD to build on, and two Ts to follow.",
+    summary: "One TSD slot on top of another: the first double clears the way to the second.",
+    why: "Hard Drop: this is one of the most common T-spin setups in multiplayer, also called Spider or TSD stacking. It is a risk when the Ts do not come in time, and three or more on top of each other are rare.",
+    whenToUse: "A TSD slot to build on, and two Ts to follow. It needs no I.",
     mistakes: [
       "Starting it without two T pieces in sight.",
       "Forcing it when the stack has no TSD to build on.",
@@ -406,16 +385,16 @@ const lessons: Lesson[] = [
     id: "imperial-cross",
     structureId: "imperial-cross",
     title: "Imperial Cross",
-    summary: "Two TSDs from a shifted overhang; a fix when a Fractal cannot be built.",
-    why: "four.lol: a popular follow-up to the flat-top TKI, used to fix a bad TSD overhang when you lack pieces for a Triple Double. It is slow: not uncommon to rotate five times for the first TSD.",
-    whenToUse: "After a TKI, or when a Fractal cannot be built from the pieces you have.",
+    summary: "Two TSDs from a triple with one gap too many: the first T clears the cross, the second goes in above it.",
+    why: "Hard Drop: the shaft of a triple with an extra gap makes a cross. The first T goes in through the kick of a triple and turns twice more, and the second is a normal double. Move the overhang, and the same stack is a Fractal.",
+    whenToUse: "A shaft for a triple whose middle row is open on both sides, and two Ts to follow.",
     mistakes: [
       "Building it when a faster TSD is available.",
       "Missing the rotations: the first spin takes several.",
     ],
     goal: { kind: "chain", steps: [tsd, tsd] },
     spins: 2,
-    build: "Spin two doubles, the upper gap first, then the lower.",
+    build: "Spin two doubles, the lower gap first, then the upper.",
     a: IMPERIAL_CROSS,
     b: IMPERIAL_CROSS,
     rounds: [

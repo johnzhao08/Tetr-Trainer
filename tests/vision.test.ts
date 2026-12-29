@@ -14,7 +14,6 @@ import {
   judgeYesNo,
   noSlotWhy,
   questionById,
-  SOURCE_URL,
   sourcedBoards,
   VISION_KINDS,
 } from "../src/core/vision";
@@ -259,7 +258,8 @@ describe("board sourcing", () => {
         if (q.source === "generated") expect(isSourced(q.board)).toBe(false);
         else {
           expect(isSourced(q.board)).toBe(true);
-          expect(SOURCE_URL[q.source.structure]).toMatch(/^https:\/\/four\.lol\//);
+          const { structure } = q.source;
+          expect(STRUCTURES.find((s) => s.id === structure)!.source.url).toMatch(/^https:\/\/harddrop\.com\/wiki\//);
         }
       }
   });
@@ -277,7 +277,8 @@ describe("board sourcing", () => {
       expect(new Set(q.options).size).toBe(4);
       expect(judgeStructure(q, q.answer)).toBe(true);
       expect(judgeStructure(q, q.options.find((o) => o !== q.answer)!)).toBe(false);
-      expect(q.why).toContain(SOURCE_URL[q.answer]);
+      const { name, cueText } = STRUCTURES.find((s) => s.id === q.answer)!;
+      expect(q.why).toBe(`${name}: ${cueText}`);
       seen.add(q.answer);
     }
     expect(seen.size).toBeGreaterThan(3);

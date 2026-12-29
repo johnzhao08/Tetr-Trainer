@@ -12,7 +12,7 @@ import {
   CUE_TEMPLATES,
   deadBoard,
   kaidanCue,
-  KAIDAN_PARITY,
+  KAIDAN_QUAD,
   mirrorBoard,
   STRUCTURES,
   stmbCue,
@@ -100,13 +100,14 @@ describe("structures", () => {
     for (let y = 0; y < 2; y++) expect(donation.after[y]).toEqual(before[y]);
   });
 
-  it("the sourced parity Kaidan spins a TSD and the well is quad-ready", () => {
-    const before = boardFromRows(KAIDAN_PARITY);
+  it("over a deep well the donation leaves a quad ready", () => {
+    const before = boardFromRows(KAIDAN_QUAD);
+    expect(kaidanCue(before)).toBe(true);
     expect(quadReady(before)).toBe(false);
     const donation = findSpins(before, "T").find(
       (s) => s.spin === "full" && s.lines === 2,
     )!;
-    expect(donation.piece).toMatchObject({ x: 4, y: 5, rotation: 2 });
+    expect(donation.piece).toMatchObject({ x: 7, y: 5, rotation: 2 });
     expect(quadReady(donation.after)).toBe(true);
   });
 

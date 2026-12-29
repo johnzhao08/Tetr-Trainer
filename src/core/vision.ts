@@ -38,16 +38,6 @@ export type Source =
   | { structure: string; mirrored: boolean };
 /** The label shown over a generated board. */
 export const GENERATED_LABEL = "Generated position";
-/** The four.lol page each sourced structure fixture is drawn from. */
-export const SOURCE_URL: Record<string, string> = {
-  tsd: "https://four.lol/srs/t-spin",
-  tst: "https://four.lol/methods/tspin-triple",
-  stsd: "https://four.lol/methods/stsd",
-  "triple-double": "https://four.lol/methods/triple-double",
-  fractal: "https://four.lol/methods/fractal",
-  "imperial-cross": "https://four.lol/methods/imperial-cross",
-  kaidan: "https://four.lol/methods/kaidan",
-};
 
 type Base = {
   id: string;
@@ -344,7 +334,7 @@ const structure: Build<StructureQ> = (seed, rng) => {
   return {
     kind: "structure", id: `structure-${seed}`, seed, board,
     source: refOf(base), options: options.map((o) => o.id), answer: id,
-    why: `${name}: ${cueText} Drawn from ${SOURCE_URL[id]}.`,
+    why: `${name}: ${cueText}`,
   };
 };
 

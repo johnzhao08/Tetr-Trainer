@@ -2,6 +2,8 @@ import { emptyBoard, HEIGHT, SHAPES, TYPES, WIDTH } from "./board";
 import type { Board } from "./board";
 import { findTsdSlots, quadReady } from "./boardFacts";
 import { TABLES } from "./reach";
+import { hardDrop } from "./sources";
+import type { BoardSource } from "./sources";
 import { findPlacements, findSpins } from "./spins";
 import type { SpinMove } from "./spins";
 
@@ -14,6 +16,8 @@ export type Structure = {
   family: "tsd" | "tst" | "donation" | "combo-spin" | "skim";
   /** Top-down rows, `X` filled; row 0 of the array is the highest row. */
   fixture: string[];
+  /** The page the fixture is copied from. */
+  source: BoardSource;
   /** The T-spins the fixture yields in order; checked by `chainSearch`. */
   chain: ChainStep[];
   sends: string;
@@ -79,21 +83,20 @@ function heights(board: Board): number[] {
 }
 
 /**
- * Kaidan fixing parity, https://four.lol/methods/kaidan diagram 11 page 0
- * ("Fixing Parity", the ideal case), exactly as drawn with X for every piece.
- * The engine finds a full T-spin double at T (4,5) rotation 2, after which the
- * well in column 2 is quad-ready. Not a cue template: the stair is mid-board.
+ * A Kaidan over a deep well: Hard Drop, Donation, diagram 5 ("Z Donation"),
+ * with X for every piece. The engine finds a full T-spin double at T (7,5)
+ * rotation 2, after which the last column is ready for a quad.
  */
-export const KAIDAN_PARITY: string[] = [
-  "......X...",
-  ".....XXXXX",
-  "X....XXXXX",
-  "XXX...XXXX",
-  "XXXX.XXXXX",
-  "XX.XXXXXXX",
-  "XX.XXXXXXX",
-  "XX.XXXXXXX",
-  "XX.XXXXXXX",
+export const KAIDAN_QUAD: string[] = [
+  ".....X....",
+  ".....XX...",
+  ".....XX...",
+  "XXXXXX...X",
+  "XXXXXXX.XX",
+  "XXXXXXXXX.",
+  "XXXXXXXXX.",
+  "XXXXXXXXX.",
+  "XXXXXXXXX.",
 ];
 
 /**
@@ -150,14 +153,7 @@ export const CUE_TEMPLATES: Record<string, string[]> = {
     "??X.X??",
   ],
   fractal: ["???..??", "??X..??", "XX...XX", "XXX.XXX", "??...??", "??X.X??"],
-  "imperial-cross": [
-    "????..??",
-    "???X..X?",
-    "???...??",
-    "XXX.?XXX",
-    "??...X??",
-    "??X.????",
-  ],
+  "imperial-cross": ["?.????", "..????", "..X???", "...???", "X?.XXX", "X...??", "??.X??"],
 };
 
 /**
@@ -224,14 +220,17 @@ export function stmbCue(board: Board): boolean {
 
 // ------------------------------------------------------------- structures
 
+// Fixtures are diagrams of the Hard Drop wiki, numbered from 0 as they come on
+// the page, with X for every piece.
 export const STRUCTURES: Structure[] = [
   {
     id: "tsd",
     name: "T-spin Double",
     aliases: ["TSD"],
     family: "tsd",
-    // https://four.lol/srs/t-spin, diagram 0 (the 3-corner example).
+    // Hard Drop, T-Spin Double Overhang Setups, diagram 1.
     fixture: ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"],
+    source: hardDrop("T-Spin Double Overhang Setups"),
     chain: [{ spin: "full", lines: 2 }],
     sends: "5 with B2B active and no combo (4 without B2B).",
     use: "The default attack: build it whenever a T is coming.",
@@ -248,7 +247,7 @@ export const STRUCTURES: Structure[] = [
     name: "T-spin Triple",
     aliases: ["TST"],
     family: "tst",
-    // https://four.lol/methods/tspin-triple, diagram 0 (Setup).
+    // Hard Drop, T-Spin Triple Overhang Setups, diagram 1.
     fixture: [
       "XXXX......",
       "XXX.......",
@@ -256,9 +255,10 @@ export const STRUCTURES: Structure[] = [
       "XXX..XXXXX",
       "XXX.XXXXXX",
     ],
+    source: hardDrop("T-Spin Triple Overhang Setups"),
     chain: [{ spin: "full", lines: 3 }],
     sends: "7 with B2B active and no combo.",
-    use: "From a notch, a two-step stair, or a converted TSD, when a triple fits the stack better than a double.",
+    use: "Where the stack already has a hole beside a deep column: one piece over it makes the roof.",
     mistakes: [
       "Leaving an overhang that needs cleaning afterwards.",
       "Choosing it when a TSD would keep the stack cleaner.",
@@ -270,9 +270,9 @@ export const STRUCTURES: Structure[] = [
   {
     id: "stsd",
     name: "STSD",
-    aliases: ["Stacked T-spin Double"],
+    aliases: ["Super T-spin Double"],
     family: "combo-spin",
-    // https://four.lol/methods/stsd, diagram 0 (headline).
+    // Hard Drop, Super T-Spin Double, diagram 10.
     fixture: [
       "..XXXXXXXX",
       "...XXXXXXX",
@@ -280,12 +280,13 @@ export const STRUCTURES: Structure[] = [
       "X..XXXXXXX",
       "X..XXXXXXX",
     ],
+    source: hardDrop("Super T-Spin Double"),
     chain: [
       { spin: "full", lines: 2 },
       { spin: "full", lines: 2 },
     ],
     sends: "5 then 5 with B2B active.",
-    use: "Build over Tetris columns or to recover from a misdrop.",
+    use: "Mid-game, when two Ts are near. It can also stand over an empty column.",
     mistakes: [
       "Building it without T pieces soon, which leaves a hole.",
       "Using it by habit instead of a plain TSD.",
@@ -299,8 +300,8 @@ export const STRUCTURES: Structure[] = [
     name: "Triple Double",
     aliases: ["TD", "C-Spin"],
     family: "combo-spin",
-    // https://four.lol/methods/triple-double, diagram 0 (headline): the TST
-    // comes first, then the TSD.
+    // Hard Drop, Triple Double Attack Setups, diagram 0. The TST comes first,
+    // then the TSD.
     fixture: [
       "XXXX..XXXX",
       "XXX...XXXX",
@@ -309,12 +310,13 @@ export const STRUCTURES: Structure[] = [
       "XXX.XXXXXX",
       "XXXX.XXXXX",
     ],
+    source: hardDrop("Triple Double Attack Setups"),
     chain: [
       { spin: "full", lines: 3 },
       { spin: "full", lines: 2 },
     ],
-    sends: "7 then 5 with B2B active: 12 lines.",
-    use: "A midgame setup from a notch or a two-step stair; the J/L build is called C-Spin.",
+    sends: "7 then 5 with B2B active and no combo: 12 lines.",
+    use: "Built over a notch, often the one that a block on top of garbage makes. Named C-Spin after its shape.",
     mistakes: ["Spending the setup when no T arrives in time."],
     cue: (b) => matches(b, CUE_TEMPLATES["triple-double"]),
     cueText:
@@ -324,20 +326,22 @@ export const STRUCTURES: Structure[] = [
     id: "fractal",
     name: "Fractal",
     family: "combo-spin",
-    // https://four.lol/methods/fractal, diagram 0 (headline).
+    aliases: ["Spider", "TSD stacking"],
+    // Hard Drop, Fractal, diagram 0.
     fixture: [
-      "XXX.......",
-      "XX...XXXXX",
-      "XXX.XXXXXX",
-      "XX...XXXXX",
-      "XXX.XXXXXX",
+      "...XX.....",
+      "XXXX...XXX",
+      "XXXXX.XXXX",
+      "XXXX...XXX",
+      "XXXXX.XXXX",
     ],
+    source: hardDrop("Fractal"),
     chain: [
       { spin: "full", lines: 2 },
       { spin: "full", lines: 2 },
     ],
     sends: "5 then 5 with B2B active.",
-    use: "When no I is coming, usually built on an existing TSD.",
+    use: "On top of a TSD slot you already have, when two Ts are near.",
     mistakes: ["Starting it without two T pieces in sight."],
     cue: (b) => matches(b, CUE_TEMPLATES["fractal"]),
     cueText:
@@ -347,21 +351,22 @@ export const STRUCTURES: Structure[] = [
     id: "imperial-cross",
     name: "Imperial Cross",
     family: "combo-spin",
-    // https://four.lol/methods/imperial-cross, diagram 0 (headline): a
-    // Fractal with the overhang shifted.
+    // Hard Drop, Imperial Cross Setups, diagram 0: a Fractal with the
+    // overhang shifted.
     fixture: [
-      "XXXX..XXXX",
-      "XXX...XXXX",
-      "XXX.XXXXXX",
-      "XX...XXXXX",
-      "XXX.XXXXXX",
+      "..XX......",
+      "...XXXXXXX",
+      "XX.XXXXXXX",
+      "X...XXXXXX",
+      "XX.XXXXXXX",
     ],
+    source: hardDrop("Imperial Cross Setups"),
     chain: [
       { spin: "full", lines: 2 },
       { spin: "full", lines: 2 },
     ],
     sends: "5 then 5 with B2B active.",
-    use: "After a TKI, or to fix a bad overhang when a Fractal cannot be built. Slow.",
+    use: "When the shaft of a TST has a gap on both sides, so that a triple cannot clear.",
     mistakes: ["Building it when a faster TSD is available."],
     cue: (b) => matches(b, CUE_TEMPLATES["imperial-cross"]),
     cueText:
@@ -372,18 +377,20 @@ export const STRUCTURES: Structure[] = [
     name: "Kaidan",
     aliases: ["stairs donation"],
     family: "donation",
-    // https://four.lol/methods/kaidan, diagram 0 page 2 (stair, Z over the
-    // well, I as the roof), exactly as drawn, with X for every piece.
+    // Hard Drop, Kaidan Setups, diagram 6: a stair, a Z over the well, and an
+    // O as the roof.
     fixture: [
-      "...XXXX...",
+      ".....XX...",
+      ".....XX...",
       "XXXXXX...X",
       "XXXXXXX.XX",
       "XXXXXXXXX.",
       "XXXXXXXXX.",
     ],
+    source: hardDrop("Kaidan Setups"),
     chain: [{ spin: "full", lines: 2 }],
     sends: "5 with B2B active and no combo; the TSD clears the cover and the well reopens.",
-    use: "Donate a TSD from the edge of a stair over a well, fixing parity.",
+    use: "A stair that goes down to an open column, when the T comes before the I.",
     mistakes: ["Donating with no I coming, which wastes the reopened well."],
     cue: kaidanCue,
     cueText:
