@@ -110,6 +110,16 @@ export function spinRecord(
   };
 }
 
+/** The saved result of one question of a quiz, which `tierStatus` then reads like a tier. */
+export const quizRecord = (quiz: string, right: boolean, id: string, endedAt: number, timeMs: number): SessionRecord => ({
+  id,
+  drillId: SPIN_PREFIX + quiz,
+  endedAt,
+  durationMs: timeMs,
+  completed: true,
+  metrics: { score: Number(right), accuracy: Number(right), timeMs },
+});
+
 /** A tier is passed with this many first-try solves in this many last tries. */
 export const TIER_TRIES = 10;
 export const TIER_PASS = 8;

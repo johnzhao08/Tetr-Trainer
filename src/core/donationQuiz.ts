@@ -19,8 +19,7 @@ import { proMoves, sourceText } from "./matchStarts";
 import type { ProMove } from "./matchStarts";
 import { boardFromRows } from "./position";
 import type { Position } from "./position";
-import { SPIN_PREFIX } from "./progress";
-import type { SessionRecord } from "./progress";
+import { quizRecord } from "./spinVision";
 
 export type CoverCase = {
   id: string;
@@ -129,11 +128,5 @@ export function figures(c: CoverCase): { rows: string[]; caption: string }[] {
 /** Results are saved as those of a tier of Spin vision, so `tierStatus` reads them. */
 export const JUDGE_ID = "donate-judge";
 
-export const judgeRecord = (right: boolean, id: string, endedAt: number, timeMs: number): SessionRecord => ({
-  id,
-  drillId: SPIN_PREFIX + JUDGE_ID,
-  endedAt,
-  durationMs: timeMs,
-  completed: true,
-  metrics: { score: Number(right), accuracy: Number(right), timeMs },
-});
+export const judgeRecord = (...result: [right: boolean, id: string, endedAt: number, timeMs: number]) =>
+  quizRecord(JUDGE_ID, ...result);
