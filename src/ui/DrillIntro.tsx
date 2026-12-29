@@ -8,6 +8,7 @@ import { METRIC_INFO } from "../core/progress";
 import { levelFor } from "../core/skills";
 import type { Progress } from "../core/progress";
 import { GateBars } from "./GateBars";
+import { GuideLink } from "./GuideLink";
 import { LeftToBeat, NO_MOMENTS } from "./HardMoments";
 
 export function DrillIntro({
@@ -17,6 +18,7 @@ export function DrillIntro({
   active,
   bestKey,
   onStart,
+  onGuide,
   rank = "B",
 }: {
   def: DrillDef;
@@ -28,6 +30,8 @@ export function DrillIntro({
   /** Label of the best move key. */
   bestKey?: string;
   onStart: () => void;
+  /** Opens the page that explains the drill. */
+  onGuide?: (id: string) => void;
   rank?: Rank;
 }) {
   const start = useRef<HTMLButtonElement>(null);
@@ -71,6 +75,7 @@ export function DrillIntro({
             <li key={tip}>{tip}</li>
           ))}
         </ul>
+        <GuideLink def={def} onGuide={onGuide} />
         <h3>Objective</h3>
         <p>
           {endText(def.end)}.{" "}

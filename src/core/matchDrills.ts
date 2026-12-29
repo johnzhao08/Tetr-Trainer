@@ -3,6 +3,7 @@ import type { DrillDef } from "./drill";
 
 export const MATCH_DIG: DrillDef = {
   id: "match-dig",
+  guide: "digging",
   title: "Dig and send back",
   summary: "Clear the garbage from a real match board, then compare with the pro.",
   why: "In 300 real matches, players from S rank up all dug about half their garbage within 14 pieces. X+ players sent 17 lines while doing it, and B players sent 6.",
@@ -16,6 +17,7 @@ export const MATCH_DIG: DrillDef = {
 
 export const MATCH_REPAIR: DrillDef = {
   id: "match-repair",
+  guide: "clean-up",
   title: "Fix a bad stack",
   summary: "Open up every covered hole on a messy board from a real match.",
   why: "Every game goes wrong somewhere. A covered hole is an empty cell with a block above it, and it gets in the way until you clear the rows on top.",

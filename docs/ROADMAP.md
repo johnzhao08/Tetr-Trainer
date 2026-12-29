@@ -8,8 +8,8 @@ Done: Season 2 attack and All-Mini+ spins, incoming garbage with travel time and
 
 Missing or partial:
 - **T-spin vision**: overhangs from all 7 pieces, forecasting, skimming, dead boards, floating T-spins; timed recognition runs.
-- **Donations** (done): puzzles in Spin vision, a page on the kinds, and a quiz on good and bad ones. Still open: puzzles that ask for two in a row (Shachiku Train).
-- **Named structures**: STSD, TST (beyond a one-piece puzzle), Triple Double / C-Spin, Fractal, Imperial Cross, Cut Copy, DT-STSD.
+- **Donations** (done): puzzles in Spin vision, a page on the kinds, and a quiz on good and bad ones. Puzzles that ask for two doubles in a row, Shachiku Train among them, are a tier of their own.
+- **Named structures**: STSD, TST (beyond a one-piece puzzle), Triple Double / C-Spin, Fractal, Imperial Cross, Cut Copy (a page and puzzles, no lesson), DT-STSD.
 - **Dig rules** (Hard Drop): know the next hole, blocks over holes cost lines, I only on garbage, hold the piece the hole needs, garbage doubles early, own lines vs garbage; multi-hole and clean garbage; combos for digging; efficiency = (sent + dug) / built.
 - **Tempo**: opener phase (double cancel for 14 pieces), garbage multiplier ramp after 3:00, an opponent with height and B2B that receives your attack, B2B-gap warning at 8, cancel vs send.
 - **Puzzles**: positions harvested from your own sessions, themes, Glicko rating, spaced review of failures.
@@ -58,7 +58,7 @@ XXXXX.XXXX     XX.XXXXXXX      XXXXXXXXX.     XXXXXXX.XX
 
 Lesson builds take the pieces of a diagram off again: the L and the J of T-Spin Triple Overhang Setups 8 and 2, the J and the Z of Super T-Spin Double 26, and the J of Triple Double Attack Setups 23. The Kaidan lesson starts from the deep well (spin the double, then quad the reopened well). Fractal, Imperial Cross and the practice of STSD and Triple Double start from the ready board, so only the spins remain.
 
-No fixture: STMB Cave, Shachiku Train, Parapet and SZ prop shapes (the first three are on the donation cards), and Cut Copy / DT-STSD.
+No lesson fixture, so no lesson: STMB Cave, Shachiku Train, Parapet and SZ prop shapes, Cut Copy and DT-STSD. The pages on donations and on two T-spins show the first three and Cut Copy on boards from the Hard Drop wiki.
 
 Values with B2B active and no combo: TSD 5, TST 7, TSS 3, quad 5, non-T mini double 2.
 

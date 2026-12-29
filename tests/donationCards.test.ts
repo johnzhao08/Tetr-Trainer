@@ -66,11 +66,25 @@ describe("the kinds of donation", () => {
   it("leads each to a tier of Spin vision that trains it, or says what the puzzles mix", () => {
     for (const { id, tier, cover, mixed } of DONATION_CARDS) {
       const { puzzles } = TIERS.find((t) => t.id === tier)!;
+      // Two doubles in a row have a tier of their own, see twoTSpins.test.ts.
+      if (id === "train") {
+        expect(puzzles.every((p) => p.kind === "twoDoubles")).toBe(true);
+        continue;
+      }
       expect(puzzles.every((p) => p.kind === "donation")).toBe(true);
       expect(puzzles.every((p) => p.cover === cover), id).toBe(!mixed);
       if (cover && mixed)
         expect(mixed).toContain(`${puzzles.filter((p) => p.cover === cover).length} of the ${puzzles.length}`);
     }
+  });
+  it("says what the second slot of the train still lacks once the first double is gone", () => {
+    const train = DONATION_CARDS.find((c) => c.id === "train")!;
+    const left = train.examples[0].rows.filter((row) => row.includes("."));
+    expect(left).toEqual(["...Z....I.", "..ZZ....I.", "XXXXSS.LJJ", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX"]);
+    // The second T lies over column 7, and four more cells of its row are open.
+    const upper = left[1].slice(0, 5) + "TTT" + left[1].slice(8);
+    expect([...upper].filter((c) => c === ".")).toHaveLength(4);
+    expect(train.also).toContain("still needs the rest of its row and a roof");
   });
   it("adds up: every donation has one kind of cover, and every cover one end", () => {
     const kinds = DONATION_CARDS.filter((c) => c.share);
@@ -95,7 +109,8 @@ describe("the page", () => {
       if (share) expect(html).toContain(`${share[2]} of 100 donations at X+ rank, ${share[0]} of 100 from B to SS`);
     }
     expect(html.match(/<figure/g)).toHaveLength(3 * examples.length);
-    expect(html.match(/>Practise mixed donations</g)).toHaveLength(DONATION_CARDS.filter((c) => c.mixed).length);
+    const label = (id: string) => html.split(`id="${id}"`)[1].split("</section>")[0].match(/>Practise ([^<]+)<\/button>/)?.[1];
+    expect(["other", "train"].map((id) => label(`donation-${id}`))).toEqual(["mixed donations", "two doubles in a row"]);
   });
   it("credits the page of every board, and the licence of the wiki", () => {
     for (const { source, name } of examples) expect(html, name).toContain(source.url ? `href="${source.url}"` : source.title);

@@ -33,7 +33,7 @@ type View =
   | { kind: "replay" }
   | { kind: "handling" }
   | { kind: "decision" }
-  | { kind: "module"; id: string; item?: string }
+  | { kind: "module"; id: string; item?: string; from?: string }
   | { kind: "drill"; id: string }
   | { kind: "vision" }
   | { kind: "spin"; tier?: string }
@@ -79,7 +79,11 @@ export default function App() {
     adopt(next);
     setView(to.kind === "spin" ? to : { kind: "drill", id: to.id });
   };
-  const open = (id: string) => setView({ kind: "module", id });
+  /** `from`: the drill that led there, for the way back. */
+  const open = (id: string, next?: Settings, from?: string) => {
+    adopt(next);
+    setView({ kind: "module", id, from });
+  };
   const applySettings = (next: Settings) => {
     setSettings(next);
     freeplay?.configure(next);
@@ -127,6 +131,7 @@ export default function App() {
           setView({ kind: "drill", id });
         }}
         onStart={start}
+        onGuide={(id, next) => open(id, next, view.id)}
         onHome={goHome}
       />
     );
@@ -138,10 +143,7 @@ export default function App() {
         tier={view.tier}
         settings={settings}
         onHome={goHome}
-        onGuide={(id, next) => {
-          adopt(next);
-          open(id);
-        }}
+        onGuide={open}
       />
     );
   if (view.kind === "puzzle")
@@ -174,6 +176,7 @@ export default function App() {
         key={view.id}
         id={view.id}
         item={view.item}
+        from={view.from}
         settings={settings}
         onHome={goHome}
         onStart={start}

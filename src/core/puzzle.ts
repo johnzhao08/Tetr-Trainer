@@ -61,6 +61,8 @@ export type PuzzleDef = {
   title: string;
   themes: string[];
   prompt: string;
+  /** What the board does not show and the player should know, under the prompt. */
+  note?: string;
   hint?: string;
   explanation: string;
   position: Position;

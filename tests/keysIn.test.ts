@@ -27,7 +27,8 @@ describe("the keys for a spin", () => {
       let board = boardFromRows(before(example.steps[0]));
       for (const { piece, spin } of playExample(example).flatMap((step) => step.moves)) {
         if (spin) press(session, keysIn(board, piece)!.keys);
-        else expect(session.game.placeAt(piece, false, null), example.id).toBe(true);
+        // A piece in the middle of a step may turn in under another one. That is a spin too, without a line.
+        else expect(session.game.placeAt(piece, false, null) || session.game.placeAt(piece, false, "mini"), example.id).toBe(true);
         session.tick(0);
         board = lock(board, piece).board;
       }
