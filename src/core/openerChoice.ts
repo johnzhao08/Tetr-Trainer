@@ -27,19 +27,23 @@ export type Question = {
 };
 
 const TRIES = 300;
+/** Far more sets of openers than any question has needed. */
+const ROUNDS = 1000;
+/** Asked if no set had a bag, so that a question always ends. */
+const KNOWN: Question = { bag: "OTSZJLI", options: ["lst", "tki", "stray-cannon"], right: "stray-cannon" };
 
 /**
  * Picks the openers and the answer first and then looks for a bag. So each opener
  * is as often right as any other, however many bags allow it, and its name says nothing.
  */
-export function ask(seed: number): Question {
+export function ask(seed: number, rounds = ROUNDS): Question {
   const random = { rng: seed };
   const below = (n: number) => Math.floor(nextRandom(random) * n);
   const shuffled = <T>(items: readonly T[]): T[] => {
     const left = [...items];
     return items.map(() => left.splice(below(left.length), 1)[0]);
   };
-  for (;;) {
+  for (let n = 0; n < rounds; n++) {
     const options = shuffled(ASKED).slice(0, 3);
     const right = options[below(4)] ?? null;
     // Some openers allow each other: no bag has one without the other, or too few do.
@@ -48,6 +52,7 @@ export function ask(seed: number): Question {
       if (options.every((id) => (id === right ? buildFrom(id, bag) : ruledOut(id, bag)))) return { bag, options, right };
     }
   }
+  return KNOWN;
 }
 
 /**

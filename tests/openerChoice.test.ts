@@ -20,6 +20,7 @@ import { defaultSettings } from "../src/core/settings";
 import { findPlacements, findSpins, pathToInputs } from "../src/core/spins";
 import { TIERS, tierStatus } from "../src/core/spinVision";
 import { READY_SCREENS } from "../src/ui/ModuleScreen";
+import { OpenerChoiceScreen } from "../src/ui/OpenerChoiceScreen";
 
 const ids = OPENER_CARDS.map((card) => card.id);
 const options = { instantSoftDrop: true };
@@ -44,20 +45,22 @@ function solverSays(rows: readonly string[], bag: string): boolean {
   return buildPlan(def, guide, boardFromRows([]), null, queue, options.instantSoftDrop) !== null;
 }
 
+/** The solver never clears a row without a spin, as the last piece of the Stickfin picture does. */
+const solvable = (rows: readonly string[]) => !full(rows).length || full(rows).some((row) => row.includes("T"));
+
 describe("which openers a first bag allows", () => {
   it("agrees with the solver of the opener lessons, for every picture and its mirror", () => {
     let checked = 0;
-    for (const id of ids) {
-      // The solver never clears a row without a spin, as the last piece of the Stickfin picture does.
-      const pictures = BAGS[id].filter((rows) => !full(rows).length || full(rows).some((row) => row.includes("T")));
-      if (pictures.length < BAGS[id].length) continue;
+    for (const id of ids)
       for (const bag of sample) {
-        const says = pictures.some((rows) => solverSays(rows, bag) || solverSays(mirrorRows(rows), bag));
-        expect(buildFrom(id, bag) !== null, `${id} ${bag}`).toBe(says);
+        const says = BAGS[id].filter(solvable).some((rows) => solverSays(rows, bag) || solverSays(mirrorRows(rows), bag));
+        const build = buildFrom(id, bag);
+        // The solver cannot be asked about the Stickfin picture of the SDPC.
+        if (!says && build && !solvable(build.rows)) continue;
+        expect(build !== null, `${id} ${bag}`).toBe(says);
         checked++;
       }
-    }
-    expect(checked).toBeGreaterThan(400);
+    expect(checked).toBeGreaterThan(ids.length * sample.length * 0.9);
   });
 
   it("gives an order that builds the picture in the game, key by key", () => {
@@ -108,8 +111,20 @@ describe("which openers a first bag allows", () => {
   });
 
   it("rules an opener out only when no other pieces make the same outline either", () => {
-    for (const id of ids)
-      for (const bag of sample) if (ruledOut(id, bag)) expect(buildFrom(id, bag), `${id} ${bag}`).toBeNull();
+    let asked = 0;
+    for (const id of ASKED) {
+      const spins = (rows: readonly string[]) => full(rows).some((row) => row.includes("T"));
+      const others = BAGS[id].flatMap((rows) => arrangements(rows).filter((other) => spins(other) === spins(rows)));
+      for (const bag of sample.filter((_, i) => i % 3 === 0)) {
+        if (!ruledOut(id, bag)) continue;
+        for (const rows of others)
+          for (const side of [rows, mirrorRows(rows)]) {
+            asked++;
+            expect(solverSays(side, bag), `${id} ${bag} ${side.join()}`).toBe(false);
+          }
+      }
+    }
+    expect(asked).toBeGreaterThan(200);
     // A real round began with this bag and a perfect clear opener, but not with the pieces of its diagram.
     expect(buildFrom("pco", "ILSJZOT")).toBeNull();
     expect(ruledOut("pco", "ILSJZOT")).toBe(false);
@@ -120,6 +135,22 @@ describe("which openers a first bag allows", () => {
         expect(found.map((r) => r.join())).toContain(rows.join());
         for (const other of found) expect(outline(other)).toBe(outline(rows));
       }
+  });
+
+  it("does not take the outline of LST without its T-spin for LST, and says so", () => {
+    // Hold O, place T, swap for O, place Z and J, swap for S, place I and L: two rows go, and no T spins.
+    const rows = ["....ZOO...", "...ZZOO..J", "LLLZTTTSSJ", "LIIIITSSJJ"];
+    expect(arrangements(mirrorRows(BAGS.lst[0])).map((r) => r.join())).toContain(rows.join());
+    let board = boardFromRows([]);
+    for (const type of "TOZJSIL") {
+      const want = rowsToCells(rows).filter((c) => c.char === type).map(({ x, y }) => `${x},${y}`).sort();
+      const put = findPlacements(board, type as Tetromino, options).find((m) => cellsOf(m.piece).sort().join() === want.join())!;
+      expect(put.lines, type).toBe(type === "L" ? 2 : 0);
+      board = put.after;
+    }
+    expect(ruledOut("lst", "OTSZJLI")).toBe(true);
+    const html = renderToString(createElement(OpenerChoiceScreen, { settings: defaultSettings(), onHome: () => {}, onStart: () => {} }));
+    expect(html).toContain("An opener whose first bag ends in a T-spin counts only with that spin.");
   });
 
   it("asks only about openers that a bag can rule out, and says so of the others", () => {
@@ -176,6 +207,14 @@ describe("a question", () => {
         else expect(ruledOut(id, bag), `${id} ${bag}`).toBe(true);
       }
     }
+  });
+  it("always ends: when it finds no bag, it asks one that is known to work", () => {
+    const { bag, options, right } = ask(1, 0);
+    expect(ask(2, 0)).toEqual({ bag, options, right });
+    expect(options).toHaveLength(3);
+    expect(options.every((id) => (id === right ? buildFrom(id, bag) : ruledOut(id, bag)))).toBe(true);
+    // Real questions never come to that.
+    for (const q of questions) expect(q).not.toBe(ask(1, 0));
   });
   it("has its answer in every place about as often, and so gives no opener away", () => {
     const places = [0, 1, 2, -1].map((place) => questions.filter((q) => q.options.indexOf(q.right ?? "") === place).length);

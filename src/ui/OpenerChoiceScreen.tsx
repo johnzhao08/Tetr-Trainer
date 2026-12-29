@@ -65,7 +65,7 @@ function Answer({ question: { bag, options, right } }: { question: Question }) {
       </div>
       <p className="step-note">
         The first bag of each that gets furthest is shown. Its mirror, its other first bags and the same outline
-        made of other pieces fail too.
+        made of other pieces fail too, or work only without the T-spin.
       </p>
       <SourceNote sources={sources} label="Boards from" />
       <p>
@@ -142,8 +142,8 @@ function OpenerQuiz({ active, onBuild }: {
         ))}
       </ol>
       <p className="decision-prompt">
-        You can hold one piece, and the mirrored board counts too. On the screen you see six pieces; the last
-        one is what the bag still lacks.
+        You can hold one piece, and the mirrored board counts too. An opener whose first bag ends in a T-spin
+        counts only with that spin. In a game you see six of these pieces; the last one is what the bag still lacks.
       </p>
       <div className="decision-choices">
         {[...options.map(openerName), "None of these"].map((name, n) => (

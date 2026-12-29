@@ -176,7 +176,9 @@ const outlines = lazily((id) => FIRST_BAGS[id].flatMap((bag) => {
 /**
  * True when nobody can build the opener with this bag, not even its outline with
  * the pieces in other places, as in 94 of the 4,038 starts of real rounds that
- * openerNames.ts names. Such a bag is neither a yes nor a no.
+ * openerNames.ts names. A bag that allows only such an outline is neither a yes
+ * nor a no. Where the opener clears its rows with a T-spin, an outline without
+ * the spin does not count: it sends next to nothing, and the spin is the point.
  */
 export const ruledOut = (id: string, bag: string): boolean => outlines(id).every((p) => "down" in attempt(p, bag));
 
