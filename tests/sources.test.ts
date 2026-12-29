@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -65,4 +66,10 @@ describe("credit for the boards of the wiki", () => {
         for (const { url } of step.rounds[0].sources) expect(html).toContain(`href="${url}"`);
       }
   });
+});
+
+it("nothing in the app comes from a site that allows no reuse", () => {
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(tsx?|css|json)$/.test(f));
+  expect(files.length).toBeGreaterThan(100);
+  expect(files.filter((f) => /four\.lol/i.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
 });

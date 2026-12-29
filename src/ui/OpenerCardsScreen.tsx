@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { plural } from "../core/coachSummary";
 import { findDrill } from "../core/drillLookup";
 import { OPENER_CARDS } from "../core/openerCards";
@@ -9,6 +9,7 @@ import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import type { ModuleScreenProps } from "./ModuleScreen";
 import { SettingsDialog } from "./SettingsDialog";
+import { SourceNote } from "./SourceNote";
 
 const SPINS = ["", "Single", "Double", "Triple"];
 const DRILLS = ["survive-opener", "versus-tspinner"];
@@ -19,7 +20,7 @@ function attackText({ piece, spin, allClear, otherwise, between }: OpenerStep) {
   const after = between ? ` after a ${SPINS[between]}` : "";
   const sends = allClear ? `all clear, ${allClear[0]} to ${allClear[1]} lines`
     : spin ? `T-spin ${SPINS[spin.lines]}${after}, ${plural(spin.attack, "line")}` : "no attack";
-  const when = otherwise ? `Without the all clear, piece ${piece}` : piece ? `Piece ${piece}` : "Later";
+  const when = otherwise ? `Without the all clear, piece ${piece}` : `Piece ${piece}`;
   return `${when}: ${sends}`;
 }
 
@@ -73,15 +74,7 @@ function Card({ card, onPractise }: { card: OpenerCard; onPractise: () => void }
       <button className="button" aria-label={`Practise against it: ${card.name}`} onClick={onPractise}>
         Practise against it
       </button>
-      <p className="step-note">
-        Boards from{" "}
-        {card.sources.map(({ title, url }, i) => (
-          <Fragment key={title}>
-            {i > 0 && (i < card.sources.length - 1 ? ", " : " and ")}
-            {url ? <a href={url} target="_blank" rel="noreferrer">{title}</a> : title}
-          </Fragment>
-        ))}
-      </p>
+      <SourceNote sources={card.sources} label="Boards from" />
     </section>
   );
 }

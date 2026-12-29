@@ -4,10 +4,9 @@ import { boardFromRows } from "./position";
 import { defaultSettings, type Action, type Settings } from "./settings";
 
 /**
- * Steps 1 and 2 start from https://four.lol/srs/t-spin, "3-Corner Rule",
- * diagram 0 (page 1 of its fumen), exactly as drawn: the three-corner T-spin
- * double. Its pages 2 and 3 show the T standing in the notch with its stem to
- * the right, then rotated to point down. Top row first.
+ * Steps 1 and 2 start from Hard Drop, T-Spin Double Overhang Setups, diagram 1,
+ * with X for the I. In step 1 the T stands in the notch with its stem to the
+ * right, one turn away from pointing down. Top row first.
  */
 export const BASIC_T_SPIN_ROWS = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];
 

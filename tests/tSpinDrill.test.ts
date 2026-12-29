@@ -30,8 +30,7 @@ describe("drill placement log", () => {
 
 describe("basic T-spin drill", () => {
   it.each([1, 2] as const)("step %i starts from the sourced 3-corner diagram", (step) => {
-    // https://four.lol/srs/t-spin, "3-Corner Rule", diagram 0 (fumen page 1),
-    // top row first, as decoded from its fumen.
+    // Hard Drop, T-Spin Double Overhang Setups, diagram 1, top row first, with X for the I.
     const diagram = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];
     const g = new TSpinDrill(1, defaultSettings(), step);
     const rows = g.state.board
