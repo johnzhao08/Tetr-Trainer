@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cells, lock } from "../src/core/board";
+import { cells, collides, I_KICKS, KICKS, lock, project } from "../src/core/board";
+import type { Piece, Rotation } from "../src/core/board";
 import { GUIDES, guideExamples, before, playExample, examplePuzzle, turnPictures } from "../src/core/guides";
 import { keysIn, keysText, shiftText } from "../src/core/keysIn";
 import { MATCH_PUZZLES } from "../src/core/matchPuzzles";
@@ -7,6 +8,7 @@ import { boardFromRows } from "../src/core/position";
 import { PuzzleSession } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
 import { TIERS } from "../src/core/spinVision";
+import { VisionGame } from "../src/core/visionGame";
 
 const settings = { ...defaultSettings(), instantSoftDrop: true };
 const press = (s: PuzzleSession, keys: readonly string[]) => {
@@ -15,6 +17,8 @@ const press = (s: PuzzleSession, keys: readonly string[]) => {
     s.keyUp(key as "cw");
   }
 };
+
+const where = (piece: Piece) => cells(piece).map((c) => c.join()).sort().join(" ");
 
 describe("the keys for a spin", () => {
   it("play every example of every guide as it is drawn", () => {
@@ -46,18 +50,53 @@ describe("the keys for a spin", () => {
 });
 
 describe("the kicks", () => {
+  it("go the way the page says", () => {
+    const side = (turn: string, table = KICKS) => [...new Set(table[turn].map(([dx]) => Math.sign(dx)).filter(Boolean))];
+    // From standing to lying, stood up to the right (1) or to the left (3).
+    for (const turn of ["10", "12"]) expect([side(turn), KICKS[turn][2]]).toEqual([[1], [1, -1]]);
+    for (const turn of ["32", "30"]) expect([side(turn), KICKS[turn][2]]).toEqual([[-1], [-1, -1]]);
+    // From lying to standing: a turn to the right from the start goes left, from upside down right.
+    for (const [turn, dx] of [["01", -1], ["23", 1], ["03", 1], ["21", -1]] as const) {
+      expect(side(turn)).toEqual([dx]);
+      expect(KICKS[turn].slice(3)).toEqual([[0, -2], [dx, -2]]);
+    }
+    for (const turn of ["01", "10", "12", "21", "23", "32", "30", "03"])
+      for (const [dx, dy] of I_KICKS[turn].slice(1)) {
+        expect([1, 2]).toContain(Math.abs(dx));
+        expect([0, 1, 2]).toContain(Math.abs(dy));
+      }
+  });
   const guide = GUIDES.find((g) => g.id === "kicks")!;
   it("show the piece right before the turn", () => {
     for (const example of guideExamples(guide)) {
       const pictures = turnPictures(example);
       expect(pictures.some(Boolean), example.id).toBe(true);
+      const moves = playExample(example).map((step) => step.moves);
+      // The board in front of the last piece of each step.
+      let board = boardFromRows(before(example.steps[0]));
+      const boards = moves.map((step) => {
+        for (const { piece } of step.slice(0, -1)) board = lock(board, piece).board;
+        const now = board;
+        board = lock(board, step.at(-1)!.piece).board;
+        return now;
+      });
       pictures.forEach((picture, i) => {
         if (!picture) return;
-        const type = example.steps[i].order.at(-1)!;
-        // The piece itself, next to what lay there; no cell is lost under it.
-        const count = (rows: readonly string[], test: RegExp) => [...rows.join("")].filter((c) => test.test(c)).length;
-        expect(count(picture.rows, /[^.]/), example.id).toBe(count(example.steps[i].rows, /[^.]/));
-        expect(count(picture.rows, new RegExp(type))).toBeGreaterThanOrEqual(4);
+        // The keys but for the last turn lead to the picture, and that turn to the place.
+        const { piece } = moves[i].at(-1)!;
+        const keys = keysIn(boards[i], piece)!.keys;
+        const game = new VisionGame(1, settings, boards[i], [piece.type]);
+        const tap = (key: (typeof keys)[number]) => (game.keyDown(key), game.keyUp(key));
+        keys.slice(0, -1).forEach(tap);
+        const at = game.state.active!;
+        const { rows } = picture;
+        for (const [x, y] of cells(at)) expect(rows[rows.length - 1 - y][x], example.id).toBe(piece.type);
+        const filled = boards[i].flat().filter(Boolean).length;
+        expect([...rows.join("")].filter((c) => c !== "."), example.id).toHaveLength(filled + 4);
+        tap(keys.at(-1)!);
+        const turned = game.state.active!;
+        expect(where(turned)).toBe(where(piece));
+        expect(picture.shift).toBe(shiftText([turned.x - at.x, turned.y - at.y]));
         expect(picture.rows.every((row) => row.length === 10)).toBe(true);
       });
     }
@@ -75,10 +114,15 @@ describe("the kicks", () => {
       const s = new PuzzleSession(p, 1, settings);
       press(s, found.keys);
       expect([p.id, s.status]).toEqual([p.id, "solved"]);
-      // Dropped from above it lies somewhere else.
-      const plain = new PuzzleSession(p, 1, settings);
-      press(plain, []);
-      expect([p.id, plain.status]).toEqual([p.id, "failed"]);
+      // Dropped from above it lies somewhere else, whichever way it is turned and in whichever column.
+      const board = boardFromRows(p.position.rows);
+      for (const rotation of [0, 1, 2, 3] as Rotation[])
+        for (let x = -2; x < 12; x++) {
+          const above = { type: piece.type, x, y: 21, rotation };
+          if (!collides(board, above)) expect(where(project(board, above)), p.id).not.toBe(where(piece));
+        }
+      // Only a 180 may turn on the spot.
+      if (found.shift.every((n) => !n)) expect(found.keys.at(-1), p.id).toBe("flip");
       expect(cells(piece).every(([, y]) => y >= 0)).toBe(true);
     }
     expect(new Set(tier.puzzles.map((p) => p.moves[0].piece.type))).toEqual(new Set(["S", "Z", "J", "L", "T", "I"]));

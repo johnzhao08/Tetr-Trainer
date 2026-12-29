@@ -29,11 +29,11 @@ export const KICKS_GUIDE: Guide = {
       ],
       [
         "From standing to lying: one to the side, one down.",
-        "Stood up with a turn to the right it goes right, stood up with a turn to the left it goes left. Which way you turn it next makes no difference to that.",
+        "Stand the piece up with one turn to the right and it later goes right, with one to the left and it goes left. Which way you turn it next makes no difference to that.",
       ],
       [
         "From lying to standing: two down.",
-        "Either straight down, or down and one to the side. Turn right and that side is left, turn left and it is right.",
+        "Either straight down, or down and one to the side. From the way the piece appears, a turn to the right takes it left and a turn to the left takes it right. From upside down it is the other way round.",
       ],
       [
         "The places before it must be blocked.",
@@ -41,7 +41,7 @@ export const KICKS_GUIDE: Guide = {
       ],
       [
         "The I follows its own order.",
-        "It goes two to the side or two up or down. Only 2 of 100 of these placements at X+ rank are with an I, so learn the others first.",
+        "It goes one or two to the side, straight or with one or two up or down. Only 2 of 100 of these placements at X+ rank are with an I, so learn the others first.",
       ],
     ],
   },
@@ -61,8 +61,9 @@ export const KICKS_GUIDE: Guide = {
       { label: "Those that need a 180", values: [1.6, 3.2, 4.4] },
     ],
     note:
-      "Counted in 300 TETRA LEAGUE matches. At X+ rank 91 of 100 clear a line, so this is not about looks: " +
-      "it is one in 29 pieces, and it keeps Back-to-Back going.",
+      "Counted in 300 TETRA LEAGUE matches: pieces turned in under a roof, where a quarter turn on the spot does not do. " +
+      "Now and then a 180 has room there and needs no kick; it counts too. At X+ rank 91 of 100 clear a line, so this is " +
+      "not about looks: it is one in 29 pieces, and it keeps Back-to-Back going.",
   },
   cards: [
     {

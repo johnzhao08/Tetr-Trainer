@@ -37,7 +37,10 @@ function slid(board: Board, piece: Piece, n: number): Piece | null {
   return at.x === piece.x + n ? at : null;
 }
 
-/** The fewest keys that end with a turn onto `target`; null when it takes more than that. */
+/**
+ * The easiest way of this form (turn, move, drop, slide, one or two turns) that ends with a turn onto
+ * `target`; null when none does. Easiest is the lowest `cost`: turns count most, columns hardly at all.
+ */
 export function keysIn(board: Board, target: Piece): KeysIn | null {
   const want = where(target);
   let best: { found: KeysIn; cost: number } | null = null;
