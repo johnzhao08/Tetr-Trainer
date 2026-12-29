@@ -76,12 +76,14 @@ describe("two T-spins from one build", () => {
     expect([double(-1, -1), double(0, -1), double(0, -1), double(0, 0)]).toEqual([4, 5, 5, 6]);
     const text = guide.basics.points.map(([, words]) => words).join(" ");
     expect(text).toContain("The first sends 4, or 5 with Back-to-Back running. The second sends 5, or 6 as the very next piece.");
-    // What that leaves out: garbage in the rows, a combo before it, and a plain clear between them, which ends the chain.
+    // What that leaves out: garbage in the rows, a combo before it, and any line clear between them. A plain one ends
+    // the chain, and a quad keeps it but raises the combo.
     expect([double(-1, -1, true), double(0, -1, true)]).toEqual([5, 6]);
     expect(text).toContain("Garbage in the rows adds 1 to each.");
     expect(double(0, 1)).toBeGreaterThan(double(0, -1));
     expect(double(-1, 1)).toBeLessThan(double(0, 1));
-    expect(text).toContain("no combo before the first and no plain clear between them");
+    expect(double(1, 1)).toBe(7);
+    expect(text).toContain("no combo before the first and no line clear between them");
   });
   it("adds up: every second slot has one shape", () => {
     for (const i of [0, 1, 2]) {

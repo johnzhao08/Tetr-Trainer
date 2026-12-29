@@ -76,6 +76,15 @@ describe("the kinds of donation", () => {
         expect(mixed).toContain(`${puzzles.filter((p) => p.cover === cover).length} of the ${puzzles.length}`);
     }
   });
+  it("says what the second slot of the train still lacks once the first double is gone", () => {
+    const train = DONATION_CARDS.find((c) => c.id === "train")!;
+    const left = train.examples[0].rows.filter((row) => row.includes("."));
+    expect(left).toEqual(["...Z......", "..ZZ......", "XXXXSS.LXX", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX"]);
+    // The second T lies over column 7, and five more cells of its row are open.
+    const upper = left[1].slice(0, 5) + "TTT" + left[1].slice(8);
+    expect([...upper].filter((c) => c === ".")).toHaveLength(5);
+    expect(train.also).toContain("still needs the rest of its row and a roof");
+  });
   it("adds up: every donation has one kind of cover, and every cover one end", () => {
     const kinds = DONATION_CARDS.filter((c) => c.share);
     for (const i of [0, 1, 2]) {
