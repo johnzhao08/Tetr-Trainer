@@ -18,12 +18,14 @@ const STEPS = [
 
 export function TSpinDrillScreen({
   settings,
+  firstStep = 1,
   onHome,
 }: {
   settings?: Settings;
+  firstStep?: DrillStep;
   onHome: (settings?: Settings) => void;
 }) {
-  const [step, setStep] = useState<DrillStep>(1);
+  const [step, setStep] = useState<DrillStep>(firstStep);
   const [currentSettings, setCurrentSettings] = useState(settings);
   return (
     <div className="app-shell">
@@ -254,7 +256,7 @@ function DrillAttempt({
   );
 }
 
-export function TKIExample() {
+function TKIExample() {
   const rows = [".......J..", "L..ZZ.SJJJ", "L...ZZSSOO", "LL.IIIISOO"];
   const colors: Record<string, string> = {
     I: "#36c9d2", J: "#5573e8", L: "#ed9a38", O: "#e7cb42", S: "#68c778", Z: "#dc5b62",

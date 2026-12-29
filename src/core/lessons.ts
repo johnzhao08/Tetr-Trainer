@@ -6,9 +6,8 @@ import { hardDrop } from "./sources";
 import type { BoardSource } from "./sources";
 import { KAIDAN_QUAD, STRUCTURES } from "./structures";
 
-// Every start is a diagram of the Hard Drop wiki, or of winterNebs for two of the
-// overhangs, with the pieces that the player puts back taken off, or the ready
-// board itself, where only the spins remain.
+// Every start is a diagram of the Hard Drop wiki with the pieces that the player
+// puts back taken off, or the ready board itself, where only the spins remain.
 // Pages and diagrams, numbered from 0 as they come on the page, are cited on each
 // build. The engine never picks a shape; tests/sourcedBoards.test.ts keeps every
 // diagram, piece letters included, and checks the starts and the guides against
@@ -166,18 +165,13 @@ function structureLesson(l: StructureLesson): Lesson {
   };
 }
 
-// One guided step per piece with a sourced diagram: the first piece makes the
-// overhang, the second is the T that spins under it. Each board is the source
-// diagram with the overhang piece taken off. The O and the T are left out.
-//  I: Hard Drop, T-Spin Double Overhang Setups, diagram 1 ("I-1").
-//  J: winterNebs' FAQ, "Building overhangs", third image (imgur B2a40do), the
-//     blue piece.
-//  L: the board of the TST lesson (a triple, not a double).
-//  S: the same section, second image (imgur lZrASYB), the green piece.
-//  Z: Hard Drop, T-Spin Double Overhang Setups, diagram 13 ("Z-2").
+// One guided step per piece: the first piece makes the overhang, the second is the
+// T that spins under it. Each board is a diagram of Hard Drop, T-Spin Double Overhang
+// Setups, with the overhang piece taken off: I diagram 1 ("I-1"), J 3 ("J-2"),
+// S 11 ("S-2"), Z 13 ("Z-2"). The L has the board of the TST lesson (a triple, not a
+// double). The O and the T are left out.
 type Overhang = { type: Tetromino; rows: string[]; from: BoardSource; piece: Piece; t: Piece; goal: Goal; how: string };
 const TSD_OVERHANGS = hardDrop("T-Spin Double Overhang Setups");
-const WINTER_NEBS: BoardSource = { title: "winterNebs: TETRIS FAQ", url: "https://winternebs.github.io/TETRIS-FAQ/tspin" };
 const OVERHANGS: Overhang[] = [
   {
     type: "I",
@@ -190,12 +184,12 @@ const OVERHANGS: Overhang[] = [
   },
   {
     type: "J",
-    rows: ["..........", "..........", "......XX..", "......XX..", "XXX...XXXX", "XXXX.XXXXX"],
-    from: WINTER_NEBS,
-    piece: { type: "J", x: 5, y: 3, rotation: 1 },
-    t: { type: "T", x: 4, y: 1, rotation: 2 },
+    rows: ["..........", "..........", "..........", "X...XXXXXX", "XX.XXXXXXX"],
+    from: TSD_OVERHANGS,
+    piece: { type: "J", x: 1, y: 3, rotation: 3 },
+    t: { type: "T", x: 2, y: 1, rotation: 2 },
     goal: tsd,
-    how: "Stand the J in the gap with its hook resting on the block, so its foot hangs over the notch.",
+    how: "Stand the J on the block at the wall with its foot, so its long side is over the gap.",
   },
   {
     type: "L",
@@ -208,12 +202,12 @@ const OVERHANGS: Overhang[] = [
   },
   {
     type: "S",
-    rows: ["..........", "..........", "XXX....XXX", "XXXX.XXXXX"],
-    from: WINTER_NEBS,
-    piece: { type: "S", x: 5, y: 2, rotation: 1 },
-    t: { type: "T", x: 4, y: 1, rotation: 2 },
+    rows: ["..........", "..........", "X.........", "X...XXXXXX", "XX.XXXXXXX"],
+    from: TSD_OVERHANGS,
+    piece: { type: "S", x: 0, y: 3, rotation: 1 },
+    t: { type: "T", x: 2, y: 1, rotation: 2 },
     goal: tsd,
-    how: "Stand the S in the gap on the right; its upper half hangs over the notch.",
+    how: "Stand the S on the block at the wall, so its lower half hangs beside it over the gap.",
   },
   {
     type: "Z",
@@ -381,7 +375,7 @@ const lessons: Lesson[] = [
     b: FRACTAL,
     rounds: [
       round(["tsd", "fractal", "kaidan", "tst"], 1, "Two TSD pockets stacked one above the other, a one-cell notch under each."),
-      round(["kaidan", "tst", "tsd", "fractal"], 3, "Mirrored: the pockets lean the other way.", [3]),
+      round(["kaidan", "tst", "tsd", "fractal"], 3, "Mirrored: the overhang is on the other side.", [3]),
     ],
     spinTiers: DOUBLE_TIERS,
   }),

@@ -14,16 +14,18 @@ import { defaultSettings } from "../src/core/settings";
 import { hardDrop, LICENSE, realMatch } from "../src/core/sources";
 import type { BoardSource } from "../src/core/sources";
 import { FIRST_BAGS } from "../src/core/openerNames";
+import { itemId } from "../src/core/openerReview";
 import { OPENERS } from "../src/core/openers";
 import { SCENARIO_MODULES } from "../src/core/scenarios";
 import { STRUCTURES } from "../src/core/structures";
 import { BASIC_T_SPIN_SOURCE } from "../src/core/tSpinDrill";
+import { OpenersMet } from "../src/ui/FoeSection";
 import { LessonRecognize } from "../src/ui/LessonRecognize";
 import { PuzzlePanel } from "../src/ui/PuzzlePanel";
 import { OpenerScreen } from "../src/ui/OpenerScreen";
 import { ScenarioScreen } from "../src/ui/ScenarioScreen";
 import { SourceNote } from "../src/ui/SourceNote";
-import { TKIExample, TSpinDrillScreen } from "../src/ui/TSpinDrillScreen";
+import { TSpinDrillScreen } from "../src/ui/TSpinDrillScreen";
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 const note = (sources: BoardSource[]) => plain(renderToString(createElement(SourceNote, { sources })));
@@ -56,10 +58,15 @@ describe("credit for the boards of the wiki", () => {
   it("is on every structure", () => {
     for (const s of STRUCTURES) expect(s.source.url, s.id).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
   });
-  it("is beside every structure puzzle", () => {
-    for (const s of STRUCTURES) {
-      const def = PUZZLES.find((p) => p.id === s.id);
-      if (def) expect(panel(def), s.id).toContain(`href="${s.source.url}"`);
+  it("is beside every puzzle", () => {
+    for (const s of STRUCTURES)
+      // A Kaidan is only in the lessons.
+      expect(PUZZLES.find((p) => p.id === s.id)?.from, s.id).toEqual(s.id === "kaidan" ? undefined : s.source);
+    expect(PUZZLES).toHaveLength(10);
+    for (const def of PUZZLES) {
+      expect(def.from!.url, def.id).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
+      expect(panel(def), def.id).toContain(`href="${def.from!.url}"`);
+      expect(panel(def), def.id).toContain(LICENSE.name);
     }
   });
   it("is beside every build and practice of a lesson, mirrored too", () => {
@@ -68,14 +75,14 @@ describe("credit for the boards of the wiki", () => {
     expect(defs).toHaveLength(23);
     for (const def of defs) {
       expect(panel(def), def.id).toContain(`href="${def.from!.url}"`);
-      expect(panel(def).includes(LICENSE.name), def.id).toBe(def.from!.url!.startsWith("https://harddrop.com/wiki/"));
+      expect(panel(def), def.id).toContain(LICENSE.name);
     }
     const page = (id: string) => defs.find((d) => d.id === `lesson-overhangs-${id}`)!.from!.title;
     expect([..."IJLSZ"].map(page)).toEqual([
       "Hard Drop: T-Spin Double Overhang Setups",
-      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Double Overhang Setups",
       "Hard Drop: T-Spin Triple Overhang Setups",
-      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Double Overhang Setups",
       "Hard Drop: T-Spin Double Overhang Setups",
     ]);
   });
@@ -87,13 +94,27 @@ describe("credit for the boards of the wiki", () => {
       expect(html, id).toContain(`href="${module.source.url}"`);
       expect(html, id).toContain(LICENSE.name);
     }
-    for (const { id } of OPENERS)
-      expect(renderToString(createElement(OpenerScreen, { id, ...props })), id).toContain(`href="${SCENARIO_MODULES[id].source.url}"`);
+    for (const { id, canonical } of OPENERS)
+      // The list of first bags, and a due one that starts right away.
+      for (const initialItem of [undefined, itemId({ opener: id, bag: canonical[0], mirror: false })]) {
+        const html = renderToString(createElement(OpenerScreen, { id, initialItem, ...props }));
+        expect(html.includes("choose a first bag"), id).toBe(!initialItem);
+        expect(html, id).toContain(`href="${SCENARIO_MODULES[id].source.url}"`);
+        expect(html, id).toContain(LICENSE.name);
+      }
   });
   it("is on the T-spin drill, for its board and for the example", () => {
-    const html = renderToString(createElement(TSpinDrillScreen, { settings: defaultSettings(), onHome: () => {} }));
-    expect(html).toContain(`href="${BASIC_T_SPIN_SOURCE.url}"`);
-    expect(renderToString(createElement(TKIExample))).toContain(`href="${SCENARIO_MODULES["tki-opener"].source.url}"`);
+    const html = ([1, 2, 3, 4] as const).map((firstStep) =>
+      renderToString(createElement(TSpinDrillScreen, { firstStep, settings: defaultSettings(), onHome: () => {} })));
+    const { url } = SCENARIO_MODULES["tki-opener"].source;
+    expect(html.map((h) => h.includes(`href="${BASIC_T_SPIN_SOURCE.url}"`))).toEqual([true, true, false, false]);
+    expect(html.map((h) => h.includes(`href="${url}"`))).toEqual([false, false, true, false]);
+    expect(html.map((h) => h.includes(LICENSE.name))).toEqual([true, true, true, false]);
+  });
+  it("is under the first bags of openers met in a match", () => {
+    const met = Object.fromEntries(OPENER_CARDS.map(({ id }) => [id, { rounds: 1, won: 1, lost: 0 }]));
+    const html = renderToString(createElement(OpenersMet, { openers: { rounds: 11, met }, title: "", text: "", enough: 1, onStart: () => {} }));
+    for (const { sources } of OPENER_CARDS) expect(html).toContain(`href="${sources[0].url}"`);
   });
   it("is under the four boards of a round, in an order that gives nothing away", () => {
     for (const lesson of LESSONS)
@@ -109,26 +130,35 @@ describe("credit for the boards of the wiki", () => {
   });
 });
 
+/** Every source that a screen names. */
+const sources = [
+  ...STRUCTURES.map((s) => s.source),
+  ...PUZZLES.flatMap((p) => p.from ?? []),
+  ...Object.values(SCENARIO_MODULES).map((m) => m.source),
+  BASIC_T_SPIN_SOURCE,
+  ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
+  ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
+  ...OPENER_CARDS.flatMap((c) => c.sources),
+  ...Object.values(FIRST_BAGS).flatMap((bags) => bags.map((b) => b.source)),
+  ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
+];
+
 it("docs/SOURCES.md lists every page of the wiki that the app has a board from", () => {
   const doc = readFileSync("docs/SOURCES.md", "utf8");
-  const sources = [
-    ...STRUCTURES.map((s) => s.source),
-    ...Object.values(SCENARIO_MODULES).map((m) => m.source),
-    BASIC_T_SPIN_SOURCE,
-    ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
-    ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
-    ...OPENER_CARDS.flatMap((c) => c.sources),
-    ...Object.values(FIRST_BAGS).flatMap((bags) => bags.map((b) => b.source)),
-    ...GUIDES.flatMap((g) => guideExamples(g).map((e) => e.source)),
-  ];
   const urls = new Set(sources.flatMap((s) => s.url ?? []));
   expect(urls.size).toBeGreaterThan(20);
   for (const url of urls) expect(doc).toContain(`(${url})`);
   expect(doc).toContain(LICENSE.url);
 });
 
-it("nothing in the app comes from a site that allows no reuse", () => {
+it("every board is from the Hard Drop wiki or from a real match", () => {
+  for (const { title, url } of sources)
+    if (url) expect(url).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
+    else expect(title).toMatch(/^a real TETRA LEAGUE match, /);
+});
+
+it("nothing in the app names a page or database that allows no reuse", () => {
   const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(tsx?|css|json)$/.test(f));
   expect(files.length).toBeGreaterThan(100);
-  expect(files.filter((f) => /four\.lol/i.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
+  expect(files.filter((f) => /four\.lol|eyevy|winternebs\.github|tetrio\.wiki/i.test(readFileSync(`src/${f}`, "utf8")))).toEqual([]);
 });

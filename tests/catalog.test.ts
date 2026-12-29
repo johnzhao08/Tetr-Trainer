@@ -32,6 +32,7 @@ describe("module catalog", () => {
     expect(REFERENCE.map((m) => m.id)).toEqual([
       "t-spin-basics",
       "finesse-fundamentals",
+      "das-charge",
     ]);
   });
 

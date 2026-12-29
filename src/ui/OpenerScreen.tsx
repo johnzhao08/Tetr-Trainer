@@ -260,6 +260,7 @@ function OpenerAttempt({
               <input type="checkbox" checked={showGuide} onChange={() => onShowGuide(!showGuide)} />
               <span>Show the shape on the board</span>
             </label>
+            <SourceNote sources={[SCENARIO_MODULES[def.id].source]} />
             <p className="key-help">
               Hold <kbd>{keyLabel(b.hold)}</kbd> · Restart <kbd>{keyLabel(b.restart)}</kbd> ·{" "}
               {building || !run.built

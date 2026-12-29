@@ -44,7 +44,7 @@ export function PuzzlePanel({
               i < progress.met ? "goal-done" : i === progress.met ? "goal-current" : undefined
             }
           >
-            {goalLabel(step)}
+            {def.outline ? "The piece in the outline" : goalLabel(step)}
           </li>
         ))}
       </ol>

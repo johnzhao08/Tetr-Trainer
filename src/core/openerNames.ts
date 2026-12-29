@@ -7,7 +7,6 @@ import type { ReplayTurn } from "./replayTurns";
 import { hardDrop, realMatch } from "./sources";
 import type { BoardSource } from "./sources";
 
-const EYEVY: BoardSource = { title: "Eyevy's Comprehensive Opener Database" };
 export type FirstBag = { rows: readonly string[]; source: BoardSource };
 
 /**
@@ -38,11 +37,11 @@ const OTHERS: Record<string, readonly FirstBag[]> = {
     { source: hardDrop("TKI 3 Opening"), rows: ["L..ZZ.S...", "LTTTZZSSOO", "LLTIIIISOO"] },
     // Diagram 0. The T goes in where it is open.
     { source: hardDrop("Reliable TSD"), rows: ["S.........", "SS...Z....", "LS..ZZ....", "L...ZJJJOO", "LL.IIIIJOO"] },
-    // "[1st Bag TSD]-related", diagram 0, fourth picture.
-    { source: EYEVY, rows: ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"] },
+    // A real match: 1 of the starts counted in openerCards.ts.
+    { source: realMatch("S", "December 2026"), rows: ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"] },
   ],
   gamushiro: [
-    // Real matches: 4 of the starts counted in openerCards.ts, X+ rank, December 2026.
+    // Real matches: 4 of those starts, X+ rank, December 2026.
     { source: realMatch("X+", "December 2026"), rows: [".....L....", ".....L....", "S....LLI..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"] },
     // Diagram 8.
     { source: hardDrop("Gamushiro Stacking"), rows: ["S......I..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"] },
@@ -52,8 +51,8 @@ const OTHERS: Record<string, readonly FirstBag[]> = {
     { source: realMatch("X+", "December 2026"), rows: ["S.....ZI..", "SS...ZZI..", "JS...ZLIOO", "JJJ.LLLIOO"] },
   ],
   "honey-cup": [
-    // "Honey Cup", diagram 6.
-    { source: EYEVY, rows: [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"] },
+    // Real matches: 50 of those starts, S, SS and X+ rank, December 2026.
+    { source: realMatch("X+", "December 2026"), rows: [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"] },
   ],
   "dt-cannon": [
     // Real matches: 2 of those starts, B and S rank, December 2026.

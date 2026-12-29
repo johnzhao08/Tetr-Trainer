@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
 import { findLesson } from "../src/core/lessons";
+import { boardFromRows } from "../src/core/position";
 import { PUZZLES } from "../src/core/puzzles";
+import { findSpins } from "../src/core/spins";
 import { KAIDAN_QUAD, STRUCTURES } from "../src/core/structures";
 
 // Source diagrams exactly as drawn (top row first, piece letters kept). Each
@@ -23,7 +24,6 @@ const cellsOf = (s: Source, letter: string) => {
   return out.sort();
 };
 
-const WINTERNEBS = "https://winternebs.github.io/TETRIS-FAQ/tspin (Building overhangs)";
 const L_OVER_NOTCH = { url: "Hard Drop, T-Spin Triple Overhang Setups, diagram 8", diagram: ["LLL.......", "LX........", "XX.XXXXXXX", "XX..XXXXXX", "XX.XXXXXXX"], place: ["L"] };
 
 // lesson step -> its source; Hard Drop's diagrams are numbered from 0 as they come on the page.
@@ -39,9 +39,8 @@ const SOURCES: Record<string, Source> = {
   "stsd:build": { url: "Hard Drop, Super T-Spin Double, diagram 26", diagram: ["..ZZ......", "...ZZXXXXX", "JJ.XXXXXXX", "J..XXXXXXX", "J..XXXXXXX"], place: ["J", "Z"] },
   "overhangs:piece-I": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 1", diagram: ["IIII......", "XXX...XXXX", "XXXX.XXXXX"], place: ["I"] },
   "overhangs:piece-Z": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 13", diagram: ["ZZ........", "XZZ.......", "XX...XXXXX", "XXX.XXXXXX"], place: ["Z"] },
-  // Transcribed from the winterNebs images (grey stack, green S / blue J).
-  "overhangs:piece-S": { url: `${WINTERNEBS} image 2 (imgur lZrASYB)`, diagram: [".....S....", ".....SS...", "XXX...SXXX", "XXXX.XXXXX"], place: ["S"] },
-  "overhangs:piece-J": { url: `${WINTERNEBS} image 3 (imgur B2a40do)`, diagram: ["..........", ".....JJ...", ".....JXX..", ".....JXX..", "XXX...XXXX", "XXXX.XXXXX"], place: ["J"] },
+  "overhangs:piece-S": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 11", diagram: ["S.........", "SS........", "XS........", "X...XXXXXX", "XX.XXXXXXX"], place: ["S"] },
+  "overhangs:piece-J": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 3", diagram: [".J........", ".J........", "JJ........", "X...XXXXXX", "XX.XXXXXXX"], place: ["J"] },
   "overhangs:piece-L": L_OVER_NOTCH,
 };
 
@@ -107,11 +106,23 @@ describe("sourced lesson boards", () => {
     }
   });
 
-  it("sources every other puzzle from the TETR.IO wiki, with a citation", () => {
-    const ids = new Set(["tsd", "tst", "stsd", "fractal", "imperial-cross", "triple-double"]);
-    const rest = PUZZLES.filter((p) => !ids.has(p.id));
-    expect(rest.length).toBeGreaterThan(0);
-    for (const p of rest) expect(p.id, p.id).toMatch(/^mini-[slzj]-(single|double)$/);
-    expect(readFileSync("src/core/puzzles.ts", "utf8")).toContain("https://tetrio.wiki.gg/wiki/Spins");
+  it("starts every mini puzzle from its diagram without the piece that spins", () => {
+    const minis = {
+      "mini-s-double": { url: "Perfect Clear Opener, diagram 3", diagram: ["XXXXSSXXXX", "XXXSSXXXXX"], place: ["S"] },
+      "mini-z-double": { url: "Perfect Clear Opener, diagram 5", diagram: ["XXXZZXXXXX", "XXXXZZXXXX"], place: ["Z"] },
+      "mini-l-double": { url: "List of twists, diagram 67", diagram: ["XXXXXLXXXX", "XXXLLLXXXX"], place: ["L"] },
+      "mini-j-double": { url: "List of twists, diagram 65", diagram: ["XXXJXXXXXX", "XXXJJJXXXX"], place: ["J"] },
+    };
+    const structures = new Set(STRUCTURES.map((s) => s.id));
+    const rest = PUZZLES.filter((p) => !structures.has(p.id));
+    expect(rest.map((p) => p.id)).toEqual(Object.keys(minis));
+    for (const p of rest) {
+      const src = minis[p.id as keyof typeof minis];
+      const [piece] = p.position.queue;
+      expect(p.position.rows, src.url).toEqual(strip(src));
+      expect(`${p.from!.title}, diagram`, p.id).toBe(`Hard Drop: ${src.url.replace(/ \d+$/, "")}`);
+      const spins = findSpins(boardFromRows(p.position.rows), piece).filter((s) => s.lines === 2);
+      expect(spins.map((s) => cells(s.piece).map(([x, y]) => `${x},${y}`).sort()), src.url).toContainEqual(cellsOf(src, piece));
+    }
   });
 });

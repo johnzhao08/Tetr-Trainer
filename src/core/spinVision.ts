@@ -40,6 +40,7 @@ export const TIERS: readonly Tier[] = [
   tier("donate-mixed", "Donation: any cover", "Up to four pieces, and any of them may cover.", covering("mixed")),
   tier("single", "T-spin singles", "One line with a full T-spin, where no double is in reach.", (p) => p.kind === "single"),
   tier("mini", "T-spin minis", "Keep the chain with a T and one line, where no slot is near.", (p) => p.kind === "mini"),
+  tier("kicks", "Kicks", "You see where the piece goes. Find the keys that turn it in under the roof.", (p) => p.kind === "kick"),
 ];
 
 export const isDonation = (t: Tier) => t.puzzles[0].kind === "donation";

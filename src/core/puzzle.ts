@@ -69,6 +69,8 @@ export type PuzzleDef = {
   timeMs?: number;
   /** Outline of the answer, shown with the hint. */
   guide?: Piece[];
+  /** Shows that outline from the start: the piece has to end up there. */
+  outline?: true;
   allowHold?: boolean;
   /** Where the position came from, shown to the player. */
   credit?: string;
@@ -442,6 +444,8 @@ export class PuzzleSession {
     const names = matched
       .filter((i) => i >= 0)
       .map((i) => placementLabel(game.log[i]));
+    if (def.outline && game.log.length)
+      return this.status === "solved" ? `${names[0]}.` : `the ${game.log[0].type} did not end up in the outline.`;
     if (def.goal.kind === "place" && game.log.length)
       return this.status === "solved"
         ? "that is the better move."
