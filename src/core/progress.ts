@@ -321,7 +321,7 @@ export const MAX_FREEPLAY = 200;
 /** Spin vision results are saved under this prefix and a tier id. */
 export const SPIN_PREFIX = "spin:";
 /** Saved spin vision results, capped apart from drill history too: every tier, the rush and the donation quiz in full. */
-export const MAX_SPIN = 560;
+export const MAX_SPIN = 640;
 /** Runs with help of each of the three kinds. They count toward nothing, so a few will do. */
 const MAX_HELPED = 60;
 

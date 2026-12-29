@@ -38,6 +38,8 @@ export const TIERS: readonly Tier[] = [
   tier("donate-upright", "Donation: upright S or Z", "Stand it on the step beside the column, as in Kaidan.", covering("upright")),
   tier("donate-jl", "Donation: J or L", "Hang it over the column, as in Parapet.", covering("jl")),
   tier("donate-mixed", "Donation: any cover", "Up to four pieces, and any of them may cover.", covering("mixed")),
+  tier("single", "T-spin singles", "One line with a full T-spin, where no double is in reach.", (p) => p.kind === "single"),
+  tier("mini", "T-spin minis", "Keep the chain with a T and one line, where no slot is near.", (p) => p.kind === "mini"),
 ];
 
 export const isDonation = (t: Tier) => t.puzzles[0].kind === "donation";
@@ -59,7 +61,7 @@ export function nextPuzzle<P extends { id: string }>(
 }
 
 export const SEEN_KEY = "tetr-trainer.spin-vision.v1";
-export const MAX_SEEN = 600;
+export const MAX_SEEN = 700;
 
 export function loadSeen(storage: Pick<Storage, "getItem">): string[] {
   try {

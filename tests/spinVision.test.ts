@@ -41,9 +41,9 @@ function drop(s: PuzzleSession, n = 1) {
 }
 
 describe("match puzzles", () => {
-  it("has 462 valid, unsolved puzzles with unique ids", () => {
-    expect(MATCH_PUZZLES).toHaveLength(462);
-    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(462);
+  it("has 538 valid, unsolved puzzles with unique ids", () => {
+    expect(MATCH_PUZZLES).toHaveLength(538);
+    expect(new Set(MATCH_PUZZLES.map((p) => p.id)).size).toBe(538);
     for (const p of MATCH_PUZZLES) {
       expect(validatePosition(p.position), p.id).toEqual([]);
       expect(p.pieceLimit).toBe(p.pieces);
@@ -63,10 +63,10 @@ describe("match puzzles", () => {
     }).map((p) => p.id);
     expect(wrong).toEqual([]);
   });
-  it("shows only donations that work with instant soft drop", () => {
+  it("shows only donations and singles that work with instant soft drop", () => {
     const at = (piece: Piece) => JSON.stringify(cells(piece).sort());
     const instantSoftDrop = true;
-    const stuck = MATCH_PUZZLES.filter((p) => p.kind === "donation").filter((p) => {
+    const stuck = MATCH_PUZZLES.filter((p) => ["donation", "single", "mini"].includes(p.kind)).filter((p) => {
       let board = boardFromRows(p.position.rows);
       return p.moves.some(({ piece, spin }) => {
         const find = spin ? findSpins : findPlacements;
@@ -84,6 +84,24 @@ describe("match puzzles", () => {
       const s = start(p);
       drop(s, p.pieces);
       expect([kind, s.status, s.game.state.pieces]).toEqual([kind, "failed", p.pieces]);
+    }
+  });
+  it("ends a single or a mini at once when its only T is gone", () => {
+    for (const kind of ["single", "mini"] as const) {
+      const p = MATCH_PUZZLES.find((m) => m.kind === kind && m.pieces === 2 && m.position.queue[0] === "T")!;
+      const s = start(p);
+      drop(s);
+      expect([kind, s.status, s.failReason]).toEqual([kind, "failed", "impossible"]);
+    }
+  });
+  it("asks for a single only where the T can do no better in as few pieces", () => {
+    for (const p of MATCH_PUZZLES.filter(({ kind }) => kind === "single" || kind === "mini")) {
+      const last = p.moves.at(-1)!;
+      expect([last.piece.type, last.spin], p.id).toEqual(["T", p.kind === "mini" ? "mini" : "full"]);
+      let board = boardFromRows(p.position.rows);
+      for (const { piece } of p.moves.slice(0, -1)) board = lock(board, piece).board;
+      const spins = findSpins(board, "T");
+      expect(spins.some((s) => s.spin === "full" && s.lines > (p.kind === "mini" ? 0 : 1)), p.id).toBe(false);
     }
   });
   it("solves a donation only when the column is open again", () => {
@@ -180,6 +198,8 @@ describe("match puzzles", () => {
       "Start with the O. Do not hold it.",
       "The pro played O in columns 1 to 2, then Z in columns 5 to 7 for an all clear.",
     ]);
+    expect(first("single").prompt).toBe("Make a full T-spin single with 2 pieces.");
+    expect(first("mini", 1).prompt).toBe("Clear a line with a T-spin mini, with 1 piece.");
     const p = first("donation");
     expect(p.title).toBe("Donation in 2 pieces");
     expect(p.prompt).toBe(
@@ -207,11 +227,11 @@ describe("tiers", () => {
   it("puts every puzzle in exactly one tier", () => {
     expect(TIERS.map((t) => t.id)).toEqual([
       "hand", "setup-1", "setup-2", "setup-3", "triple", "all-spin-1", "all-spin-2", "all-clear",
-      "donate-flat", "donate-upright", "donate-jl", "donate-mixed",
+      "donate-flat", "donate-upright", "donate-jl", "donate-mixed", "single", "mini",
     ]);
     const all = TIERS.flatMap((t) => t.puzzles.map((p) => p.id));
-    expect(all).toHaveLength(462);
-    expect(new Set(all).size).toBe(462);
+    expect(all).toHaveLength(538);
+    expect(new Set(all).size).toBe(538);
     const shape = (id: string) =>
       [...new Set(tier(id).puzzles.map((p) => `${p.kind} ${p.pieces}`))].sort();
     expect(shape("hand")).toEqual(["tsd 1"]);
@@ -265,7 +285,7 @@ describe("seen store", () => {
     expect(saveSeen(s, [a, b])).toBe(true);
     expect(loadSeen(s)).toEqual([a, b]);
     expect(markSeen([a, b], a)).toEqual([b, a]);
-    const many = Array.from({ length: 650 }, (_, i) => `match-${String(i).padStart(8, "0")}`);
+    const many = Array.from({ length: MAX_SEEN + 50 }, (_, i) => `match-${String(i).padStart(8, "0")}`);
     saveSeen(s, many);
     expect(loadSeen(s)).toEqual(many.slice(-MAX_SEEN));
     expect(markSeen(loadSeen(s), "new")).toHaveLength(MAX_SEEN);
@@ -374,7 +394,7 @@ it("keeps spin results apart from the drill history cap", () => {
     id: `${drillId}-${i}`, drillId, endedAt: i, durationMs: 1, completed: true, metrics: { score: 1 },
   });
   const drills = Array.from({ length: MAX_TOTAL }, (_, i) => session(`drill-${i % 15}`, i));
-  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 14}`, 1000 + i));
+  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 16}`, 1000 + i));
   const saved = importProgress(exportProgress({ version: 1, sessions: [...drills, ...spins] }))!;
   const count = (spin: boolean) =>
     saved.sessions.filter((s) => s.drillId.startsWith("spin:") === spin).length;
