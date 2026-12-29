@@ -48,7 +48,7 @@ export const TWO_T_SPINS: Guide = {
       ],
       [
         "What two doubles send.",
-        "The first sends 4, or 5 with Back-to-Back running. The second sends 5, or 6 as the very next piece. That is with no combo before the first and no plain clear between them. Garbage in the rows adds 1 to each.",
+        "The first sends 4, or 5 with Back-to-Back running. The second sends 5, or 6 as the very next piece. That is with no combo before the first and no line clear between them. Garbage in the rows adds 1 to each.",
       ],
     ],
   },

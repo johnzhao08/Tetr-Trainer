@@ -1,14 +1,14 @@
-import { createElement } from "react";
-import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { attackFor } from "../src/core/attack";
 import { cells } from "../src/core/board";
 import type { Piece, Tetromino } from "../src/core/board";
 import { before, guideExamples, GUIDES, playExample } from "../src/core/guides";
-import type { GuideStep } from "../src/core/guides";
+import type { GuideExample, GuideStep } from "../src/core/guides";
 import { boardFromRows } from "../src/core/position";
 import { emptyProgress } from "../src/core/progress";
 import { findPlacements } from "../src/core/spins";
 import { SpinMenu } from "../src/ui/SpinMenu";
+import { press } from "./support/press";
 
 const guide = GUIDES.find((g) => g.id === "stack-plan")!;
 const examplesOf = (card: string) => guide.cards.find((c) => c.id === card)!.examples;
@@ -92,23 +92,45 @@ describe("LST stacking", () => {
 });
 
 describe("a T-spin seen ahead", () => {
-  it.each(examplesOf("ahead").map((e) => [e.id, e] as const))("%s: the roof is there two pieces or more before its T", (_, example) => {
-    const all = example.steps.map(({ order }) => order).join("");
-    const steps = example.steps.map((step, i) => ({ step, from: example.steps.slice(0, i).map((s) => s.order).join("").length }));
-    const { step, from } = steps.find(({ step: s }) => s.order.endsWith("T"))!;
-    const at = step.rows.findIndex((row) => row.includes("***"));
-    const [left, right] = [step.rows[at].indexOf("*"), step.rows[at].lastIndexOf("*")];
-    const roof = [step.rows[at - 1][left], step.rows[at - 1][right]].find((c) => c !== ".")!;
-    // "X" is a piece of an earlier step.
-    const placed = roof === "X" ? 0 : from + step.order.indexOf(roof);
-    expect(all.indexOf("T") - placed).toBeGreaterThanOrEqual(2);
+  /** How many pieces before each T-spin the block over one side of its T was placed. */
+  const lead = (example: GuideExample) => {
+    // Every cell holds the number of its piece, or -1 for what was there before, and falls with its row.
+    let grid = boardFromRows(before(example.steps[0])).map((row) => row.map((cell): number | null => (cell ? -1 : null)));
+    return playExample(example).flatMap(({ moves }) => moves).flatMap(({ piece, spin, lines }, i) => {
+      const at = cells(piece);
+      const wide = at.filter(([, y]) => at.filter((c) => c[1] === y).length === 3);
+      const over = wide.map(([x, y]) => grid[y + 1][x]).filter((n) => n !== null);
+      for (const [x, y] of at) grid[y][x] = i;
+      grid = grid.filter((row) => row.includes(null));
+      while (grid.length < 40) grid.push(Array(10).fill(null));
+      return piece.type === "T" && spin === "full" && lines === 2 ? [i - Math.max(...over)] : [];
+    });
+  };
+  it("has the roof there two pieces or more before every T", () => {
+    expect(examplesOf("ahead").map((e) => [e.id, lead(e)])).toEqual([
+      ["filling", [2]], ["skimming", [2]], ["next-roof", [2, 3]], ["roof-below", [3, 2]],
+    ]);
+  });
+  it("breaks the chain with the triple in the middle, which is worth it with a Surge", () => {
+    const skimming = examplesOf("ahead").find((e) => e.id === "skimming")!;
+    const triple = (b2b: number) => attackFor({ lines: 3, spin: null, b2b, combo: -1, garbageCleared: false, allClear: false });
+    expect([triple(3).surge, triple(4).surge, triple(4).b2b]).toEqual([0, 4, -1]);
+    expect(skimming.end).toContain("no chain is running or the chain is 4 or longer");
+  });
+  it("needs the I under the J before the J can be the next roof", () => {
+    const { steps } = examplesOf("ahead").find((e) => e.id === "roof-below")!;
+    const board = boardFromRows(before(steps[0]));
+    const j = playExample(examplesOf("ahead").find((e) => e.id === "roof-below")!)[0].moves[2].piece;
+    expect(findPlacements(board, "J", { instantSoftDrop: true }).some(({ piece }) => where(piece) === where(j))).toBe(false);
+    expect(guide.cards.find((c) => c.id === "ahead")!.lists[1].items[1]).toContain("as long as each piece has something to lie on");
   });
 });
 
 describe("planning your stack", () => {
   it("can be opened from Spin vision", () => {
-    const menu = renderToString(createElement(SpinMenu, { progress: emptyProgress(), onTier: () => {}, onRush: () => {}, onGuide: () => {} }));
-    expect(menu).toContain("Planning your stack");
+    const opened: string[] = [];
+    press(() => SpinMenu({ progress: emptyProgress(), onTier: () => {}, onRush: () => {}, onGuide: (id) => opened.push(id) }), "Planning your stack");
+    expect(opened).toEqual(["stack-plan"]);
   });
   it("has the numbers of its table in every rank band", () => {
     for (const { values, label } of guide.table!.rows) expect(values, label).toHaveLength(3);
