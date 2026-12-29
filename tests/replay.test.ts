@@ -145,7 +145,7 @@ describe("replaySession", () => {
 
   it("scores a rotation-only landing as its spin, not a plain lock", () => {
     const fractal = boardOf(STRUCTURES.find((x) => x.id === "fractal")!);
-    const pose = { type: "T" as const, x: 3, y: 3, rotation: 2 as const };
+    const pose = { type: "T" as const, x: 5, y: 3, rotation: 2 as const };
     const fresh = () => {
       const g = new Game(1);
       g.state.board = fractal.map((r) => [...r]);
@@ -153,7 +153,7 @@ describe("replaySession", () => {
       return g;
     };
     const at = (m: { piece: Piece }) =>
-      m.piece.x === 3 && m.piece.y === 3 && m.piece.rotation === 2;
+      m.piece.x === 5 && m.piece.y === 3 && m.piece.rotation === 2;
     expect(findSpins(fractal, "T", { includeZero: true }).some((m) => at(m) && m.spin === "full")).toBe(true);
     expect(findPlacements(fractal, "T").find(at)?.plain).toBe(false);
     expect(fresh().placeAt(pose, false, null)).toBe(false);

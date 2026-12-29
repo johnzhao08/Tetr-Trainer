@@ -7,6 +7,7 @@ import { donationOf } from "../src/core/donation";
 import { COVERED, DONATION_CARDS, inWords, pictures } from "../src/core/donationCards";
 import { boardFromRows } from "../src/core/position";
 import { defaultSettings } from "../src/core/settings";
+import { LICENSE } from "../src/core/sources";
 import { findSpins } from "../src/core/spins";
 import { TIERS } from "../src/core/spinVision";
 import { DonationsScreen } from "../src/ui/DonationsScreen";
@@ -19,10 +20,10 @@ const examples = DONATION_CARDS.flatMap((card) =>
 
 describe("the kinds of donation", () => {
   it("cites where each board comes from", () => {
-    for (const { rows, title, url, name } of examples) {
+    for (const { rows, source, name } of examples) {
       for (const row of rows) expect(row, name).toMatch(/^[.IJLOSTZX*]{10}$/);
-      if (url) expect(url, name).toMatch(/^https:\/\/four\.lol\/methods\//);
-      else expect(title, name).toMatch(/real TETRA LEAGUE match, X\+ rank, December 2026/);
+      if (source.url) expect(source.url, name).toMatch(/^https:\/\/harddrop\.com\/wiki\//);
+      else expect(source.title, name).toMatch(/real TETRA LEAGUE match, X\+ rank, December 2026/);
     }
   });
   it.each(examples.map((e) => [e.name, e] as const))("%s: covers a column, and the T that opens it can get in", (_, { rows, card }) => {
@@ -38,12 +39,12 @@ describe("the kinds of donation", () => {
   });
   it("draws the open column, the cover, and the column open again", () => {
     const [before, covered, after] = pictures(DONATION_CARDS.find((c) => c.id === "jl")!.examples[0].rows);
-    expect(before).toEqual(["XXX......X", "XXXXXX...X", ...Array(4).fill("XXXXXXX.XX")]);
-    expect(covered.slice(0, 3)).toEqual(["....SS..J.", "XXXSS***JX", "XXXXXX*JJX"]);
-    expect(after).toEqual(["....SS..J.", ...Array(4).fill("XXXXXXX.XX")]);
+    expect(before).toEqual(["..X.......", "XXX.......", "XXX.......", "XXX...XXXX", ...Array(4).fill("XXXX.XXXXX")]);
+    expect(covered.slice(0, 4)).toEqual(["..X.....S.", "XXXL..ZZSS", "XXXL***ZZS", "XXXLL*XXXX"]);
+    expect(after).toEqual(["..X.....S.", "XXXL..ZZSS", ...Array(4).fill("XXXX.XXXXX")]);
     // What a single leaves of the T is a piece like any other.
     const single = DONATION_CARDS.find((c) => c.id === "jl")!.examples[1].rows;
-    expect(pictures(single)[2].slice(0, 2)).toEqual(["X....SST.J", "XXZZSSTT.J"]);
+    expect(pictures(single)[2].slice(0, 2)).toEqual(["...SS.....", "XXSSTTTJ.."]);
   });
   it("puts each picture in words that fit the board", () => {
     for (const example of examples) {
@@ -60,7 +61,7 @@ describe("the kinds of donation", () => {
       "The Z covers column 6. The T goes into columns 7 to 9.",
       "The T-spin double cleared the cover, and column 6 is open again.",
     ]);
-    expect(told[2][1][2]).toBe("The T-spin single cleared the cover, and column 9 is open again.");
+    expect(told[2][1][2]).toBe("The T-spin single cleared the cover, and column 10 is open again.");
   });
   it("leads each to a tier of Spin vision that trains it, or says what the puzzles mix", () => {
     for (const { id, tier, cover, mixed } of DONATION_CARDS) {
@@ -79,10 +80,10 @@ describe("the kinds of donation", () => {
   it("says what the second slot of the train still lacks once the first double is gone", () => {
     const train = DONATION_CARDS.find((c) => c.id === "train")!;
     const left = train.examples[0].rows.filter((row) => row.includes("."));
-    expect(left).toEqual(["...Z......", "..ZZ......", "XXXXSS.LXX", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX"]);
-    // The second T lies over column 7, and five more cells of its row are open.
+    expect(left).toEqual(["...Z....I.", "..ZZ....I.", "XXXXSS.LJJ", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX"]);
+    // The second T lies over column 7, and four more cells of its row are open.
     const upper = left[1].slice(0, 5) + "TTT" + left[1].slice(8);
-    expect([...upper].filter((c) => c === ".")).toHaveLength(5);
+    expect([...upper].filter((c) => c === ".")).toHaveLength(4);
     expect(train.also).toContain("still needs the rest of its row and a roof");
   });
   it("adds up: every donation has one kind of cover, and every cover one end", () => {
@@ -110,6 +111,10 @@ describe("the page", () => {
     expect(html.match(/<figure/g)).toHaveLength(3 * examples.length);
     const label = (id: string) => html.split(`id="${id}"`)[1].split("</section>")[0].match(/>Practise ([^<]+)<\/button>/)?.[1];
     expect(["other", "train"].map((id) => label(`donation-${id}`))).toEqual(["mixed donations", "two doubles in a row"]);
+  });
+  it("credits the page of every board, and the licence of the wiki", () => {
+    for (const { source, name } of examples) expect(html, name).toContain(source.url ? `href="${source.url}"` : source.title);
+    expect(html.split(LICENSE.name)).toHaveLength(examples.filter((e) => e.source.url).length + 1);
   });
   it("says what counts as a donation, and which covers were not counted", () => {
     expect(html).toMatch(/at least two empty cells/);

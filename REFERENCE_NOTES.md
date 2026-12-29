@@ -129,7 +129,7 @@ Mini classification verified against the public TETR.IO client on 2026-10-28: it
 
 ## Basic T-spin learning fixture
 
-Source: [four.lol, SRS T-Spin](https://four.lol/srs/t-spin), "3-Corner Rule", diagram 0, a three-page fumen (`v115@HhD8FeC8CeH8AeE8JeAgHLhwwIexwHewwOeAglKhQaQLHewwIeQaAeQaNeAgH`). The board is page 1 exactly as drawn, locked rows top first:
+Source: Hard Drop, [T-Spin Double Overhang Setups](https://harddrop.com/wiki/T-Spin_Double_Overhang_Setups), diagram 1 ("I-1"), CC BY-SA 4.0. The board is as drawn, with X for the I that makes the overhang, locked rows top first:
 
 ```text
 XXXX......
@@ -137,7 +137,7 @@ XXX...XXXX
 XXXX.XXXXX
 ```
 
-All remaining rows are empty. Page 2 of the diagram stands the T in the notch with its stem to the right; page 3 rotates it to point down. Start the T at that page 2 pose, R at pivot (4,1), cells (4,2), (4,1), (4,0), (5,1); it is legal and cannot descend. CW takes the unshifted base test to pose 2 at (4,1), cells (3,1), (4,1), (5,1), (4,0). The occupied corners are (3,0), (5,0) and (3,2), the two downward-facing ones included, so the engine classifies a full T-spin when CW was the last successful movement. A zero-distance hard drop locks it and clears rows 0 and 1: T-spin Double. CCW from the start instead gives pose 0 at (4,1), cells (3,1), (4,1), (5,1), (4,2): three corners but only one facing, a T-spin Mini Single (row 1 clears, row 0 keeps its hole). Hard-dropping the initial T without rotating locks an ordinary piece with no clear; assigning the destination pose without a rotation action clears a Double but is not a spin. Tests exercise all of these, and check the board against the transcription above.
+All remaining rows are empty. The start of the T is our own choice, one turn away from the spin: it stands in the notch with its stem to the right, R at pivot (4,1), cells (4,2), (4,1), (4,0), (5,1); it is legal and cannot descend. CW takes the unshifted base test to pose 2 at (4,1), cells (3,1), (4,1), (5,1), (4,0). The occupied corners are (3,0), (5,0) and (3,2), the two downward-facing ones included, so the engine classifies a full T-spin when CW was the last successful movement. A zero-distance hard drop locks it and clears rows 0 and 1: T-spin Double. CCW from the start instead gives pose 0 at (4,1), cells (3,1), (4,1), (5,1), (4,2): three corners but only one facing, a T-spin Mini Single (row 1 clears, row 0 keeps its hole). Hard-dropping the initial T without rotating locks an ordinary piece with no clear; assigning the destination pose without a rotation action clears a Double but is not a spin. Tests exercise all of these, and check the board against the transcription above.
 
 The engine only verifies the board; no shape was searched for or hand-built. This first exercise teaches rotation followed by manual lock, not entry from spawn or advanced kick setups. Both instant and finite soft-drop settings remain valid.
 

@@ -62,7 +62,7 @@ describe("the first bags an opener is known by", () => {
     it("names it, whichever piece it is", () => {
       for (const { id, rows } of whole)
         for (const { type } of piecesOf(rows)) {
-          // Without the J, the flat top of LST is what four.lol draws as the basic shape of TKI.
+          // Without the J, the flat top of LST is a basic shape of TKI: Hard Drop, TKI 3 Opening, diagram 162.
           const name = id === "lst" && type === "J" ? "tki" : id;
           expect(nameStart(holding(piecesOf(rows), type)), `${id} ${type}`).toBe(name);
           expect(nameStart(mirror(holding(piecesOf(rows), type))), `${id} ${type} mirrored`).toBe(name);

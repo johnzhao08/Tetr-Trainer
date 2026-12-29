@@ -10,6 +10,7 @@ import { drillAgainst } from "../core/openerDrills";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
+import { SourceNote } from "./SourceNote";
 
 const KINDS = {
   dig: { title: "Against downstackers", ids: ["versus-digger"] },
@@ -66,7 +67,7 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
 }
 
 /** The openers met, the most common first, with a drill for each that beats you in `enough` rounds or more. */
-function OpenersSection({ openers: { rounds, met }, title, text, enough, onStart }: Pick<Asked, "onStart"> & {
+export function OpenersMet({ openers: { rounds, met }, title, text, enough, onStart }: Pick<Asked, "onStart"> & {
   openers: Openers;
   title: string;
   text: string;
@@ -100,6 +101,7 @@ function OpenersSection({ openers: { rounds, met }, title, text, enough, onStart
           </figure>
         ))}
       </div>
+      <SourceNote sources={[...new Map(cards.map(({ sources: [page] }) => [page.title, page])).values()]} label="Boards from" />
       {rest > 0 && <p>In the other {plural(rest, "round")} they started with a rarer opener, or with none.</p>}
     </section>
   );
@@ -111,7 +113,7 @@ export function FoeSection({ foe, rank, onStart }: Asked & { foe: Foe }) {
   return (
     <>
       {openers && (
-        <OpenersSection
+        <OpenersMet
           openers={openers}
           title="Their openers"
           text="By the shape of their first bag. The pictures show it as it is usually drawn; theirs can be mirrored."
@@ -154,7 +156,7 @@ export function RecentFoes({ history, now, rank, onStart }: Asked & { history: C
   const openers = openersMet(history, now);
   return (
     <>
-      <OpenersSection
+      <OpenersMet
         openers={openers}
         title="Openers you met"
         text={`${openers.matches === 1 ? "In your match" : `In your ${openers.matches} matches`} of the last 4 weeks, by the shape of the first bag.`}

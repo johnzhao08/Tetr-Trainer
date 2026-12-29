@@ -7,6 +7,7 @@ import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import type { ModuleScreenProps } from "./ModuleScreen";
 import { SettingsDialog } from "./SettingsDialog";
+import { SourceNote } from "./SourceNote";
 
 const STAGES = ["The column is open", "Covered, and the T has a slot", "The T-spin opened it again"];
 
@@ -88,10 +89,7 @@ function Card({ card, onPractise }: { card: DonationCard; onPractise: () => void
               </figure>
             ))}
           </div>
-          <p className="step-note">
-            Board from{" "}
-            {example.url ? <a href={example.url} target="_blank" rel="noreferrer">{example.title}</a> : example.title}
-          </p>
+          <SourceNote sources={[example.source]} />
         </div>
       ))}
       {share && <p>{share[2]} of 100 donations at X+ rank, {share[0]} of 100 from B to SS.</p>}

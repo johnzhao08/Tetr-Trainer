@@ -1,12 +1,13 @@
 // The openers a player meets most, as somebody facing them sees them: the board
 // just before each attack, and when it comes.
 //
-// Boards are copied from diagrams, numbered from 0 as they come on the page. "X"
-// is stacked in an earlier bag, "*" is where the T spins in: marked in the
-// diagram, or the T of the next one, or of the step the text describes. Where a
-// page has no board for a step, it is the one most real players of that opener
-// had. tests/openerCards.test.ts checks every spin and its attack in the engine,
-// and that the pieces named can make the picture.
+// Boards are copied from diagrams of the Hard Drop wiki, on the page that a card
+// names first and numbered from 0 as they come there. "X" is stacked in an
+// earlier bag, "*" is where the T spins in: marked in the diagram, or the T of
+// the next one, or of the step the text describes. Where a page has no board for
+// a step, it is the one most real players of that opener had.
+// tests/openerCards.test.ts checks every spin and its attack in the engine, and
+// that the pieces named can make the picture.
 //
 // The numbers come from the 5,591 starts in 300 real TETRA LEAGUE matches,
 // November and December 2026. A start counts for an opener when `openerOf` in
@@ -14,9 +15,12 @@
 // as in one of its diagrams, mirrored or not.
 // Pieces and lines are middle values, and lines per bag averages.
 
+import { hardDrop, realMatch } from "./sources";
+import type { BoardSource } from "./sources";
+
 export type OpenerStep = {
-  /** Pieces placed, the T of the picture included. Left out for a pattern that keeps coming back. */
-  piece?: number;
+  /** Pieces placed, the T of the picture included. */
+  piece: number;
   /** Top-down rows. */
   rows: readonly string[];
   /** Null for a bag that sends nothing, and for an all clear. */
@@ -39,11 +43,10 @@ export type OpenerCard = {
   steps: readonly OpenerStep[];
   spot: readonly string[];
   answer: readonly string[];
-  sources: readonly { title: string; url?: string }[];
+  sources: readonly BoardSource[];
 };
 
-const REAL_MATCH = { title: "a real TETRA LEAGUE match, X+ rank, December 2026" };
-const MOUNTAINOUS = { title: "Hard Drop: Mountainous Stacking", url: "https://harddrop.com/wiki/Mountainous_Stacking" };
+const REAL_MATCH = realMatch("X+", "December 2026");
 
 export const OPENER_CARDS: readonly OpenerCard[] = [
   {
@@ -82,7 +85,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Get ready for the triple at piece 21 or 22. The next double often comes before its bag is finished, around piece 25. Below U rank about 11 lines came between pieces 22 and 28. Keep your stack low until then, and hold back an attack to cancel with.",
       "Keep sending. In 65 such rounds below U rank, those who won had made 15 lines and cleared 5 garbage rows by the opponent's 35th piece, those who lost 12 and 2.",
     ],
-    sources: [{ title: "Hard Drop: SDPC Spin", url: "https://harddrop.com/wiki/SDPC_Spin" }],
+    sources: [hardDrop("SDPC Spin")],
   },
   {
     id: "pco",
@@ -92,12 +95,12 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [0, 3, 5, 6],
     steps: [
       {
-        piece: 7, // four.lol, diagram 1.
+        piece: 7, // Diagram 0.
         rows: ["LLLI....SS", "LOOI...SST", "JOOI..ZZTT", "JJJI...ZZT"],
         spin: null,
       },
       {
-        piece: 10, // four.lol, diagram 4: one of many ways to fill it.
+        piece: 10, // Diagram 41: one of many ways to fill it.
         rows: ["XXXIITTTXX", "XXXIILTXXX", "XXXIILXXXX", "XXXIILLXXX"],
         spin: null,
         allClear: [6, 9],
@@ -120,7 +123,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Have an attack ready at their 10th piece. An all clear sends 5 lines on top of the clear itself.",
       "If they stack on, the first big attack comes around piece 16, and another about every 7 pieces.",
     ],
-    sources: [{ title: "four.lol: Perfect Clear Opener", url: "https://four.lol/perfect-clears/opener" }, REAL_MATCH],
+    sources: [hardDrop("Perfect Clear Opener"), REAL_MATCH],
   },
   {
     id: "tki",
@@ -130,7 +133,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [3, 5, 4, 6],
     steps: [
       {
-        piece: 7, // four.lol, diagram 0, with the T of diagram 13.
+        piece: 7, // Diagram 53.
         rows: [".......J..", "L..ZZ.SJJJ", "L***ZZSSOO", "LL*IIIISOO"],
         spin: { lines: 2, attack: 4 },
       },
@@ -150,7 +153,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Answer at once, even with a small attack. In your first 14 pieces every line you make cancels 2 when you are behind.",
       "After that it has no spike, about 5 lines a bag. A T-spin double or a quad of your own in each bag keeps up with it.",
     ],
-    sources: [{ title: "four.lol: TKI-3", url: "https://four.lol/openers/tki" }, REAL_MATCH],
+    sources: [hardDrop("TKI 3 Opening"), REAL_MATCH],
   },
   {
     id: "lst",
@@ -160,18 +163,18 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [3, 4, 4, 5],
     steps: [
       {
-        piece: 7, // Diagram 11, "First and Second TSD".
+        piece: 7, // Diagram 72, "Flat Top variation".
         rows: ["...JJJ....", "L..ZZJS...", "L***ZZSSOO", "LL*IIIISOO"],
         spin: { lines: 2, attack: 4 },
       },
       {
-        piece: 14, // Diagram 19, with the T of diagram 20.
-        rows: ["......I...", "...ZZ.IJJJ", "S***ZZIOOJ", "SS*XXXIOOL", "XS.XXXXLLL"],
+        piece: 14, // Diagram 74.
+        rows: [".......I..", ".......I..", "...ZZLLI..", "S***ZZLIOO", "SS*XXXLJOO", "XS.XXXXJJJ"],
         spin: { lines: 2, attack: 5 },
       },
       {
-        // Diagram 3, "Basics": the top 8 of its 16 rows, so no piece to go with it.
-        rows: ["L.........", "L.........", "LL........", "S***ZXXXXX", "SS*ZZXXXXX", "LS.ZJXXXXX", "L...JXXXXX", "LL.JJXXXXX"],
+        piece: 21, // Diagram 76.
+        rows: [".........I", "S........I", "SS...ZJ..I", "LS..ZZJX.I", "L***ZJJXOO", "LL*XXXXXOO", "XX.XXXXXXX"],
         spin: { lines: 2, attack: 5 },
       },
     ],
@@ -183,7 +186,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Do not wait for it to end. It has no spike and no pause: 4 or 5 lines every 7 pieces, as long as the T pieces come.",
       "Make attack from the start. In 42 rounds below U rank against three doubles in a row, those who won had made 18 lines by the opponent's 35th piece, those who lost 11.",
     ],
-    sources: [{ title: "four.lol: LST Stacking", url: "https://four.lol/stacking/lst" }],
+    sources: [hardDrop("TKI 3 Opening")],
   },
   {
     id: "mountainous-2",
@@ -218,7 +221,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "In 61 rounds below U rank against openers with this plan, those who won had made 18 lines by the opponent's 35th piece, those who lost 14.",
       "14 of 100 also clear the whole board, nearly always with piece 20.",
     ],
-    sources: [MOUNTAINOUS],
+    sources: [hardDrop("Mountainous Stacking")],
   },
   {
     id: "gamushiro",
@@ -228,12 +231,12 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [0, 4, 7, 4],
     steps: [
       {
-        piece: 7, // four.lol, diagram 0.
+        piece: 7, // Diagram 0.
         rows: ["........L.", "S......IL.", "SS....TILL", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
         spin: null,
       },
       {
-        piece: 14, // four.lol, diagram 4, with the T that Hard Drop marks in its diagram 2.
+        piece: 14, // Diagram 13.
         rows: ["I.......LL", "I.......LL", "IJJ.....LL", "IJ....SSLL", "XJ*ZZSSXOO", "XX**ZZXXOO", "XX*XXXXXXX", "XXX.XXXXXX"],
         spin: { lines: 3, attack: 6 },
       },
@@ -252,11 +255,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Attack in the first 13 pieces, before theirs starts, and be ready for 6 lines at piece 14.",
       "The next double takes longer than after Mountainous Stacking 2, about 6 pieces. Use that gap to send back.",
     ],
-    sources: [
-      { title: "four.lol: Gamushiro", url: "https://four.lol/openers/gamushiro" },
-      { title: "Hard Drop: Gamushiro Stacking", url: "https://harddrop.com/wiki/Gamushiro_Stacking" },
-      REAL_MATCH,
-    ],
+    sources: [hardDrop("Gamushiro Stacking"), REAL_MATCH],
   },
   {
     id: "stray-cannon",
@@ -289,7 +288,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Attack in the first 13 pieces, before theirs starts.",
       "Then keep your stack low and save an attack to cancel with. The double often follows the triple at once, and 8 lines come in the third bag on average.",
     ],
-    sources: [{ title: "Hard Drop: Stray Cannon", url: "https://harddrop.com/wiki/Stray_Cannon" }],
+    sources: [hardDrop("Stray Cannon")],
   },
   {
     id: "mko",
@@ -299,17 +298,17 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [0, 6, 5, 6],
     steps: [
       {
-        piece: 6, // four.lol, diagram 0. The slot is there, the T comes later.
+        piece: 6, // Diagram 0. The slot is there, the T comes later.
         rows: ["S.....Z..I", "SS...ZZ..I", "JS...ZLOOI", "JJJ.LLLOOI"],
         spin: null,
       },
       {
-        piece: 8, // Hard Drop, diagram 20.
+        piece: 8, // Diagram 20.
         rows: [".S........", "XSS...X..X", "XXS..XX..X", "XX***XXXXX", "XXX*XXXXXX"],
         spin: { lines: 2, attack: 4 },
       },
       {
-        piece: 14, // Hard Drop, diagram 23.
+        piece: 14, // Diagram 23.
         rows: ["I.........", "IOO.......", "IOO.......", "IS***ZLLJJ", "XSS*ZZXLJX", "XXS.ZXXLJX"],
         spin: { lines: 2, attack: 5 },
       },
@@ -322,10 +321,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Do not wait for a spike or a pause. After the first bag it makes 5 or 6 lines in every bag.",
       "Make attack from the start, as against LST.",
     ],
-    sources: [
-      { title: "four.lol: MKO Stacking", url: "https://four.lol/openers/mko" },
-      { title: "Hard Drop: MKO Stacking", url: "https://harddrop.com/wiki/MKO_Stacking" },
-    ],
+    sources: [hardDrop("MKO Stacking")],
   },
   {
     id: "honey-cup",
@@ -358,7 +354,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "Attack in the first 13 pieces, before theirs starts.",
       "Then keep your stack low and save an attack to cancel with. 8 lines come in the third bag on average, and 6 in the next.",
     ],
-    sources: [{ title: "Hard Drop: Honey Cup", url: "https://harddrop.com/wiki/Honey_Cup" }],
+    sources: [hardDrop("Honey Cup")],
   },
   {
     id: "dt-cannon",
@@ -368,17 +364,17 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
     bags: [0, 2, 8, 5],
     steps: [
       {
-        piece: 7, // four.lol, New DT Cannon, diagram 0.
+        piece: 7, // Diagram 0, without the second bag.
         rows: ["....T.....", "...TTTI...", "....SSIZZ.", "OO.SSLIJZZ", "OO.LLLIJJJ"],
         spin: null,
       },
       {
-        piece: 14, // four.lol, DT Cannon, diagram 21.
+        piece: 14, // Diagram 47.
         rows: ["..LLS..Z..", "...LSSZZ.I", "JJ.LXSZOOI", "J..XXXXOOI", "J***XXXXXI", "XX*XXXXXXX", "XX.XXXXXXX"],
         spin: { lines: 2, attack: 4 },
       },
       {
-        piece: 21, // four.lol, New DT Cannon, diagram 2.
+        piece: 21, // Diagram 49.
         rows: ["...LLI....", "..OOLIJJSS", "..OOLIJSSZ", "..XXXIJXZZ", "...XXXXXZX", "XX*XXXXXXX", "X**XXXXXXX", "XX*XXXXXXX"],
         spin: { lines: 3, attack: 7 },
       },
@@ -391,10 +387,7 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "The double comes around piece 15 and the triple around piece 19, 11 lines in all. Attack before that, while it sends nothing.",
       "Keep sending. In 57 rounds below U rank, those who beat it had made 16 lines by the opponent's 35th piece, those who lost 10.",
     ],
-    sources: [
-      { title: "four.lol: DT Cannon", url: "https://four.lol/methods/dt-cannon" },
-      { title: "four.lol: New DT Cannon", url: "https://four.lol/openers/new-dt-cannon" },
-    ],
+    sources: [hardDrop("Double Triple Cannon Opener")],
   },
   {
     id: "mechanical-tsd",
@@ -427,6 +420,6 @@ export const OPENER_CARDS: readonly OpenerCard[] = [
       "The gaps rise by a row with every bag, the I pieces by two. Such a stack is tall and full of covered holes, so garbage under it is hard to dig out. Send yours early.",
       "It sends 4 or 5 lines a bag and has no spike. A T-spin double or a quad of your own in each bag keeps up with it.",
     ],
-    sources: [{ title: "Hard Drop: Mechanical TSD", url: "https://harddrop.com/wiki/Mechanical_TSD" }],
+    sources: [hardDrop("Mechanical TSD")],
   },
 ];

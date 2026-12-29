@@ -7,6 +7,7 @@ import { openerById, openerFor, supportedBags } from "../core/openers";
 import type { OpenerDef } from "../core/openers";
 import { bagSummary, buildOutcome, nextDueBag } from "../core/openerView";
 import { goalLabel, rowsToCells } from "../core/scenario";
+import { SCENARIO_MODULES } from "../core/scenarios";
 import { keyLabel, saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
 import { dueItems } from "../core/review";
@@ -18,6 +19,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { PiecePreview } from "./PiecePreview";
 import { readTraining, writeTraining } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
+import { SourceNote } from "./SourceNote";
 import { useCoach } from "./useCoach";
 import { useNow } from "./useNow";
 import { useTrainer } from "./useTrainer";
@@ -151,6 +153,7 @@ function BagPicker({
         </p>
       </div>
       <MiniBoard rows={active.guide.map((r) => r.replace(/G/g, "X"))} label={`${def.name} target shape`} className="mini-board guide-board" />
+      <SourceNote sources={[SCENARIO_MODULES[def.id].source]} />
       {def.mirror && (
         <label className="checkbox-row finesse-toggle">
           <input type="checkbox" checked={mirror} onChange={() => onMirror(!mirror)} />
@@ -257,6 +260,7 @@ function OpenerAttempt({
               <input type="checkbox" checked={showGuide} onChange={() => onShowGuide(!showGuide)} />
               <span>Show the shape on the board</span>
             </label>
+            <SourceNote sources={[SCENARIO_MODULES[def.id].source]} />
             <p className="key-help">
               Hold <kbd>{keyLabel(b.hold)}</kbd> · Restart <kbd>{keyLabel(b.restart)}</kbd> ·{" "}
               {building || !run.built

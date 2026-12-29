@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { TSpinDrill, type DrillStep } from "../core/tSpinDrill";
+import { SCENARIO_MODULES } from "../core/scenarios";
+import { BASIC_T_SPIN_SOURCE, TSpinDrill, type DrillStep } from "../core/tSpinDrill";
 import { keyLabel, type Settings } from "../core/settings";
 import { PiecePreview } from "./PiecePreview";
 import { BoardCanvas } from "./BoardCanvas";
 import { initialSettings, useTrainer } from "./useTrainer";
 import { SettingsDialog } from "./SettingsDialog";
+import { SourceNote } from "./SourceNote";
 import { ModuleHeader } from "./ModuleHeader";
 
 const STEPS = [
@@ -16,12 +18,14 @@ const STEPS = [
 
 export function TSpinDrillScreen({
   settings,
+  firstStep = 1,
   onHome,
 }: {
   settings?: Settings;
+  firstStep?: DrillStep;
   onHome: (settings?: Settings) => void;
 }) {
-  const [step, setStep] = useState<DrillStep>(1);
+  const [step, setStep] = useState<DrillStep>(firstStep);
   const [currentSettings, setCurrentSettings] = useState(settings);
   return (
     <div className="app-shell">
@@ -128,10 +132,13 @@ function DrillAttempt({
           </p>
         )}
         {step <= 2 ? (
-          <p>
-            Hold and undo are disabled for this one-piece attempt. Retry with{" "}
-            <kbd>{keyLabel(settings.bindings.restart)}</kbd>.
-          </p>
+          <>
+            <p>
+              Hold and undo are disabled for this one-piece attempt. Retry with{" "}
+              <kbd>{keyLabel(settings.bindings.restart)}</kbd>.
+            </p>
+            <SourceNote sources={[BASIC_T_SPIN_SOURCE]} />
+          </>
         ) : (
           <>
             <p>
@@ -255,10 +262,13 @@ function TKIExample() {
     I: "#36c9d2", J: "#5573e8", L: "#ed9a38", O: "#e7cb42", S: "#68c778", Z: "#dc5b62",
   };
   return (
-    <svg className="tki-example" viewBox="0 0 200 80" role="img" aria-label="TKI example board, four rows shown from top to bottom">
-      {rows.flatMap((row, y) => [...row].flatMap((cell, x) => cell === "." ? [] : [
-        <rect key={`${x}-${y}`} x={x * 20 + 1} y={y * 20 + 1} width="18" height="18" rx="2" fill={colors[cell]} />,
-      ]))}
-    </svg>
+    <>
+      <svg className="tki-example" viewBox="0 0 200 80" role="img" aria-label="TKI example board, four rows shown from top to bottom">
+        {rows.flatMap((row, y) => [...row].flatMap((cell, x) => cell === "." ? [] : [
+          <rect key={`${x}-${y}`} x={x * 20 + 1} y={y * 20 + 1} width="18" height="18" rx="2" fill={colors[cell]} />,
+        ]))}
+      </svg>
+      <SourceNote sources={[SCENARIO_MODULES["tki-opener"].source]} />
+    </>
   );
 }

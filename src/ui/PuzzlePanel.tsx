@@ -3,6 +3,7 @@ import { goalLabel } from "../core/puzzle";
 import type { GoalProgress, PuzzleDef } from "../core/puzzle";
 import { keyLabel } from "../core/settings";
 import type { Settings } from "../core/settings";
+import { SourceNote } from "./SourceNote";
 
 // Left column: what to do, how far along you are, and the hint.
 export function PuzzlePanel({
@@ -68,6 +69,7 @@ export function PuzzlePanel({
         Pause <kbd>{keyLabel(b.pause)}</kbd>
       </p>
       {def.credit && <p className="puzzle-origin">{def.credit}</p>}
+      {def.from && <SourceNote sources={[def.from]} />}
     </section>
   );
 }

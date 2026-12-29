@@ -13,7 +13,7 @@ The app is a staged curriculum of scored drills, built on the plan in [reports/C
 - **Side track: openers.** TKI, DT Cannon, T-spin triple entry and the perfect clear opener are optional and matter less than midgame play. The PCO is low priority because all clears send 5 lines in Season 2. Openers to expect shows the eleven openers you are most likely to face, from SDPC C-Spin and the perfect clear opener to DT Cannon: how often they come at your rank, what they look like on the other board and when each attack comes. Each has a drill against real rounds that start with it. When you open a match replay, the review names the opener your opponent used in each round, counts your rounds against each, and leads to the drills for those you lose to.
 - **Reference.** The T-spin kick puzzles and finesse fundamentals are unscored warm-ups.
 
-Curriculum sources are in [docs/LEARNING_RESEARCH.md](docs/LEARNING_RESEARCH.md).
+Curriculum sources are in [docs/LEARNING_RESEARCH.md](docs/LEARNING_RESEARCH.md). Where the boards come from, and the licence of those from the Hard Drop wiki, is in [docs/SOURCES.md](docs/SOURCES.md).
 
 ## Run
 

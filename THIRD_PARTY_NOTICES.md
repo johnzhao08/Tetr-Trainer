@@ -27,3 +27,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Hard Drop wiki
+
+Many boards in `src/core` are copied or adapted from diagrams of the Hard Drop wiki, https://harddrop.com/wiki/, under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/. The pages, and what was changed, are listed in [docs/SOURCES.md](docs/SOURCES.md).

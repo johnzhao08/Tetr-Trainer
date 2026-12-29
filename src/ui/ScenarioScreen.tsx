@@ -7,6 +7,7 @@ import { ModuleHeader } from "./ModuleHeader";
 import { MiniBoard } from "./MiniBoard";
 import { PiecePreview } from "./PiecePreview";
 import { SettingsDialog } from "./SettingsDialog";
+import { SourceNote } from "./SourceNote";
 import { useTrainer } from "./useTrainer";
 
 // Shared screen for opener, line-clear, and spin drills described as data.
@@ -110,6 +111,7 @@ function ScenarioAttempt({
           {notes.map((note) => (
             <p key={note}>{note}</p>
           ))}
+          <SourceNote sources={[module.source]} />
           {scenario.guide && (
             <>
               <MiniBoard rows={scenario.guide} label={`${title} target shape`} className="mini-board guide-board" />

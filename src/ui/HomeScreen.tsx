@@ -26,6 +26,7 @@ import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
 import { SkillsPanel } from "./SkillsPanel";
+import { WikiNote } from "./SourceNote";
 import { MatchSpeed } from "./SpeedSection";
 import { StageList } from "./StageList";
 import { TrendsSection } from "./TrendsSection";
@@ -152,7 +153,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="techniques"
                   title="Techniques"
-                  blurb="What strong players do, shape by shape, with numbers from real matches and boards to play. Most boards are from the Hard Drop wiki (CC BY-SA 4.0), named on each page."
+                  blurb="What strong players do, shape by shape, with numbers from real matches and boards to play."
                   modules={TECHNIQUES}
                   onOpen={onOpen}
                 />
@@ -170,6 +171,7 @@ export function HomeScreen({
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />
+                <WikiNote />
                 <details className="more-drills">
                   <summary><h2>More drills</h2></summary>
                   <StageList
@@ -240,6 +242,7 @@ function PuzzleGroups({ onPuzzle }: { onPuzzle: (id: string) => void }) {
           </div>
         </div>
       ))}
+      <WikiNote />
     </section>
   );
 }

@@ -5,47 +5,53 @@ import { OPENER_CARDS } from "./openerCards";
 import { SWAP } from "./position";
 import type { ReplayTurn } from "./replayTurns";
 
-/** Other first bags of the same openers, copied from diagrams that are numbered from 0 as they come on the page. */
+/**
+ * Other first bags of the same openers, copied from diagrams that are numbered from 0 as they come on the page.
+ * A few that no page of the wiki draws are from real TETRA LEAGUE matches.
+ */
 const OTHERS: Record<string, readonly (readonly string[])[]> = {
   "sdpc-c-spin": [
     // harddrop.com/wiki/Stickfin, diagram 3.
     ["........T.", "J......TTI", "JJJ....STI", "OOLLLZZSSI", "OOL...ZZSI"],
   ],
   pco: [
-    // four.lol/perfect-clears/opener, diagram 0.
+    // harddrop.com/wiki/Perfect_Clear_Opener, diagram 1.
     ["LLL.....SS", "LOO....SST", "JOO...ZZTT", "JJJ....ZZT"],
   ],
   tki: [
-    // four.lol/openers/tki, diagrams 8 to 12.
+    // harddrop.com/wiki/TKI_3_Opening, diagram 6.
     [".........J", ".........J", "L..ZZ.S.JJ", "LTTTZZSSOO", "LLTIIIISOO"],
+    // harddrop.com/wiki/Ajanba_TSD, diagram 1.
     ["S.........", "SS..ZZ.LLL", "JSTTTZZLOO", "JJJTIIIIOO"],
+    // harddrop.com/wiki/TKI_3_Opening, diagram 179.
     ["...S......", "L..SSOOZZ.", "LTTTSOOJZZ", "LLTIIIIJJJ"],
+    // harddrop.com/wiki/T-Spin_Triple_Setups, diagram 143.
     [".....S....", "L..ZZSS.OO", "LTTTZZSJOO", "LLTIIIIJJJ"],
+    // harddrop.com/wiki/Glitter_Brooch, diagram 92.
     [".....S....", "L....SS...", "LZZTTTSJJJ", "LLZZTIIIIJ"],
-    // The same page, diagram 1, second picture.
+    // harddrop.com/wiki/TKI_3_Opening, diagram 162.
     ["L..ZZ.S...", "LTTTZZSSOO", "LLTIIIISOO"],
     // harddrop.com/wiki/Reliable_TSD, diagram 0. The T goes in where it is open.
     ["S.........", "SS...Z....", "LS..ZZ....", "L...ZJJJOO", "LL.IIIIJOO"],
-    // Eyevy's Comprehensive Opener Database, "[1st Bag TSD]-related", diagram 0, fourth picture.
+    // A real match: 1 of the starts counted in openerCards.ts, S rank, December 2026.
     ["I..OO.....", "IL.OO....J", "ILZZ...SSJ", "ILLZZ.SSJJ"],
   ],
   gamushiro: [
-    // four.lol/openers/gamushiro, diagram 8.
+    // Real matches: 4 of those starts, X+ rank, December 2026.
     [".....L....", ".....L....", "S....LLI..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
     // harddrop.com/wiki/Gamushiro_Stacking, diagram 8.
     ["S......I..", "SS....TI..", "JS.ZZTTIOO", "JJJ.ZZTIOO"],
   ],
   mko: [
-    // four.lol/openers/mko, diagrams 1 and 14.
+    // Real matches: 13 of those starts, SS, X and X+ rank, December 2026.
     ["S.....ZI..", "SS...ZZI..", "JS...ZLIOO", "JJJ.LLLIOO"],
-    ["..T.......", "STT...Z..I", "SST..ZZ..I", "JS...ZLOOI", "JJJ.LLLOOI"],
   ],
   "honey-cup": [
-    // Eyevy's Comprehensive Opener Database, "Honey Cup", diagram 6.
+    // Real matches: 50 of those starts, S, SS and X+ rank, December 2026.
     [".SS.......", "SSL....T..", "LLL.ZZTTOO", "IIII.ZZTOO"],
   ],
   "dt-cannon": [
-    // four.lol/methods/dt-cannon, diagram 7.
+    // Real matches: 2 of those starts, B and S rank, December 2026.
     ["....J.....", "....J.....", "...JJ....I", "....Z.SLLI", "OO.ZZTSSLI", "OO.ZTTTSLI"],
   ],
 };

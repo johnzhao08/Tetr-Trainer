@@ -13,6 +13,7 @@ import type { Position } from "./position";
 import type { SessionRecord } from "./progress";
 import type { PuzzleReview } from "./puzzleSchedule";
 import type { Action, Settings } from "./settings";
+import type { BoardSource } from "./sources";
 import { isAsGood } from "./verdict";
 import type { Mark } from "./verdict";
 
@@ -75,6 +76,8 @@ export type PuzzleDef = {
   allowHold?: boolean;
   /** Where the position came from, shown to the player. */
   credit?: string;
+  /** The page a built-in board is copied from, named under the goals. */
+  from?: BoardSource;
   /** Harvested from the player's own drill runs, not a built-in puzzle. */
   source?: "session";
   /** One of those that the player has solved. */
