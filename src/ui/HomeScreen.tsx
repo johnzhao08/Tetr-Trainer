@@ -152,7 +152,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="techniques"
                   title="Techniques"
-                  blurb="What strong players do, shape by shape, with numbers from real matches and boards to play."
+                  blurb="What strong players do, shape by shape, with numbers from real matches and boards to play. Most boards are from the Hard Drop wiki (CC BY-SA 4.0), named on each page."
                   modules={TECHNIQUES}
                   onOpen={onOpen}
                 />

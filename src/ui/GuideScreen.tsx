@@ -118,6 +118,7 @@ export function GuideScreen({ guide, settings: initial, onHome, onStart }: Modul
             setTried(null);
           }}
           back="Guide"
+          hud={<SourceNote sources={[examples[at].source]} />}
           onFinish={noHistory}
         />
       </div>
