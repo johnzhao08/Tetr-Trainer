@@ -113,6 +113,19 @@ describe("the examples of every guide", () => {
       "next-roof": "Full T-spin Double, then Full T-spin Double",
       "roof-below": "Full T-spin Double, then Full T-spin Double",
     });
+    expect(told("clean-up")).toEqual({
+      "l-under": "L-spin mini Double",
+      "t-under": "T-spin mini Single",
+      "quad-after": "I Quad clear",
+      "turn-under": "I Quad clear",
+      "row-above": "J Single clear",
+      "build-round": "I Triple clear",
+      "two-spins": "J-spin mini Double, then Z-spin mini Double",
+      "one-block": "L-spin mini Double, then T-spin mini Single",
+      "into-slot": "Full T-spin Double",
+      restart: "Z Double clear, then Full T-spin Single",
+      "one-for-two": "J Double clear",
+    });
   });
 });
 

@@ -30,6 +30,8 @@ export type GuideExample = {
   steps: readonly GuideStep[];
   /** What to see in the board that is left. */
   end: string;
+  /** The Back-to-Back chain running at the start, where the text counts on one. None when left out. */
+  b2b?: number;
   /** What playing it asks for, when that is not the clears as they are drawn. */
   goal?: Goal;
 };
@@ -123,7 +125,7 @@ function goalOf({ piece, spin, lines }: GuideMove): Goal {
 
 /** The example as a puzzle: the same pieces in the same order, and any way to the same clears. */
 export function examplePuzzle(example: GuideExample): PuzzleDef {
-  const { id, title, steps, end } = example;
+  const { id, title, steps, end, b2b } = example;
   const played = playExample(example);
   const goals = played.map(({ moves }) => goalOf(moves[moves.length - 1]));
   const [first] = played[0].moves;
@@ -133,9 +135,10 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     title,
     themes: [],
     prompt: title,
+    ...(b2b !== undefined && { note: `A Back-to-Back chain of ${b2b} is running at the start.` }),
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: start(steps[0]), queue },
+    position: { rows: start(steps[0]), queue, ...(b2b !== undefined && { b2b }) },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],
