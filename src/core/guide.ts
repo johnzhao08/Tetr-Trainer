@@ -3,6 +3,7 @@
 import { cells, lock } from "./board";
 import type { Board, Piece, Tetromino } from "./board";
 import type { Spin } from "./attack";
+import { keysIn, keysText, shiftText } from "./keysIn";
 import { boardFromRows, rowsToCells } from "./position";
 import type { Goal, PuzzleDef } from "./puzzle";
 import type { Start } from "./skills";
@@ -62,6 +63,8 @@ export type Guide = {
   basics: { title: string; points: readonly (readonly [name: string, text: string])[] };
   table?: GuideTable;
   cards: readonly GuideCard[];
+  /** Draws each piece that spins once more, right before its last turn. */
+  turns?: true;
 };
 
 export type GuideMove = { piece: Piece; spin: Spin; lines: number };
@@ -137,6 +140,25 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     pieceLimit: queue.length,
     guide: [first.piece],
   };
+}
+
+/** For each step whose last piece spins in: its keys, and where it stands before the last turn. */
+export function turnPictures(example: GuideExample): ({ rows: string[]; keys: string; shift: string } | null)[] {
+  let board = boardFromRows(before(example.steps[0]));
+  return playExample(example).map(({ moves }, i) => {
+    const { piece, spin } = moves[moves.length - 1];
+    for (const { piece: placed } of moves.slice(0, -1)) board = lock(board, placed).board;
+    const found = spin && keysIn(board, piece);
+    board = lock(board, piece).board;
+    if (!found) return null;
+    const { rows } = example.steps[i];
+    const at = cells(found.before);
+    const height = Math.max(rows.length, ...at.map(([, y]) => y + 1));
+    const drawn = [...Array<string>(height - rows.length).fill(".".repeat(10)), ...rows.map((row) => row.replaceAll("*", "."))]
+      .map((row) => [...row]);
+    for (const [x, y] of at) drawn[height - 1 - y][x] = piece.type;
+    return { rows: drawn.map((row) => row.join("")), keys: keysText(found.keys), shift: shiftText(found.shift) };
+  });
 }
 
 /** A step in words, for who cannot see the board. */
