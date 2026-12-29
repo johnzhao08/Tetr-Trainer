@@ -1,7 +1,8 @@
 import { COLORS } from "./BoardCanvas";
 
 // A small static board drawn from top-down text rows. Letters are piece
-// colours, X is garbage, "*" is an outlined target cell, "." is empty.
+// colours, X is garbage, "*" is an outlined target cell, "." is empty. Small
+// letters are pale: blocks that were there before the pieces to look at.
 export function MiniBoard({
   rows,
   label,
@@ -41,8 +42,8 @@ export function MiniBoard({
           if (cell === "*")
             return [<rect key={key} {...common} className="mini-target" />];
           // G marks "fill freely" cells in opener guides.
-          const color = COLORS[(cell === "G" ? "X" : cell) as keyof typeof COLORS];
-          return color ? [<rect key={key} {...common} fill={color} />] : [];
+          const color = COLORS[(cell === "G" ? "X" : cell.toUpperCase()) as keyof typeof COLORS];
+          return color ? [<rect key={key} {...common} fill={color} opacity={cell === cell.toUpperCase() ? undefined : 0.45} />] : [];
         }),
       )}
     </svg>
