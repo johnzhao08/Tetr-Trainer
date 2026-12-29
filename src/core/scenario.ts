@@ -1,4 +1,4 @@
-import { collides, spawn, type Tetromino } from "./board";
+import { collides, serialize, spawn, type Tetromino } from "./board";
 import { GarbageSource, hasGarbage, type GarbageSpec } from "./garbage";
 import { Game } from "./game";
 import { boardFromRows, rowsToCells } from "./position";
@@ -12,7 +12,9 @@ export type Goal =
   | { kind: "clear"; lines: 1 | 2 | 3 | 4 }
   | { kind: "allClear" }
   /** Clear this many garbage lines in total (not in one lock). */
-  | { kind: "dig"; lines: number };
+  | { kind: "dig"; lines: number }
+  /** The board is the guide, less the rows that are full by then. */
+  | { kind: "shape" };
 
 export type Scenario = {
   /** Starting board as top-down rows; letters are pieces, X is garbage. */
@@ -22,7 +24,7 @@ export type Scenario = {
   /**
    * Shape to build, as top-down rows from the floor up: piece letters are
    * where that piece goes, G is "fill freely", * is the T-spin slot.
-   * It is advice; success only depends on the goals.
+   * It is advice unless a goal asks for the shape.
    */
   guide?: readonly string[];
   goals: readonly Goal[];
@@ -36,6 +38,7 @@ export type Scenario = {
 
 export function goalLabel(goal: Goal): string {
   if (goal.kind === "allClear") return "Perfect clear";
+  if (goal.kind === "shape") return "Build the shape";
   if (goal.kind === "dig") return `Clear ${goal.lines} garbage lines`;
   const name = ["", "Single", "Double", "Triple", "Quad"][goal.lines];
   return goal.kind === "tspin" ? `T-spin ${name}` : name;
@@ -122,6 +125,8 @@ export class ScenarioDrill extends Game {
         ? allClear
         : goal.kind === "dig"
           ? this.garbageCleared >= goal.lines
+          : goal.kind === "shape"
+          ? this.isGuide()
           : goal.kind === "tspin"
           ? fresh && event.spin === "full" && cleared === goal.lines
           : cleared === goal.lines;
@@ -129,6 +134,11 @@ export class ScenarioDrill extends Game {
     const limit = this.scenario.pieceLimit;
     if (!this.done && limit !== undefined && this.state.pieces >= limit)
       this.failure = "outOfPieces";
+  }
+
+  private isGuide() {
+    const rows = this.scenario.guide!.filter((row) => /[.*]/.test(row)).map((row) => row.replaceAll("*", "."));
+    return serialize(this.state.board) === serialize(boardFromRows(rows));
   }
 
   override undo() {

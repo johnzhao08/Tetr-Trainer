@@ -9,6 +9,7 @@ import { GuideScreen } from "./GuideScreen";
 import { OPENERS } from "../core/openers";
 import { SCENARIO_MODULES } from "../core/scenarios";
 import { OpenerCardsScreen } from "./OpenerCardsScreen";
+import { OpenerChoiceScreen } from "./OpenerChoiceScreen";
 import { OpenerScreen } from "./OpenerScreen";
 import { ScenarioScreen } from "./ScenarioScreen";
 import { TSpinDrillScreen } from "./TSpinDrillScreen";
@@ -40,6 +41,7 @@ export const READY_SCREENS: Record<
   "das-charge": (props) => <ChargeScreen {...props} />,
   donations: (props) => <DonationsScreen {...props} />,
   "opener-cards": (props) => <OpenerCardsScreen {...props} />,
+  "opener-choice": (props) => <OpenerChoiceScreen {...props} />,
   ...Object.fromEntries(
     GUIDES.map((guide) => [guide.id, (props: ModuleScreenProps) => <GuideScreen guide={guide} {...props} />]),
   ),

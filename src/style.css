@@ -1871,6 +1871,18 @@ time {
 .cover-quiz .decision-board { align-items: flex-start; gap: clamp(10px, 3vw, 20px); }
 .cover-quiz .decision-grid { flex: 0 1 220px; min-width: 0; }
 
+/* Choose your opener */
+.first-bag { display: grid; grid-template-columns: repeat(7, minmax(0, 60px)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.first-bag li { padding: 6px 4px; border: 1px solid var(--border); border-radius: 6px; text-align: center; }
+.first-bag li:first-child { border-color: var(--accent); }
+.first-bag li:last-child { border-style: dashed; }
+.first-bag .section-label { display: block; padding-bottom: 6px; }
+.opener-choice .decision-button.right { border-color: var(--accent); opacity: 1; }
+.opener-choice .decision-result h4 { margin: 8px 0 0; font-size: 14px; }
+.opener-choice .opener-steps { margin: 0; align-items: start; }
+.opener-choice .board-actions { justify-content: flex-start; }
+.opener-order { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0; padding-left: 18px; }
+
 /* Openers to expect */
 .opener-card p, .opener-card :is(ul, ol) { max-width: 680px; font-size: 14px; line-height: 1.6; }
 .opener-card :is(ul, ol) { margin: 0; padding-left: 18px; }

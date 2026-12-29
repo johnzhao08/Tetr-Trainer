@@ -394,7 +394,7 @@ it("keeps spin results apart from the drill history cap", () => {
     id: `${drillId}-${i}`, drillId, endedAt: i, durationMs: 1, completed: true, metrics: { score: 1 },
   });
   const drills = Array.from({ length: MAX_TOTAL }, (_, i) => session(`drill-${i % 15}`, i));
-  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 18}`, 1000 + i));
+  const spins = Array.from({ length: MAX_SPIN + 5 }, (_, i) => session(`spin:t${i % 19}`, 1000 + i));
   const saved = importProgress(exportProgress({ version: 1, sessions: [...drills, ...spins] }))!;
   const count = (spin: boolean) =>
     saved.sessions.filter((s) => s.drillId.startsWith("spin:") === spin).length;
