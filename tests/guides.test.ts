@@ -71,6 +71,15 @@ describe("the examples of every guide", () => {
       "mini-quad": "T-spin mini Single, then I Quad clear",
       "covered-row": "T-spin mini Single, then Full T-spin Double",
     });
+    expect(told("two-t-spins")).toEqual({
+      "one-roof": "Full T-spin Double, then Full T-spin Double",
+      "from-flat": "Full T-spin Double, then Full T-spin Double",
+      uncut: "Full T-spin Double, then Full T-spin Double",
+      cave: "Full T-spin Double, then Full T-spin Double",
+      three: "Full T-spin Double, then Full T-spin Double, then Full T-spin Double",
+      donation: "Full T-spin Double",
+      train: "Full T-spin Double, then Full T-spin Double",
+    });
     expect(told("all-spins")).toEqual({
       hook: "S-spin mini Double",
       passage: "Z-spin mini Single, then Full T-spin Double",

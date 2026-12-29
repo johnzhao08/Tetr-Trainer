@@ -69,6 +69,7 @@ export function SpinMenu({
         {grid(TIERS.filter((t) => !isDonation(t)))}
         <div className="data-actions">
           <button className="button" onClick={() => onGuide("t-singles")}>T-spin singles and minis, and when to take one</button>
+          <button className="button" onClick={() => onGuide("two-t-spins")}>Two T-spins from one build</button>
           <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
         </div>
       </section>
