@@ -95,7 +95,7 @@ export const REFERENCE: readonly ModuleInfo[] = [
   {
     id: "das-charge",
     title: "Keep DAS charged",
-    summary: "Warm-up: leave the direction key down, so the next piece is at the wall the moment it comes.",
+    summary: "Warm-up: leave the direction key down, so the next piece need not wait for DAS again.",
     skills: ["Finesse", "Speed"],
     preview: ["L.........", "L.........", "LL........", "..........", "*.........", "***......."],
   },

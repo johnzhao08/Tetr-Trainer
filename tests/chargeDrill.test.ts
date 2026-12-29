@@ -157,6 +157,55 @@ describe("a run", () => {
     expect(slow.passed).toBe(false);
     expect(slow.record("b", 6).metrics.accuracy).toBe(0);
   });
+  it("cannot be undone, not even with the key for it", () => {
+    const d = new ChargeDrill(3, settings());
+    for (let i = 0; i < 4; i++) play(d, true);
+    const { targets, results } = d;
+    const [active, queue, ms] = [d.state.active, [...d.state.queue], d.elapsedMs];
+    d.undo();
+    expect([d.state.active, d.state.queue, d.elapsedMs]).toEqual([active, queue, ms]);
+    expect([d.targets, d.results]).toEqual([targets, results]);
+    while (!d.done) play(d, true);
+    d.undo();
+    expect([d.state.active, d.results.length]).toEqual([null, CHARGE_PIECES]);
+  });
+  it("asks for no single step when a tap already goes to the wall", () => {
+    const instant = settings({ das: 0, arr: 0 });
+    for (let seed = 1; seed < 20; seed++) {
+      const d = new ChargeDrill(seed, instant);
+      while (!d.done) {
+        expect(d.targets.some((t) => t.step)).toBe(false);
+        play(d, true);
+      }
+      expect(d.missed).toBe(0);
+    }
+    // The same when the settings change in the middle of a run with a step in sight.
+    const d = new ChargeDrill(2, settings());
+    while (!d.targets.some((t) => t.step)) play(d, true);
+    d.configure(instant);
+    while (!d.done) play(d, true);
+    expect(d.missed).toBe(0);
+  });
+  it("forgets a key that was down at a pause", () => {
+    const d = new ChargeDrill(3, settings());
+    while (d.targets[0].side !== d.targets[1].side || d.targets[1].step) play(d, true);
+    d.keyDown(d.targets[0].side);
+    d.tick(120);
+    d.pause();
+    d.clearInput();
+    d.resume();
+    tap(d, "hardDrop");
+    tap(d, "hardDrop");
+    expect(d.results.at(-1)).toMatchObject({ chance: true, kept: false });
+  });
+  it("shows no piece behind the last one", () => {
+    const d = new ChargeDrill(3, settings());
+    while (!d.done) {
+      expect(d.targets.length).toBe(Math.min(4, CHARGE_PIECES - d.results.length));
+      play(d, true);
+    }
+    expect(d.targets).toEqual([]);
+  });
   it("lands on the drawn cells", () => {
     const d = new ChargeDrill(5, settings());
     const { landing } = d.targets[0];

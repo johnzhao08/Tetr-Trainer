@@ -27,10 +27,11 @@ function said({ correct, chance, kept, ms }: ChargeResult): string {
 function summary(drill: ChargeDrill): string {
   const { kept, chances, missed, keptMs, freshMs, passed } = drill;
   const times = [
-    keptMs !== null && `${keptMs} ms a piece with the key down`,
+    keptMs !== null && `${keptMs} ms with the key down`,
     freshMs !== null && `${freshMs} ms without`,
   ].filter(Boolean).join(", ");
-  return `${passed ? "Goal reached" : "Not there yet"}: kept ${kept} of ${chances} chances, ${missed} beside the outline. ${times}.`;
+  return `${passed ? "Goal reached" : "Not there yet"}: kept ${kept} of ${chances} chances, ${missed} beside the outline.` +
+    (times && ` Middle time to the drop: ${times}.`);
 }
 
 /** Pieces to the walls in a row, to practise leaving the direction key down. */
@@ -71,11 +72,12 @@ export function ChargeScreen({ settings: initial, onHome }: ModuleScreenProps) {
           <h2 id="charge-goal">Leave the direction key down when the next piece goes the same way.</h2>
           <p>
             A held key waits {settings.das} ms (your DAS) before it takes the piece to the wall. Do not let go
-            between two pieces, and the second one is at the wall the moment it comes.
+            between two pieces: the time already waited still counts, so the second one starts for the wall
+            sooner, or at once.
           </p>
           <ul>
             <li>Wall, then the same wall: hold <kbd>{keyLabel(left)}</kbd> or <kbd>{keyLabel(right)}</kbd> through the <kbd>{keyLabel(drop)}</kbd>.</li>
-            <li>Step, then the wall behind it: press for the step, drop at once and stay on the key.</li>
+            <li>Step, then the wall behind it: press for the step, drop at once and stay on the key. The wait goes on meanwhile.</li>
             <li>The side changes, or a step comes next: let go in time.</li>
           </ul>
           <p>{GOAL} The words under the next pieces say where each one goes.</p>

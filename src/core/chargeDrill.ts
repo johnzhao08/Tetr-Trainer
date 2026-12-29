@@ -91,6 +91,7 @@ export class ChargeDrill extends Game {
   override get canUndo() {
     return false;
   }
+  override undo() {}
 
   override restart(seed: number) {
     super.restart(seed);
@@ -117,16 +118,30 @@ export class ChargeDrill extends Game {
     else this.plan.push(wall);
   }
 
-  /** Targets for the piece in play and the ones that can be seen. */
+  /** With less than a frame of delay a tap already goes further, so nobody could make a single step. */
+  private get canStep() {
+    return this.settings.das + this.settings.arr >= 17;
+  }
+  private aim(type: Tetromino, side: Side, wanted: boolean): ChargeTarget {
+    const step = wanted && this.canStep;
+    const options = targetsOf(type, side, step);
+    return { side, step, landing: options[Math.floor(nextRandom(this.dice) * options.length)] };
+  }
+
+  /** Targets for the piece in play and the ones that can be seen, up to the last of the run. */
   private look() {
     const { active, queue } = this.state;
-    const types = active ? [active.type, ...queue] : [];
+    const types = active ? [active.type, ...queue].slice(0, CHARGE_PIECES - this.results.length) : [];
     while (this.targets.length <= PREVIEWS && this.targets.length < types.length) {
       if (!this.plan.length) this.planMore();
-      const next = this.plan.shift()!;
-      const options = targetsOf(types[this.targets.length], next.side, next.step);
-      this.targets.push({ ...next, landing: options[Math.floor(nextRandom(this.dice) * options.length)] });
+      const { side, step } = this.plan.shift()!;
+      this.targets.push(this.aim(types[this.targets.length], side, step));
     }
+  }
+
+  override configure(settings: Settings) {
+    super.configure(settings);
+    if (!this.canStep) this.targets = this.targets.map((t) => (t.step ? this.aim(t.landing.type, t.side, false) : t));
   }
 
   override keyDown(action: Action) {
@@ -152,7 +167,7 @@ export class ChargeDrill extends Game {
     this.targets.shift();
     this.look();
     this.cameAt = this.elapsedMs;
-    this.keyWasDown = this.down.has(this.targets[0].side);
+    this.keyWasDown = !this.done && this.down.has(this.targets[0].side);
     if (this.done) {
       this.pause();
       this.state.active = null;
