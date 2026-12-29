@@ -13,6 +13,8 @@ import { findPlacements, findSpins } from "./spins";
 /**
  * A few pieces, up to the one worth looking at. In `rows`, top row first, "X"
  * was there before, a letter is a piece of this step and "*" is the last one.
+ * Where it matters what is garbage, a small letter is a block of the player's
+ * own that was there before, and "X" is garbage.
  */
 export type GuideStep = {
   rows: readonly string[];
@@ -74,8 +76,11 @@ const trim = (rows: string[]) => {
 };
 const toRows = (board: Board) => trim(board.map((row) => row.map((c) => (c ? "X" : ".")).join("")).reverse());
 
-/** The board before the first piece of a step. */
-export const before = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[^X.]/g, ".")));
+/** The board before the first piece of a step, with the player's own blocks as capitals. */
+const start = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[A-WYZ*]/g, ".").toUpperCase()));
+
+/** The same board as it is compared: every block is an "X". */
+export const before = (step: GuideStep) => start(step).map((row) => row.replace(/[A-Z]/g, "X"));
 
 export const guideExamples = (guide: Guide) => guide.cards.flatMap((card) => card.examples);
 
@@ -130,7 +135,7 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     prompt: title,
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: before(steps[0]), queue },
+    position: { rows: start(steps[0]), queue },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],
