@@ -41,6 +41,7 @@ export const TIERS: readonly Tier[] = [
   tier("single", "T-spin singles", "One line with a full T-spin, where no double is in reach.", (p) => p.kind === "single"),
   tier("mini", "T-spin minis", "Keep the chain with a T and one line, where no slot is near.", (p) => p.kind === "mini"),
   tier("kicks", "Kicks", "You see where the piece goes. Find the keys that turn it in under the roof.", (p) => p.kind === "kick"),
+  tier("two-doubles", "Two doubles in a row", "Two Ts are in sight. Make a T-spin double with each.", (p) => p.kind === "twoDoubles"),
 ];
 
 export const isDonation = (t: Tier) => t.puzzles[0].kind === "donation";

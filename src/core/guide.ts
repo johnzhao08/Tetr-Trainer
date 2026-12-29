@@ -13,6 +13,8 @@ import { findPlacements, findSpins } from "./spins";
 /**
  * A few pieces, up to the one worth looking at. In `rows`, top row first, "X"
  * was there before, a letter is a piece of this step and "*" is the last one.
+ * Where it matters what is garbage, a small letter is a block of the player's
+ * own that was there before, and "X" is garbage.
  */
 export type GuideStep = {
   rows: readonly string[];
@@ -28,6 +30,8 @@ export type GuideExample = {
   steps: readonly GuideStep[];
   /** What to see in the board that is left. */
   end: string;
+  /** The Back-to-Back chain running at the start, where the text counts on one. None when left out. */
+  b2b?: number;
   /** What playing it asks for, when that is not the clears as they are drawn. */
   goal?: Goal;
 };
@@ -74,8 +78,11 @@ const trim = (rows: string[]) => {
 };
 const toRows = (board: Board) => trim(board.map((row) => row.map((c) => (c ? "X" : ".")).join("")).reverse());
 
-/** The board before the first piece of a step. */
-export const before = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[^X.]/g, ".")));
+/** The board before the first piece of a step, with the player's own blocks as capitals. */
+const start = ({ rows }: GuideStep) => trim(rows.map((row) => row.replace(/[A-WYZ*]/g, ".").toUpperCase()));
+
+/** The same board as it is compared: every block is an "X". */
+export const before = (step: GuideStep) => start(step).map((row) => row.replace(/[A-Z]/g, "X"));
 
 export const guideExamples = (guide: Guide) => guide.cards.flatMap((card) => card.examples);
 
@@ -118,7 +125,7 @@ function goalOf({ piece, spin, lines }: GuideMove): Goal {
 
 /** The example as a puzzle: the same pieces in the same order, and any way to the same clears. */
 export function examplePuzzle(example: GuideExample): PuzzleDef {
-  const { id, title, steps, end } = example;
+  const { id, title, steps, end, b2b } = example;
   const played = playExample(example);
   const goals = played.map(({ moves }) => goalOf(moves[moves.length - 1]));
   const [first] = played[0].moves;
@@ -128,9 +135,10 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     title,
     themes: [],
     prompt: title,
+    ...(b2b !== undefined && { note: `A Back-to-Back chain of ${b2b} is running at the start.` }),
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
-    position: { rows: before(steps[0]), queue },
+    position: { rows: start(steps[0]), queue, ...(b2b !== undefined && { b2b }) },
     goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],

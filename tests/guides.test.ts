@@ -25,7 +25,8 @@ describe("the examples of every guide", () => {
   });
   it.each(cases)("%s: every piece gets where it is drawn, and each picture follows from the last", (_, example) => {
     for (const { rows, order } of example.steps) {
-      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZX*]{10}$/);
+      // Small letters are the player's own blocks from before.
+      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZXijlostz*]{10}$/);
       expect(rows.join("").match(/\*/g)).toHaveLength(4);
       // The last piece is drawn as the target, every other one with its own letter.
       const drawn = [...rows.join("")].filter((c) => /[A-WYZ]/.test(c)).sort().join("");
@@ -71,6 +72,15 @@ describe("the examples of every guide", () => {
       "mini-quad": "T-spin mini Single, then I Quad clear",
       "covered-row": "T-spin mini Single, then Full T-spin Double",
     });
+    expect(told("two-t-spins")).toEqual({
+      "one-roof": "Full T-spin Double, then Full T-spin Double",
+      "from-flat": "Full T-spin Double, then Full T-spin Double",
+      uncut: "Full T-spin Double, then Full T-spin Double",
+      cave: "Full T-spin Double, then Full T-spin Double",
+      three: "Full T-spin Double, then Full T-spin Double, then Full T-spin Double",
+      donation: "Full T-spin Double",
+      train: "Full T-spin Double, then Full T-spin Double",
+    });
     expect(told("all-spins")).toEqual({
       hook: "S-spin mini Double",
       passage: "Z-spin mini Single, then Full T-spin Double",
@@ -80,6 +90,41 @@ describe("the examples of every guide", () => {
       "j-den": "J-spin mini Double, then Full T-spin Double",
       standing: "S-spin mini Triple",
       flat: "I-spin mini Single",
+    });
+    expect(told("digging")).toEqual({
+      count: "I Quad clear",
+      run: "Clear 3 garbage lines",
+      flat: "Clear 2 garbage lines",
+      turn: "T Double clear",
+      ahead: "I Quad clear",
+      three: "Clear 3 garbage lines",
+      "open-well": "Full T-spin Double, then I Quad clear",
+      "fifth-row": "I Quad clear, then L-spin mini Double",
+    });
+    expect(told("stack-plan")).toEqual({
+      side: "I Quad clear",
+      middle: "I Quad clear",
+      tower: "I Quad clear",
+      foresight: "S Double clear, then J Double clear",
+      "lst-start": "Full T-spin Double",
+      "lst-loop": "Full T-spin Double, then Full T-spin Double",
+      filling: "Full T-spin Double",
+      skimming: "J Triple clear, then Full T-spin Double",
+      "next-roof": "Full T-spin Double, then Full T-spin Double",
+      "roof-below": "Full T-spin Double, then Full T-spin Double",
+    });
+    expect(told("clean-up")).toEqual({
+      "l-under": "L-spin mini Double",
+      "t-under": "T-spin mini Single",
+      "quad-after": "I Quad clear",
+      "turn-under": "I Quad clear",
+      "row-above": "J Single clear",
+      "build-round": "I Triple clear",
+      "two-spins": "J-spin mini Double, then Z-spin mini Double",
+      "one-block": "L-spin mini Double, then T-spin mini Single",
+      "into-slot": "Full T-spin Double",
+      restart: "Z Double clear, then Full T-spin Single",
+      "one-for-two": "J Double clear",
     });
   });
 });

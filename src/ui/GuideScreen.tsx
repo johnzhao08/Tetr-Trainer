@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { findDrill } from "../core/drillLookup";
 import { examplePuzzle, guideExamples, inWords, leftOver, turnPictures } from "../core/guide";
 import type { Guide, GuideCard, GuideExample } from "../core/guide";
 import { saveSettings } from "../core/settings";
@@ -101,11 +102,12 @@ function Basics({ guide: { basics, table } }: { guide: Guide }) {
 }
 
 /** One technique: what it is for, the shapes, and each example to play. */
-export function GuideScreen({ guide, settings: initial, onHome, onStart }: ModuleScreenProps & { guide: Guide }) {
+export function GuideScreen({ guide, settings: initial, onHome, onStart, from }: ModuleScreenProps & { guide: Guide }) {
   const [settings, setSettings] = useState(initial);
   const [dialog, setDialog] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
   const page = useRef<HTMLElement>(null);
+  const drill = from && findDrill(from)?.drill;
   const examples = useMemo(() => guideExamples(guide), [guide]);
   const at = examples.findIndex((e) => e.id === tried);
   const def = useMemo(() => (at < 0 ? null : examplePuzzle(examples[at])), [examples, at]);
@@ -149,6 +151,9 @@ export function GuideScreen({ guide, settings: initial, onHome, onStart }: Modul
                 {label}
               </button>
             ))}
+            {drill && (
+              <button className="button quiet" onClick={() => onStart({ kind: "drill", id: drill.id }, settings)}>Back to {drill.title}</button>
+            )}
           </div>
         </section>
         <Basics guide={guide} />
