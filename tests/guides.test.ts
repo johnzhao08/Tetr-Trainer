@@ -81,6 +81,18 @@ describe("the examples of every guide", () => {
       standing: "S-spin mini Triple",
       flat: "I-spin mini Single",
     });
+    expect(told("stack-plan")).toEqual({
+      side: "I Quad clear",
+      middle: "I Quad clear",
+      tower: "I Quad clear",
+      foresight: "S Double clear, then J Double clear",
+      "lst-start": "Full T-spin Double",
+      "lst-loop": "Full T-spin Double, then Full T-spin Double",
+      filling: "Full T-spin Double",
+      skimming: "J Triple clear, then Full T-spin Double",
+      "next-roof": "Full T-spin Double, then Full T-spin Double",
+      "roof-below": "Full T-spin Double, then Full T-spin Double",
+    });
   });
 });
 
