@@ -220,7 +220,7 @@ export function PuzzleRun({
                 board={state.board}
                 active={state.active}
                 paused={playing && state.status !== "playing"}
-                guide={hintShown && state.pieces === 0 ? guide : undefined}
+                guide={(hintShown || def.outline) && state.pieces === 0 ? guide : undefined}
               />
               {playing && state.status === "paused" && (
                 <div className="board-overlay">

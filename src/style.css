@@ -208,6 +208,7 @@ kbd {
 .next-piece {
   height: 62px;
 }
+.charge-next span { display: block; text-align: center; font-size: 12px; }
 .next-piece canvas {
   width: 100%;
 }
@@ -1108,6 +1109,7 @@ kbd {
 .drill-results h3 { font-size: 13px; margin: 16px 0 6px; }
 .drill-why { margin-top: 8px; max-width: 520px; }
 .plain-list { margin: 0; padding-left: 18px; }
+.plain-list + .button { margin-top: 10px; }
 .drill-best { margin: 16px 0; }
 .gate-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .gate-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
