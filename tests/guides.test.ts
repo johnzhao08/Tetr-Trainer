@@ -25,7 +25,8 @@ describe("the examples of every guide", () => {
   });
   it.each(cases)("%s: every piece gets where it is drawn, and each picture follows from the last", (_, example) => {
     for (const { rows, order } of example.steps) {
-      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZX*]{10}$/);
+      // Small letters are the player's own blocks from before.
+      for (const row of rows) expect(row).toMatch(/^[.IJLOSTZXijlostz*]{10}$/);
       expect(rows.join("").match(/\*/g)).toHaveLength(4);
       // The last piece is drawn as the target, every other one with its own letter.
       const drawn = [...rows.join("")].filter((c) => /[A-WYZ]/.test(c)).sort().join("");
@@ -80,6 +81,16 @@ describe("the examples of every guide", () => {
       "j-den": "J-spin mini Double, then Full T-spin Double",
       standing: "S-spin mini Triple",
       flat: "I-spin mini Single",
+    });
+    expect(told("digging")).toEqual({
+      count: "I Quad clear",
+      run: "Clear 3 garbage lines",
+      flat: "Clear 2 garbage lines",
+      turn: "T Double clear",
+      ahead: "I Quad clear",
+      three: "Clear 3 garbage lines",
+      "open-well": "Full T-spin Double, then I Quad clear",
+      "fifth-row": "I Quad clear, then L-spin mini Double",
     });
   });
 });

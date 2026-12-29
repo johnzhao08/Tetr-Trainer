@@ -57,6 +57,7 @@ describe("module catalog", () => {
   it("draws previews on a ten-column board", () => {
     for (const module of MODULES)
       for (const row of module.preview ?? [])
-        expect(row, module.id).toMatch(/^[.IJLOSTZX*]{10}$/);
+        // Small letters are the pale blocks of a guide.
+        expect(row, module.id).toMatch(/^[.IJLOSTZXijlostz*]{10}$/);
   });
 });
