@@ -228,20 +228,20 @@ export const DIGGING: Guide = {
           title: "How to spot it",
           items: [
             "The gap in your row is right beside the column of the hole.",
-            "The row above is open over both, so a piece can reach the gap and fill the row above too.",
+            "The row above is open over both, so one piece can fill both rows.",
           ],
         },
         {
           title: "Which piece",
           items: [
-            "The T turns the opening to either side.",
-            "The L does it when the hole is to the right of the gap, the J when it is to the left.",
+            "The T turns the opening to either side. It fits when the row above is open over the gap and the hole, and no further.",
+            "With one more cell open in the row above, on the far side of the hole, the L does it when the hole is to the right of the gap, the J when it is to the left.",
             "An I upright in the gap never covers the hole, but it takes only the rows that lack just this one cell.",
           ],
         },
         {
           title: "When to leave it",
-          items: ["The T has a T-spin ready somewhere else. Then take the L, the J or an I here."],
+          items: ["The T has a T-spin ready somewhere else. Then take an I here, or the L or J if it fits."],
         },
       ],
     },

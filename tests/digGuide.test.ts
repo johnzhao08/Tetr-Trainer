@@ -5,7 +5,9 @@ import { ATTACK_RULES, attackFor } from "../src/core/attack";
 import { cells, lock } from "../src/core/board";
 import type { Board, Tetromino } from "../src/core/board";
 import { STAGES } from "../src/core/curriculum";
+import type { DrillDef } from "../src/core/drill";
 import { findDrill } from "../src/core/drillLookup";
+import { DrillSession } from "../src/core/drillSession";
 import { hasGarbage } from "../src/core/garbage";
 import { before, examplePuzzle, GUIDES, guideExamples, leftOver, playExample } from "../src/core/guides";
 import { MATCH_DRILLS } from "../src/core/matchDrills";
@@ -15,6 +17,8 @@ import { PuzzleSession } from "../src/core/puzzle";
 import { defaultSettings } from "../src/core/settings";
 import { findPlacements } from "../src/core/spins";
 import { DrillIntro } from "../src/ui/DrillIntro";
+import { DrillResults } from "../src/ui/DrillResults";
+import { GuideScreen } from "../src/ui/GuideScreen";
 import { MiniBoard } from "../src/ui/MiniBoard";
 
 const guide = GUIDES.find((g) => g.id === "digging")!;
@@ -84,6 +88,13 @@ describe("the digging guide", () => {
     // The Z takes the same two rows as the T, and leaves a block over the hole.
     const doubles = (t: Tetromino) => landings(start("turn"), t).filter((l) => l.cleared === 2).map((l) => overHole(l.board));
     expect([doubles("T"), doubles("Z")]).toEqual([[0], [1]]);
+    // No L and no J does. With one more cell open above, the L fits and leaves nothing, and mirrored the J.
+    expect([doubles("L"), doubles("J")]).toEqual([[], []]);
+    const flip = (row: string) => [...row].reverse().join("");
+    const three = ["sssss...ss", "sssss.ssss", "XXXXXX.XXX", "XXXXXXXX.X"].map((row) => row.toUpperCase());
+    const clean = (rows: string[], t: Tetromino) =>
+      landings(boardFromRows(rows), t).some((l) => l.cleared === 2 && l.board.flat().filter(Boolean).length === 18);
+    expect([clean(three, "L"), clean(three.map(flip), "J")]).toEqual([true, true]);
     // Without the T the I takes two rows.
     expect(Math.max(...landings(start("ahead"), "I").map((l) => l.cleared))).toBe(2);
     // Each piece takes one row of yours and one of garbage.
@@ -98,19 +109,31 @@ describe("the digging guide", () => {
     expect(attackFor({ ...quad, garbageCleared: true }).total - attackFor({ ...quad, garbageCleared: false }).total).toBe(1);
     expect(ATTACK_RULES.garbageBonus).toBe(1);
   });
-  it("counts every garbage row once in its table", () => {
+  it("has shares of the cleared rows that add up to 100", () => {
     const rows = guide.table!.rows.filter((r) => r.label.startsWith("Rows cleared"));
     for (const i of [0, 1, 2]) expect(rows.reduce((n, r) => n + r.values[i], 0)).toBe(100);
   });
   it("leads to drills that exist, and those lead back", () => {
     for (const { start } of guide.practise) expect(start.kind === "drill" && findDrill(start.id)).toBeTruthy();
-    const drills = [...MATCH_DRILLS, ...STAGES.flatMap((s) => s.drills)];
-    expect(drills.filter((d) => d.guide).map((d) => d.guide)).toContain("digging");
-    for (const def of drills) {
-      if (def.guide) expect(GUIDES.some((g) => g.id === def.guide), def.id).toBe(true);
-      const html = renderToString(createElement(DrillIntro, { def, stage: null, progress: emptyProgress(), active: false, onStart: () => {}, onGuide: () => {} }));
-      expect(html.includes(guide.title), def.id).toBe(def.guide === "digging");
-    }
-    for (const { start } of guide.practise) expect(start.kind === "drill" && findDrill(start.id)!.drill.guide).toBe("digging");
+    const drills = [...new Set([...MATCH_DRILLS, ...STAGES.flatMap((s) => s.drills)])];
+    const link = `${guide.title}: how to do it`;
+    /** The drills whose screen has the link. */
+    const linked = (screen: (def: DrillDef) => string) => drills.filter((def) => screen(def).replace(/<!-- -->/g, "").includes(link)).map((d) => d.id).sort();
+    const ids = ["cheese-10", "cheese-100", "cheese-clean", "cheese-messy", "match-dig", "match-repair"];
+    const noop = () => {};
+    expect(linked((def) => renderToString(createElement(DrillIntro, {
+      def, stage: null, progress: emptyProgress(), active: false, onStart: noop, onGuide: noop,
+    })))).toEqual(ids);
+    expect(linked((def) => renderToString(createElement(DrillResults, {
+      session: new DrillSession(def, 1, settings), stage: null, before: [], onRetry: noop, onRetryFrom: noop, onHome: noop, onGuide: noop,
+      onPractise: () => "failed" as const, outcome: { progress: emptyProgress(), priorBest: null, newBest: false, assisted: false, saved: true },
+    })))).toEqual(ids);
+    for (const { start } of guide.practise) expect(start.kind === "drill" && ids.includes(start.id)).toBe(true);
+  });
+  it("has a way back to the drill it was opened from", () => {
+    const page = (from?: string) =>
+      renderToString(createElement(GuideScreen, { guide, settings, from, onHome: () => {}, onStart: () => {} })).replace(/<!-- -->/g, "");
+    expect(page("cheese-messy")).toContain(`Back to ${findDrill("cheese-messy")!.drill.title}</button>`);
+    expect(page()).not.toContain("Back to");
   });
 });

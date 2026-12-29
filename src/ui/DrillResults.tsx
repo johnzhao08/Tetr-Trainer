@@ -15,6 +15,7 @@ import type { CoachReport } from "./CoachSummary";
 import { METRIC_INFO } from "../core/progress";
 import { rankLine } from "../core/rankGoals";
 import { DrillGates, GateBars } from "./GateBars";
+import { GuideLink } from "./GuideLink";
 import { ThenAndNow } from "./HardMoments";
 import { Icon } from "./Icon";
 import { MetricGrid } from "./MetricGrid";
@@ -38,6 +39,7 @@ export function DrillResults({
   onPractise,
   onNext,
   onStart,
+  onGuide,
   onHome,
   rank = "B",
 }: {
@@ -62,6 +64,8 @@ export function DrillResults({
   onNext?: (id: string) => void;
   /** Opens what a skill level starts. */
   onStart?: (start: Start) => void;
+  /** Opens the page that explains the drill. */
+  onGuide?: (id: string) => void;
   onHome: () => void;
 }) {
   const { def, moment } = session;
@@ -185,6 +189,7 @@ export function DrillResults({
             Home
           </button>
         </div>
+        <GuideLink def={def} onGuide={onGuide} />
       </section>
       {session.start && <ProCompare start={session.start} metrics={metrics} />}
       <section aria-labelledby="metrics-title">

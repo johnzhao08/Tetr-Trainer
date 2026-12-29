@@ -29,7 +29,7 @@ export const KICKS_GUIDE: Guide = {
       ],
       [
         "From standing to lying: one to the side, one down.",
-        "Stand the piece up with one turn to the right and it later goes right, with one to the left and it goes left. Which way you turn it next makes no difference to that.",
+        "From the way the piece appears: stood up with a turn to the right it then goes right, with a turn to the left it goes left. Which way you turn it next makes no difference to that.",
       ],
       [
         "From lying to standing: two down.",
