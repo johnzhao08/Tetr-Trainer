@@ -135,7 +135,7 @@ export const T_SINGLES: Guide = {
             {
               rows: [".JJ.......", ".J........", "XJX.*XXXXX", "XXX.**XXXX", "XXXX*XXXXX", "XXX.XXXXXX", "XXX.XXXXXX"],
               order: "JT",
-              text: "The J is the overhang. The T falls in standing with its point to the left, and a 180 turns the point into the notch.",
+              text: "The J fills the hole on the left. The T falls in standing with its point to the left, and a 180 turns the point into the notch.",
             },
             {
               rows: [".XX.......", ".X........", "XXX*XXXXXX", "XXX*XXXXXX", "XXX*XXXXXX", "XXX*XXXXXX"],
@@ -156,7 +156,7 @@ export const T_SINGLES: Guide = {
         },
         {
           title: "When it is good",
-          items: ["The notch would stay a hole: with the overhang above it, only a spin gets in."],
+          items: ["The notch would stay a hole: with the stack closed above it, only a spin gets in."],
         },
         {
           title: "When to leave it",
