@@ -101,6 +101,18 @@ describe("the examples of every guide", () => {
       "open-well": "Full T-spin Double, then I Quad clear",
       "fifth-row": "I Quad clear, then L-spin mini Double",
     });
+    expect(told("stack-plan")).toEqual({
+      side: "I Quad clear",
+      middle: "I Quad clear",
+      tower: "I Quad clear",
+      foresight: "S Double clear, then J Double clear",
+      "lst-start": "Full T-spin Double",
+      "lst-loop": "Full T-spin Double, then Full T-spin Double",
+      filling: "Full T-spin Double",
+      skimming: "J Triple clear, then Full T-spin Double",
+      "next-roof": "Full T-spin Double, then Full T-spin Double",
+      "roof-below": "Full T-spin Double, then Full T-spin Double",
+    });
   });
 });
 

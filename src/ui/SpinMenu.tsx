@@ -72,6 +72,7 @@ export function SpinMenu({
           <button className="button" onClick={() => onGuide("two-t-spins")}>Two T-spins from one build</button>
           <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
           <button className="button" onClick={() => onGuide("kicks")}>Kicks: how a piece gets in under a roof</button>
+          <button className="button" onClick={() => onGuide("stack-plan")}>Planning your stack, and slots seen ahead</button>
         </div>
       </section>
       <section className="level-section" aria-labelledby="spin-donations">
