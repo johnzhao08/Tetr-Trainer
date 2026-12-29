@@ -13,10 +13,13 @@ import { useTrainer } from "./useTrainer";
 export function ScenarioScreen({
   module,
   settings,
+  back,
   onHome,
 }: {
   module: ScenarioModule;
   settings: Settings;
+  /** Where `onHome` leads, when that is not the home screen. */
+  back?: string;
   onHome: (settings?: Settings) => void;
 }) {
   const [step, setStep] = useState(0);
@@ -28,6 +31,7 @@ export function ScenarioScreen({
         module={module}
         step={step}
         savedSettings={current}
+        back={back}
         onStepChange={setStep}
         onHome={onHome}
         onSettingsChange={setCurrent}
@@ -40,6 +44,7 @@ function ScenarioAttempt({
   module,
   step,
   savedSettings,
+  back,
   onStepChange,
   onHome,
   onSettingsChange,
@@ -47,6 +52,7 @@ function ScenarioAttempt({
   module: ScenarioModule;
   step: number;
   savedSettings: Settings;
+  back?: string;
   onStepChange: (step: number) => void;
   onHome: (settings?: Settings) => void;
   onSettingsChange: (settings: Settings) => void;
@@ -87,6 +93,7 @@ function ScenarioAttempt({
     <>
       <ModuleHeader
         title={module.title}
+        back={back}
         onHome={() => onHome(settings)}
         onSettings={openSettings}
       />
@@ -228,6 +235,9 @@ function ScenarioAttempt({
             <button className="button" onClick={() => act(restart)}>
               {result ? "Try again" : "Restart"}
             </button>
+            {result && back && (
+              <button className="button primary" onClick={() => onHome(settings)}>{back}</button>
+            )}
             {!result && (
               <button className="button" onClick={() => act(togglePause)}>
                 {state.status === "paused" ? "Resume" : "Pause"}
