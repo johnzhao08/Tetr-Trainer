@@ -159,7 +159,7 @@ function OpenerQuiz({ active, onBuild }: {
       {answered && (
         <section className="decision-result" aria-labelledby="choice-answer">
           <h3 id="choice-answer" ref={result} tabIndex={-1} className={answer === place ? "right" : "wrong"}>
-            {answer === place ? "Right" : "No"}: {right ? `${openerName(right)} works` : "none of these works"}
+            {answer === place ? "Right" : "No"}: this bag allows {right ? openerName(right) : "none of these"}
           </h3>
           <Answer question={question} />
           <div className="board-actions">
