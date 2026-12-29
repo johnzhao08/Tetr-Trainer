@@ -208,6 +208,7 @@ kbd {
 .next-piece {
   height: 62px;
 }
+.charge-next span { display: block; text-align: center; font-size: 12px; }
 .next-piece canvas {
   width: 100%;
 }

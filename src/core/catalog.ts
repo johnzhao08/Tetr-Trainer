@@ -92,6 +92,13 @@ export const REFERENCE: readonly ModuleInfo[] = [
     skills: ["Finesse", "Inputs"],
     preview: ["....T.....", "...TTT....", "..........", "..........", "......*...", ".....***.."],
   },
+  {
+    id: "das-charge",
+    title: "Keep DAS charged",
+    summary: "Warm-up: leave the direction key down, so the next piece is at the wall the moment it comes.",
+    skills: ["Finesse", "Speed"],
+    preview: ["L.........", "L.........", "LL........", "..........", "*.........", "***......."],
+  },
 ];
 
 export const MODULES: readonly ModuleInfo[] = [...TECHNIQUES, ...SIDE_TRACK, ...REFERENCE];
