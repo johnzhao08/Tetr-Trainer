@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
 import { findLesson } from "../src/core/lessons";
 import { PUZZLES } from "../src/core/puzzles";
-import { STRUCTURES } from "../src/core/structures";
+import { KAIDAN_QUAD, STRUCTURES } from "../src/core/structures";
 
 // Source diagrams exactly as drawn (top row first, piece letters kept). Each
 // lesson start must be the diagram with only the guided pieces taken off, and
@@ -23,28 +23,37 @@ const cellsOf = (s: Source, letter: string) => {
   return out.sort();
 };
 
-const TSPIN_TRIPLE = "https://four.lol/methods/tspin-triple";
-const STSD = "https://four.lol/methods/stsd";
-const TRIPLE_DOUBLE = "https://four.lol/methods/triple-double";
 const WINTERNEBS = "https://winternebs.github.io/TETRIS-FAQ/tspin (Building overhangs)";
+const L_OVER_NOTCH = { url: "Hard Drop, T-Spin Triple Overhang Setups, diagram 8", diagram: ["LLL.......", "LX........", "XX.XXXXXXX", "XX..XXXXXX", "XX.XXXXXXX"], place: ["L"] };
 
-// lesson step -> its source
+// lesson step -> its source; Hard Drop's diagrams are numbered from 0 as they come on the page.
 const SOURCES: Record<string, Source> = {
-  "tst:build": { url: `${TSPIN_TRIPLE} diagram 1`, diagram: ["XLLL......", "XL........", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"], place: ["L"] },
-  "tst:practice": { url: `${TSPIN_TRIPLE} diagram 2`, diagram: [".J........", ".JJJ......", "XX........", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"], place: ["J"] },
-  // Diagram 15 page 3 ("Using S or Z"), decoded with .claude/research/fumen.py.
+  "tst:build": L_OVER_NOTCH,
+  "tst:practice": { url: "Hard Drop, T-Spin Triple Overhang Setups, diagram 2", diagram: ["J.........", "JJJ.......", "XX........", "XX.XXXXXXX", "XX..XXXXXX", "XX.XXXXXXX"], place: ["J"] },
+  // The L of the diagram before it is drawn solid; the row it filled is gone.
   "triple-double:build": {
-    url: `${TRIPLE_DOUBLE}#using-s-or-z (diagram 15 page 3)`,
-    diagram: ["..I....XXX", "XXI..LLXXX", "XXI...LXXX", "XXISS.LXXX", "XXSS..XXXX", "XXXXX.XXXX", "XXXX.XXXXX"],
-    place: ["S", "I", "L"],
+    url: "Hard Drop, Triple Double Attack Setups, diagram 23",
+    diagram: ["....JJ..XX", "XXXXJ...XX", "XXXXJ.LXXX", "XXXXX..XXX", "XXXXX.XXXX", "XXXXXX.XXX"],
+    place: ["J"],
   },
-  "stsd:build": { url: `${STSD} diagram 4`, diagram: ["..IIII....", "...XXXXXXX", "JJ.XXXXXXX", "J..XXXXXXX", "J..XXXXXXX"], place: ["J", "I"] },
-  "overhangs:piece-I": { url: `${STSD} diagram 4, J drawn solid`, diagram: ["..IIII....", "...XXXXXXX", "JJ.XXXXXXX", "J..XXXXXXX", "J..XXXXXXX"], place: ["I"] },
-  "overhangs:piece-Z": { url: `${STSD} diagram 3, J drawn solid`, diagram: ["..ZZ......", "...ZZ.....", "JJ.XXXXXXX", "J..XXXXXXX", "J..XXXXXXX"], place: ["Z"] },
+  "stsd:build": { url: "Hard Drop, Super T-Spin Double, diagram 26", diagram: ["..ZZ......", "...ZZXXXXX", "JJ.XXXXXXX", "J..XXXXXXX", "J..XXXXXXX"], place: ["J", "Z"] },
+  "overhangs:piece-I": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 1", diagram: ["IIII......", "XXX...XXXX", "XXXX.XXXXX"], place: ["I"] },
+  "overhangs:piece-Z": { url: "Hard Drop, T-Spin Double Overhang Setups, diagram 13", diagram: ["ZZ........", "XZZ.......", "XX...XXXXX", "XXX.XXXXXX"], place: ["Z"] },
   // Transcribed from the winterNebs images (grey stack, green S / blue J).
   "overhangs:piece-S": { url: `${WINTERNEBS} image 2 (imgur lZrASYB)`, diagram: [".....S....", ".....SS...", "XXX...SXXX", "XXXX.XXXXX"], place: ["S"] },
   "overhangs:piece-J": { url: `${WINTERNEBS} image 3 (imgur B2a40do)`, diagram: ["..........", ".....JJ...", ".....JXX..", ".....JXX..", "XXX...XXXX", "XXXX.XXXXX"], place: ["J"] },
-  "overhangs:piece-L": { url: `${TSPIN_TRIPLE} diagram 1`, diagram: ["XLLL......", "XL........", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"], place: ["L"] },
+  "overhangs:piece-L": L_OVER_NOTCH,
+};
+
+/** Each structure as Hard Drop draws it, letters included; a T that is only marked there is left open. */
+const FIXTURES: Record<string, { url: string; diagram: string[] }> = {
+  tsd: { url: "T-Spin Double Overhang Setups, diagram 1", diagram: ["IIII......", "XXX...XXXX", "XXXX.XXXXX"] },
+  tst: { url: "T-Spin Triple Overhang Setups, diagram 1", diagram: ["IIII......", "XXX.......", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX"] },
+  stsd: { url: "Super T-Spin Double, diagram 10", diagram: ["..XXXXXXXX", "...XXXXXXX", "JJ.XXXXXXX", "J..XXXXXXX", "Z..SXXXXXX"] },
+  "triple-double": { url: "Triple Double Attack Setups, diagram 0", diagram: ["XXXX..XXXX", "XXX...XXXX", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX", "XXXX.XXXXX"] },
+  fractal: { url: "Fractal, diagram 0", diagram: ["...XX.....", "XXXX...XXX", "XXXXX.XXXX", "XXXX...XXX", "XXXXX.XXXX"] },
+  "imperial-cross": { url: "Imperial Cross Setups, diagram 0", diagram: ["..XX......", "...XXXXXXX", "XX.XXXXXXX", "X...XXXXXX", "XX.XXXXXXX"] },
+  kaidan: { url: "Kaidan Setups, diagram 6", diagram: [".....OO...", ".....OO...", "XXXXXX...Z", "XXXXXXX.ZZ", "XXXXXXXXZ.", "XXXXXXXXX."] },
 };
 
 const step = (lessonId: string, stepId: string) => {
@@ -65,10 +74,20 @@ describe("sourced lesson boards", () => {
     }
   });
 
+  const solid = (rows: string[]) => rows.map((row) => row.replace(/[^.]/g, "X"));
+  it("draws every structure as its page does, and names that page", () => {
+    expect(STRUCTURES.map((s) => s.id).sort()).toEqual(Object.keys(FIXTURES).sort());
+    for (const { id, fixture, source } of STRUCTURES) {
+      expect(fixture, id).toEqual(solid(FIXTURES[id].diagram));
+      expect(`${source.title}, diagram`, id).toBe(`Hard Drop: ${FIXTURES[id].url.replace(/ \d+$/, "")}`);
+    }
+    // Hard Drop, Donation, diagram 5: an S and an L make the overhang, a Z covers the column.
+    expect(KAIDAN_QUAD).toEqual(solid([".....S....", ".....SS...", ".....LS...", "XXXXXL...Z", "XXXXXLL.ZZ", "XXXXXXXXZ.", ...Array(3).fill("XXXXXXXXX.")]));
+  });
+
   it("starts the ready-board lessons from the sourced fixtures", () => {
-    // https://four.lol/methods/stsd diagram 0 and /methods/triple-double diagram 0.
-    expect(step("stsd", "practice").rows).toEqual(["..XXXXXXXX", "...XXXXXXX", "XX.XXXXXXX", "X..XXXXXXX", "X..XXXXXXX"]);
-    expect(step("triple-double", "practice").rows).toEqual(["XXXX..XXXX", "XXX...XXXX", "XXX.XXXXXX", "XXX..XXXXX", "XXX.XXXXXX", "XXXX.XXXXX"]);
+    for (const [lesson, id] of [["stsd", "practice"], ["triple-double", "practice"], ["fractal", "build"], ["imperial-cross", "build"]])
+      expect(step(lesson, id).rows).toEqual(solid(FIXTURES[lesson].diagram));
   });
 
   it("offers an overhang for the five pieces that have a diagram", () => {

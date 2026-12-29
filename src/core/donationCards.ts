@@ -1,9 +1,10 @@
 // The kinds of donation, told apart by the piece that covers the column.
 //
-// Boards are copied from diagrams, numbered from 0 as they come on the page: "X"
-// was on the board, letters are the pieces that make the setup, and "*" is where
-// the T spins in. tests/donationCards.test.ts checks in the engine that every T
-// gets in and opens a covered column.
+// Boards are copied from diagrams of the Hard Drop wiki, numbered from 0 as they
+// come on the page, and one from a real match: "X" was on the board, letters are
+// the pieces that make the setup, and "*" is where the T spins in.
+// tests/donationCards.test.ts checks in the engine that every T gets in and
+// opens a covered column.
 //
 // The numbers come from 300 real TETRA LEAGUE matches, November and December
 // 2026: 684,940 pieces, 90,041 of them from B to SS rank, 90,767 at U and X and
@@ -11,11 +12,13 @@
 // goes by the first piece over the deepest column that opened.
 
 import type { CoverType } from "./donation";
+import { hardDrop, realMatch } from "./sources";
+import type { BoardSource } from "./sources";
 
 export type Shares = readonly [low: number, middle: number, top: number];
 
 /** `by` is the piece over the column, and `column` counts from 1. */
-type Example = { rows: readonly string[]; by: string; column: number; title: string; url?: string };
+type Example = { rows: readonly string[]; by: string; column: number; source: BoardSource };
 
 export type DonationCard = {
   id: string;
@@ -35,26 +38,23 @@ export type DonationCard = {
   bad: readonly string[];
 };
 
-const four = (id: string, name: string) => ({ title: `four.lol: ${name}`, url: `https://four.lol/methods/${id}` });
-const WELL = "XXXXXXX.XX";
+const WELL = "XXXX.XXXXX";
+const EDGE_WELL = "XXXXXXXXX.";
 
 export const DONATION_CARDS: readonly DonationCard[] = [
   {
     id: "flat",
     name: "S or Z lying flat",
-    also: "The best known shape is the STMB Cave: the piece hangs over a gap three wide, and the T goes in beside it.",
+    also: "Called an STMB Cave over a gap three wide: the piece hangs over part of the gap, and the T goes in beside it.",
     cover: "flat",
     share: [22, 29, 33],
     tier: "donate-flat",
     examples: [
       {
-        // Diagram 0.
-        rows: [
-          "........S.", "........SS", "XXXXZZ***S", "XXXXXZZ*XX", "XXXXX...XX", "XXXXX...XX", "XXXXX...XX",
-        ],
+        rows: ["........OO", "........OO", "XXXXZZ***X", "XXXXXZZ*XX", "XXXXX...XX", "XXXXX...XX"], // Diagram 8, with the T.
         by: "Z",
         column: 6,
-        ...four("stmb", "STMB Cave"),
+        source: hardDrop("STMB Cave"),
       },
     ],
     spot: [
@@ -73,17 +73,16 @@ export const DONATION_CARDS: readonly DonationCard[] = [
   {
     id: "upright",
     name: "S or Z standing",
-    also: "Called Kaidan when the stack goes down to the column like a stair. It is one kind of SZ prop.",
+    also: "Called Kaidan, Japanese for stairs, when the stack goes down to the column step by step.",
     cover: "upright",
     share: [17, 17, 18],
     tier: "donate-upright",
     examples: [
       {
-        // Diagram 0, page 2.
-        rows: ["...IIII...", "XXXXXX***Z", "XXXXXXX*ZZ", "XXXXXXXXZ.", "XXXXXXXXX."],
+        rows: [".....OO...", ".....OO...", "XXXXXX***Z", "XXXXXXX*ZZ", "XXXXXXXXZ.", EDGE_WELL], // Diagram 8.
         by: "Z",
         column: 10,
-        ...four("kaidan", "Kaidan"),
+        source: hardDrop("Kaidan Setups"),
       },
     ],
     spot: [
@@ -108,22 +107,21 @@ export const DONATION_CARDS: readonly DonationCard[] = [
     tier: "donate-jl",
     examples: [
       {
-        // Diagram 0: a double.
-        rows: ["....SS..J.", "XXXSS***JX", "XXXXXX*JJX", WELL, WELL, WELL, WELL],
-        by: "J",
-        column: 8,
-        ...four("parapet", "Parapet"),
+        // The only diagram, just before the T goes in: a double.
+        rows: ["..X.....S.", "XXXL..ZZSS", "XXXL***ZZS", "XXXLL*XXXX", WELL, WELL, WELL, WELL],
+        by: "L",
+        column: 5,
+        source: hardDrop("Parapet"),
       },
       {
-        // Diagram 10, page 3: a single, which leaves a row more for the quad.
-        rows: ["X....SS*.J", "XXZZSS**.J", "XXXZZXX*JJ", "XXXXXXXX.X", "XXXXXXXX.X", "XXXXXXXX.X"],
+        rows: ["...SS.....", "XXSS***J..", "XXXXX*XJJJ", EDGE_WELL, EDGE_WELL, EDGE_WELL, EDGE_WELL], // Diagram 83, a single, with the T.
         by: "J",
-        column: 9,
-        ...four("parapet", "Parapet"),
+        column: 10,
+        source: hardDrop("Donation"),
       },
     ],
     spot: [
-      "An open column with a step beside it on which a J or L can stand.",
+      "An open column with a step beside it on which a J or L can stand or lie.",
       "The rows under the cover are full but for that column, so an I would clear four of them.",
     ],
     good: [
@@ -151,7 +149,7 @@ export const DONATION_CARDS: readonly DonationCard[] = [
         ],
         by: "O",
         column: 6,
-        title: "a real TETRA LEAGUE match, X+ rank, December 2026",
+        source: realMatch("X+", "December 2026"),
       },
     ],
     spot: [
@@ -172,18 +170,16 @@ export const DONATION_CARDS: readonly DonationCard[] = [
     mixed: "There are no puzzles for two doubles in a row. These mix all kinds, and each asks for one donation.",
     examples: [
       {
-        // Diagram 14, page 2, with X for the four full lines under it.
-        rows: [
-          "...Z......", "..ZZ......", "XXZ***LLXX", "XXXX*SSLXX", "XXXXSS.LXX", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX",
-        ],
+        // Diagram 7.
+        rows: ["...Z....I.", "..ZZ....I.", "OOZ***LLIJ", "OOXX*SSLIJ", "XXXXSS.LJJ", "XXXXXX.XXX", "XXXXXX.XXX", "XXXXXX.XXX"],
         by: "S",
         column: 7,
-        ...four("shachiku-train", "Shachiku Train"),
+        source: hardDrop("Shachiku Train"),
       },
     ],
     spot: [
-      "A space four wide and two high, with two Ts coming.",
-      "The S lies flat and the L hooks over it. For the mirrored shape it is a Z and a J.",
+      "A wall two rows high, flat ground for an S beside it, and the open column right after that.",
+      "The S lies on the ground and the L hooks over it. For the mirrored shape it is a Z and a J.",
     ],
     good: ["The first double leaves the second slot behind. It needs only the rest of its row and an overhang."],
     bad: [

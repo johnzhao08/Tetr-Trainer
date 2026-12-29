@@ -11,6 +11,7 @@ import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
+import { LICENSE } from "../core/sources";
 import { DataSection } from "./DataSection";
 import { RecentFoes } from "./FoeSection";
 import { YourMoments } from "./HardMoments";
@@ -170,6 +171,11 @@ export function HomeScreen({
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />
+                <p className="step-note">
+                  Many boards are diagrams of the Hard Drop wiki, under{" "}
+                  <a href={LICENSE.url} target="_blank" rel="noreferrer">{LICENSE.name}</a>. The page behind each card
+                  says which ones.
+                </p>
                 <details className="more-drills">
                   <summary><h2>More drills</h2></summary>
                   <StageList

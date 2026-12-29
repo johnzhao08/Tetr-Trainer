@@ -8,6 +8,7 @@ import { findDrill } from "../src/core/drillLookup";
 import { OPENER_CARDS } from "../src/core/openerCards";
 import type { OpenerCard } from "../src/core/openerCards";
 import { defaultSettings } from "../src/core/settings";
+import { LICENSE } from "../src/core/sources";
 import { findSpins } from "../src/core/spins";
 import { boardFromRows } from "../src/core/structures";
 import { OpenerCardsScreen } from "../src/ui/OpenerCardsScreen";
@@ -30,7 +31,7 @@ describe("the cards of openers to expect", () => {
       "sdpc-c-spin", "pco", "tki", "lst", "mountainous-2", "gamushiro", "stray-cannon", "mko", "honey-cup", "dt-cannon", "mechanical-tsd",
     ]);
     for (const card of OPENER_CARDS) {
-      expect(card.sources[0].url).toMatch(/^https:\/\/(four\.lol|harddrop\.com)\//);
+      expect(card.sources[0].url).toMatch(/^https:\/\/harddrop\.com\/wiki\//);
       // A board without a page comes from a match, told by rank and month.
       for (const { title, url } of card.sources) if (!url) expect(title).toMatch(/real TETRA LEAGUE match, X\+ rank, December 2026/);
       for (const { rows, name } of steps(card)) for (const row of rows) expect(row, name).toMatch(/^[.IJLOSTZX*]{10}$/);
@@ -90,15 +91,15 @@ describe("the cards of openers to expect", () => {
       for (const { rows, piece, spin, between = 0, name } of steps(card)) {
         const filled = rows.join("").replaceAll(".", "").length;
         cleared += between;
-        if (piece) expect(filled, name).toBe(4 * piece - 10 * cleared);
+        expect(filled, name).toBe(4 * piece - 10 * cleared);
         cleared += spin?.lines ?? 0;
       }
     }
   });
 
-  it("goes forward in time, and leaves out the piece only for a pattern at the end", () => {
+  it("goes forward in time", () => {
     for (const { steps } of OPENER_CARDS) {
-      const pieces = steps.map((s) => s.piece ?? Infinity);
+      const pieces = steps.map((s) => s.piece);
       expect(pieces.slice(0, -1).every((n, i) => n < pieces[i + 1])).toBe(true);
     }
   });
@@ -116,7 +117,7 @@ describe("the page", () => {
       expect(html).toContain(card.name);
       for (const { spin, allClear, piece, between } of card.steps) {
         if (between) continue; // Has a test of its own.
-        const when = piece ? `Piece ${piece}` : "Later";
+        const when = `Piece ${piece}`;
         if (allClear) expect(html).toContain(`${when}: all clear, ${allClear[0]} to ${allClear[1]} lines`);
         else expect(html).toContain(spin ? `${when}: T-spin ${NAMES[spin.lines]}, ${spin.attack} lines` : `${when}: no attack`);
       }
@@ -148,6 +149,11 @@ describe("the page", () => {
 
   it("offers both drills", () => {
     for (const id of ["survive-opener", "versus-tspinner"]) expect(html).toContain(`Start ${findDrill(id)!.drill.title}`);
+  });
+
+  it("credits the page of every board, and the licence of the wiki on each card", () => {
+    for (const { sources } of OPENER_CARDS) for (const { title, url } of sources) expect(html).toContain(url ? `href="${url}"` : title);
+    expect(html.split(LICENSE.name)).toHaveLength(OPENER_CARDS.length + 1);
   });
 
   it("offers a drill on every card", () => {
