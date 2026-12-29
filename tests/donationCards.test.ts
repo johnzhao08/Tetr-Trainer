@@ -99,8 +99,8 @@ describe("the page", () => {
       if (share) expect(html).toContain(`${share[2]} of 100 donations at X+ rank, ${share[0]} of 100 from B to SS`);
     }
     expect(html.match(/<figure/g)).toHaveLength(3 * examples.length);
-    expect(html.match(/>Practise mixed donations</g)).toHaveLength(1);
-    expect(html.match(/>Practise two doubles in a row</g)).toHaveLength(1);
+    const label = (id: string) => html.split(`id="${id}"`)[1].split("</section>")[0].match(/>Practise ([^<]+)<\/button>/)?.[1];
+    expect(["other", "train"].map((id) => label(`donation-${id}`))).toEqual(["mixed donations", "two doubles in a row"]);
   });
   it("says what counts as a donation, and which covers were not counted", () => {
     expect(html).toMatch(/at least two empty cells/);

@@ -70,12 +70,18 @@ describe("two T-spins from one build", () => {
     expect(pieceLimit).toBe(6);
   });
   it("says what two doubles send", () => {
-    const double = (b2b: number, combo: number) =>
-      attackFor({ lines: 2, spin: "full", b2b, combo, garbageCleared: false, allClear: false }).total;
+    const double = (b2b: number, combo: number, garbageCleared = false) =>
+      attackFor({ lines: 2, spin: "full", b2b, combo, garbageCleared, allClear: false }).total;
     // The first without a chain and with one, the second after a piece and at once.
     expect([double(-1, -1), double(0, -1), double(0, -1), double(0, 0)]).toEqual([4, 5, 5, 6]);
-    expect(guide.basics.points.map(([, text]) => text).join(" "))
-      .toContain("The first sends 4, or 5 with Back-to-Back running. The second sends 5, or 6 when nothing lies between them.");
+    const text = guide.basics.points.map(([, words]) => words).join(" ");
+    expect(text).toContain("The first sends 4, or 5 with Back-to-Back running. The second sends 5, or 6 as the very next piece.");
+    // What that leaves out: garbage in the rows, a combo before it, and a plain clear between them, which ends the chain.
+    expect([double(-1, -1, true), double(0, -1, true)]).toEqual([5, 6]);
+    expect(text).toContain("Garbage in the rows adds 1 to each.");
+    expect(double(0, 1)).toBeGreaterThan(double(0, -1));
+    expect(double(-1, 1)).toBeLessThan(double(0, 1));
+    expect(text).toContain("no combo before the first and no plain clear between them");
   });
   it("adds up: every second slot has one shape", () => {
     for (const i of [0, 1, 2]) {
@@ -136,11 +142,19 @@ describe("the puzzles with two doubles in a row", () => {
   });
   it("hold as many trains as the page on donations says", () => {
     const trains = tier.puzzles.filter((p) => {
-      const [way] = ways(boardFromRows(p.position.rows), p.moves.map((m) => m.piece));
-      return way.across === 2 && way.up === 1;
+      const pieces = p.moves.map((m) => m.piece);
+      const [way] = ways(boardFromRows(p.position.rows), pieces);
+      if (way.across !== 2 || way.up !== 1) return false;
+      // The hole of the second T is empty under two blocks when the first goes in, and those go with its rows.
+      const [first, second] = pieces.filter((piece) => piece.type === "T");
+      const board = pieces.slice(0, pieces.indexOf(first)).reduce((b, piece) => lock(b, piece).board, boardFromRows(p.position.rows));
+      const hole = [first.y - 2, first.y - 1, first.y].map((y) => Boolean(board[y][second.x]));
+      expect(hole, p.id).toEqual([false, true, true]);
+      return true;
     });
     const card = DONATION_CARDS.find((c) => c.id === "train")!;
     expect(card.tier).toBe("two-doubles");
-    expect(card.mixed).toContain(`${trains.length} of the ${tier.puzzles.length}`);
+    expect(card.also).toMatch(/opens the hole of the second/);
+    expect(card.mixed).toContain(`In ${trains.length} of the ${tier.puzzles.length} the second hole is two columns from the first and covered`);
   });
 });
