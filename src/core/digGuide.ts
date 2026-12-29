@@ -103,7 +103,7 @@ export const DIGGING: Guide = {
           title: "What to do with the number",
           items: [
             "None: fill the hole, or put the piece beside it.",
-            "One or two: look for a piece that takes these rows and turns the opening, as in the third card.",
+            "One or two: look for a piece that takes these rows and leaves the opening beside the hole. The card on turning it shows how.",
             "Four: fill up the rows and keep the column of the I open.",
           ],
         },
@@ -193,7 +193,7 @@ export const DIGGING: Guide = {
       examples: [
         {
           id: "turn",
-          title: "The T opens the hole, a Z would not",
+          title: "The T opens the hole, a Z covers it",
           // Fumen 44, pages 0 to 4.
           source: wiki,
           steps: [
@@ -299,7 +299,7 @@ export const DIGGING: Guide = {
     {
       id: "chain",
       name: "Dig with quads and spins",
-      also: "X+ players clear 61 of 100 garbage rows with a quad or a spin, players from B to SS rank 36. No other number on this page differs as much.",
+      also: "X+ players clear 61 of 100 garbage rows with a quad or a spin, players from B to SS rank 36.",
       examples: [
         {
           id: "open-well",
