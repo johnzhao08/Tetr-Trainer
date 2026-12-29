@@ -9,7 +9,7 @@ import type { ProMove } from "./matchStarts";
 import { boardFromRows } from "./position";
 import type { Goal, PuzzleDef } from "./puzzle";
 
-export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear" | "donation";
+export type MatchKind = "tsd" | "tst" | "allSpin" | "allClear" | "donation" | "single" | "mini";
 export type MatchPuzzle = PuzzleDef & {
   kind: MatchKind;
   /** The fewest pieces that reach the goal. */
@@ -38,9 +38,17 @@ function target(raw: Raw): { name: string; goal: Goal } {
       name: `${raw.piece}-spin ${CLEARS[lines]}`,
       goal: { kind: "spinClear", piece: raw.piece as Tetromino, lines },
     };
+  if (raw.kind === "mini")
+    return { name: "T-spin mini", goal: { kind: "spinClear", piece: "T", lines, mini: true } };
   const kind = raw.kind === "donation" ? "donation" : "tspin";
   return { name: `T-spin ${CLEARS[lines]}`, goal: { kind, lines } };
 }
+
+/** Where the name of the clear alone would not say what counts. */
+const ASK: Record<string, ((count: string) => string) | undefined> = {
+  single: (count) => `Make a full T-spin single with ${count}.`,
+  mini: (count) => `Clear a line with a T-spin mini, with ${count}.`,
+};
 
 type Words = Pick<MatchPuzzle, "title" | "prompt" | "explanation" | "cover">;
 
@@ -54,7 +62,7 @@ function wording(raw: Raw, moves: ProMove[], name: string): Words {
   if (raw.kind !== "donation")
     return {
       title: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${raw.pieces === 1 ? "now" : `in ${count}`}`,
-      prompt: `Make ${a} with ${count}.`,
+      prompt: ASK[raw.kind]?.(count) ?? `Make ${a} with ${count}.`,
       explanation: played + only,
     };
   const { column, cover, type } = donationOf(boardFromRows(raw.rows.split("/")), moves.map((m) => m.piece))!;

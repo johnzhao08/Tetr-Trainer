@@ -67,7 +67,10 @@ export function SpinMenu({
           <p>No clock. A tier is passed at 8 of the last 10 on the first try.</p>
         </div>
         {grid(TIERS.filter((t) => !isDonation(t)))}
-        <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
+        <div className="data-actions">
+          <button className="button" onClick={() => onGuide("t-singles")}>T-spin singles and minis, and when to take one</button>
+          <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
+        </div>
       </section>
       <section className="level-section" aria-labelledby="spin-donations">
         <div className="level-heading">

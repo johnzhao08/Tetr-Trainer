@@ -27,6 +27,8 @@ export type GuideExample = {
   steps: readonly GuideStep[];
   /** What to see in the board that is left. */
   end: string;
+  /** What playing it asks for, when that is not the clears as they are drawn. */
+  goal?: Goal;
 };
 
 export type Practise = { label: string; start: Start };
@@ -126,7 +128,7 @@ export function examplePuzzle(example: GuideExample): PuzzleDef {
     hint: `Start with the ${first.piece.type}.`,
     explanation: end,
     position: { rows: before(steps[0]), queue },
-    goal: goals.length === 1 ? goals[0] : { kind: "chain", steps: goals },
+    goal: example.goal ?? (goals.length === 1 ? goals[0] : { kind: "chain", steps: goals }),
     pieceLimit: queue.length,
     guide: [first.piece],
   };

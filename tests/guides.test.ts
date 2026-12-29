@@ -56,9 +56,21 @@ describe("the examples of every guide", () => {
     }
     expect(session.status).toBe("solved");
   });
+  it("can ask for something else than the clears as they are drawn", () => {
+    const goal = { kind: "keepB2b", min: 1 } as const;
+    expect(examplePuzzle({ ...examples[0], goal }).goal).toEqual(goal);
+  });
   it("tell what each one makes", () => {
     const told = (id: string) =>
       Object.fromEntries(examples.filter((e) => e.guide.id === id).map((e) => [e.id, goalLabel(examplePuzzle(e).goal)]));
+    expect(told("t-singles")).toEqual({
+      "purple-rain": "Full T-spin Single, then T-spin mini Single",
+      hamburger: "Full T-spin Single",
+      stand: "Full T-spin Single, then I Quad clear",
+      yoshihiro: "T-spin mini Single, then Full T-spin Double",
+      "mini-quad": "T-spin mini Single, then I Quad clear",
+      "covered-row": "T-spin mini Single, then Full T-spin Double",
+    });
     expect(told("all-spins")).toEqual({
       hook: "S-spin mini Double",
       passage: "Z-spin mini Single, then Full T-spin Double",
@@ -94,10 +106,11 @@ describe("a guide", () => {
     for (const { label } of guide.practise) expect(html).toContain(label);
   });
   it("draws what is left after the last piece", () => {
-    const passage = guideExamples(GUIDES[0]).find((e) => e.id === "passage")!;
+    const allSpins = guideExamples(GUIDES.find((g) => g.id === "all-spins")!);
+    const passage = allSpins.find((e) => e.id === "passage")!;
     expect(leftOver(passage)).toEqual([".....S....", "X....SS..L"]);
     // An empty board is drawn too.
-    expect(leftOver(guideExamples(GUIDES[0]).find((e) => e.id === "point-up")!)).toEqual(Array(2).fill(".........."));
+    expect(leftOver(allSpins.find((e) => e.id === "point-up")!)).toEqual(Array(2).fill(".........."));
   });
 });
 
@@ -113,6 +126,7 @@ describe("spins with the other pieces", () => {
   it("can be opened from Spin vision", () => {
     const menu = renderToString(createElement(SpinMenu, { progress: emptyProgress(), onTier: () => {}, onRush: () => {}, onGuide: () => {} }));
     expect(menu).toContain("Spins of the other pieces");
+    expect(menu).toContain("T-spin singles and minis");
     expect(menu).toContain("The kinds of donation");
   });
 });
