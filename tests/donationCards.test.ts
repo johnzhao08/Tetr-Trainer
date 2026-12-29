@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cells } from "../src/core/board";
-import { REFERENCE } from "../src/core/catalog";
+import { TECHNIQUES } from "../src/core/catalog";
 import { donationOf } from "../src/core/donation";
 import { COVERED, DONATION_CARDS, inWords, pictures } from "../src/core/donationCards";
 import { boardFromRows } from "../src/core/position";
@@ -84,7 +84,7 @@ describe("the page", () => {
   const html = renderToString(createElement(DonationsScreen, { settings: defaultSettings(), onHome: () => {}, onStart: () => {} }))
     .replace(/<!-- -->/g, "");
   it("is in the Library", () => {
-    expect(REFERENCE.some((m) => m.id === "donations")).toBe(true);
+    expect(TECHNIQUES.some((m) => m.id === "donations")).toBe(true);
   });
   it("shows each kind with three pictures an example, its share and a way to practise it", () => {
     for (const { name, share, mixed } of DONATION_CARDS) {

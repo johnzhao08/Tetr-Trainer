@@ -3,6 +3,8 @@ import type { Settings } from "../core/settings";
 import type { Start } from "../core/skills";
 import { DonationsScreen } from "./DonationsScreen";
 import { FinesseScreen } from "./FinesseScreen";
+import { GUIDES } from "../core/guides";
+import { GuideScreen } from "./GuideScreen";
 import { OPENERS } from "../core/openers";
 import { SCENARIO_MODULES } from "../core/scenarios";
 import { OpenerCardsScreen } from "./OpenerCardsScreen";
@@ -34,6 +36,9 @@ export const READY_SCREENS: Record<
   ),
   donations: (props) => <DonationsScreen {...props} />,
   "opener-cards": (props) => <OpenerCardsScreen {...props} />,
+  ...Object.fromEntries(
+    GUIDES.map((guide) => [guide.id, (props: ModuleScreenProps) => <GuideScreen guide={guide} {...props} />]),
+  ),
   ...Object.fromEntries(
     Object.entries(SCENARIO_MODULES).map(([id, module]) => [
       id,

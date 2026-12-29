@@ -21,8 +21,8 @@ export function SpinMenu({
   progress: Progress;
   onTier: (id: string) => void;
   onRush: () => void;
-  /** Opens the page on the kinds of donation. */
-  onGuide: () => void;
+  /** Opens a page of the Library, by its id. */
+  onGuide: (id: string) => void;
 }) {
   const top = best(progress, RUSH_ID, "score");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -67,6 +67,7 @@ export function SpinMenu({
           <p>No clock. A tier is passed at 8 of the last 10 on the first try.</p>
         </div>
         {grid(TIERS.filter((t) => !isDonation(t)))}
+        <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
       </section>
       <section className="level-section" aria-labelledby="spin-donations">
         <div className="level-heading">
@@ -77,7 +78,7 @@ export function SpinMenu({
           </p>
         </div>
         {grid(TIERS.filter(isDonation))}
-        <button className="button" onClick={onGuide}>The kinds of donation, and when they are worth it</button>
+        <button className="button" onClick={() => onGuide("donations")}>The kinds of donation, and when they are worth it</button>
       </section>
     </main>
   );
