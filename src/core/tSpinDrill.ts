@@ -2,6 +2,7 @@ import { Game } from "./game";
 import { spawn, type Tetromino } from "./board";
 import { boardFromRows } from "./position";
 import { defaultSettings, type Action, type Settings } from "./settings";
+import { hardDrop } from "./sources";
 
 /**
  * Steps 1 and 2 start from Hard Drop, T-Spin Double Overhang Setups, diagram 1,
@@ -9,6 +10,7 @@ import { defaultSettings, type Action, type Settings } from "./settings";
  * right, one turn away from pointing down. Top row first.
  */
 export const BASIC_T_SPIN_ROWS = ["XXXX......", "XXX...XXXX", "XXXX.XXXXX"];
+export const BASIC_T_SPIN_SOURCE = hardDrop("T-Spin Double Overhang Setups");
 
 export type DrillStep = 1 | 2 | 3 | 4;
 export const TKI_BAG: readonly Tetromino[] = [

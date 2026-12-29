@@ -13,10 +13,16 @@ import { PUZZLES } from "../src/core/puzzles";
 import { defaultSettings } from "../src/core/settings";
 import { hardDrop, LICENSE, realMatch } from "../src/core/sources";
 import type { BoardSource } from "../src/core/sources";
+import { OPENERS } from "../src/core/openers";
+import { SCENARIO_MODULES } from "../src/core/scenarios";
 import { STRUCTURES } from "../src/core/structures";
+import { BASIC_T_SPIN_SOURCE } from "../src/core/tSpinDrill";
 import { LessonRecognize } from "../src/ui/LessonRecognize";
 import { PuzzlePanel } from "../src/ui/PuzzlePanel";
+import { OpenerScreen } from "../src/ui/OpenerScreen";
+import { ScenarioScreen } from "../src/ui/ScenarioScreen";
 import { SourceNote } from "../src/ui/SourceNote";
+import { TKIExample, TSpinDrillScreen } from "../src/ui/TSpinDrillScreen";
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 const note = (sources: BoardSource[]) => plain(renderToString(createElement(SourceNote, { sources })));
@@ -36,6 +42,13 @@ describe("where a board comes from", () => {
   it("names no licence for a board of our own", () => {
     expect(note([realMatch("S", "November 2026")])).not.toContain(LICENSE.name);
   });
+  it("puts the licence behind the pages it is for, and not behind a match", () => {
+    const text = (sources: BoardSource[]) => note(sources).replace(/<[^>]+>/g, "");
+    const match = realMatch("X+", "December 2026");
+    const said = `Board from Hard Drop: Hook, Hard Drop: Nuki (${LICENSE.name}), ${match.title}`;
+    expect(text([hardDrop("Hook"), match, hardDrop("Nuki")])).toBe(said);
+    expect(text([match])).toBe(`Board from ${match.title}`);
+  });
 });
 
 describe("credit for the boards of the wiki", () => {
@@ -48,14 +61,38 @@ describe("credit for the boards of the wiki", () => {
       if (def) expect(panel(def), s.id).toContain(`href="${s.source.url}"`);
     }
   });
-  it("is beside every build and practice of a structure lesson, mirrored too", () => {
-    const defs = LESSONS.filter((l) => l.id !== "overhangs").flatMap((l) => l.steps.flatMap((s) =>
+  it("is beside every build and practice of a lesson, mirrored too", () => {
+    const defs = LESSONS.flatMap((l) => l.steps.flatMap((s) =>
       s.kind === "guided" ? [s.puzzle] : s.kind === "practice" ? practiceQueue(s.puzzles) : []));
-    expect(defs).toHaveLength(18);
+    expect(defs).toHaveLength(23);
     for (const def of defs) {
-      expect(panel(def), def.id).toMatch(/href="https:\/\/harddrop\.com\/wiki\//);
-      expect(panel(def), def.id).toContain(LICENSE.name);
+      expect(panel(def), def.id).toContain(`href="${def.from!.url}"`);
+      expect(panel(def).includes(LICENSE.name), def.id).toBe(def.from!.url!.startsWith("https://harddrop.com/wiki/"));
     }
+    const page = (id: string) => defs.find((d) => d.id === `lesson-overhangs-${id}`)!.from!.title;
+    expect([..."IJLSZ"].map(page)).toEqual([
+      "Hard Drop: T-Spin Double Overhang Setups",
+      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Triple Overhang Setups",
+      "winterNebs: TETRIS FAQ",
+      "Hard Drop: T-Spin Double Overhang Setups",
+    ]);
+  });
+  it("is on every opener drill, in both of its screens", () => {
+    const props = { settings: defaultSettings(), onHome: () => {} };
+    for (const [id, module] of Object.entries(SCENARIO_MODULES)) {
+      expect(module.source.url, id).toMatch(/^https:\/\/harddrop\.com\/wiki\/./);
+      const html = plain(renderToString(createElement(ScenarioScreen, { module, ...props })));
+      expect(html, id).toContain(`href="${module.source.url}"`);
+      expect(html, id).toContain(LICENSE.name);
+    }
+    for (const { id } of OPENERS)
+      expect(renderToString(createElement(OpenerScreen, { id, ...props })), id).toContain(`href="${SCENARIO_MODULES[id].source.url}"`);
+  });
+  it("is on the T-spin drill, for its board and for the example", () => {
+    const html = renderToString(createElement(TSpinDrillScreen, { settings: defaultSettings(), onHome: () => {} }));
+    expect(html).toContain(`href="${BASIC_T_SPIN_SOURCE.url}"`);
+    expect(renderToString(createElement(TKIExample))).toContain(`href="${SCENARIO_MODULES["tki-opener"].source.url}"`);
   });
   it("is under the four boards of a round, in an order that gives nothing away", () => {
     for (const lesson of LESSONS)
@@ -75,6 +112,8 @@ it("docs/SOURCES.md lists every page of the wiki that the app has a board from",
   const doc = readFileSync("docs/SOURCES.md", "utf8");
   const sources = [
     ...STRUCTURES.map((s) => s.source),
+    ...Object.values(SCENARIO_MODULES).map((m) => m.source),
+    BASIC_T_SPIN_SOURCE,
     ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === "guided" && s.puzzle.from ? [s.puzzle.from] : []))),
     ...DONATION_CARDS.flatMap((c) => c.examples.map((e) => e.source)),
     ...OPENER_CARDS.flatMap((c) => c.sources),

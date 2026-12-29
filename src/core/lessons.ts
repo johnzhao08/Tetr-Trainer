@@ -159,7 +159,7 @@ function structureLesson(l: StructureLesson): Lesson {
         id: "practice",
         title: "Build it unaided",
         kind: "practice",
-        text: "A new start with no ghosts. The mirror image follows.",
+        text: `${l.a.rows === l.b.rows ? "The same board" : "A new start"} with no ghosts. The mirror image follows.`,
         puzzles: [make("practice", l.b, l.title, false)],
       },
     ],
@@ -170,13 +170,14 @@ function structureLesson(l: StructureLesson): Lesson {
 // overhang, the second is the T that spins under it. Each board is the source
 // diagram with the overhang piece taken off. The O and the T are left out.
 //  I: Hard Drop, T-Spin Double Overhang Setups, diagram 1 ("I-1").
-//  J: https://winternebs.github.io/TETRIS-FAQ/tspin, "Building overhangs",
-//     third image (imgur B2a40do), the blue piece.
+//  J: winterNebs' FAQ, "Building overhangs", third image (imgur B2a40do), the
+//     blue piece.
 //  L: the board of the TST lesson (a triple, not a double).
-//  S: the same winterNebs section, second image (imgur lZrASYB), the green piece.
+//  S: the same section, second image (imgur lZrASYB), the green piece.
 //  Z: Hard Drop, T-Spin Double Overhang Setups, diagram 13 ("Z-2").
-type Overhang = { type: Tetromino; rows: string[]; from?: BoardSource; piece: Piece; t: Piece; goal: Goal; how: string };
+type Overhang = { type: Tetromino; rows: string[]; from: BoardSource; piece: Piece; t: Piece; goal: Goal; how: string };
 const TSD_OVERHANGS = hardDrop("T-Spin Double Overhang Setups");
+const WINTER_NEBS: BoardSource = { title: "winterNebs: TETRIS FAQ", url: "https://winternebs.github.io/TETRIS-FAQ/tspin" };
 const OVERHANGS: Overhang[] = [
   {
     type: "I",
@@ -190,6 +191,7 @@ const OVERHANGS: Overhang[] = [
   {
     type: "J",
     rows: ["..........", "..........", "......XX..", "......XX..", "XXX...XXXX", "XXXX.XXXXX"],
+    from: WINTER_NEBS,
     piece: { type: "J", x: 5, y: 3, rotation: 1 },
     t: { type: "T", x: 4, y: 1, rotation: 2 },
     goal: tsd,
@@ -207,6 +209,7 @@ const OVERHANGS: Overhang[] = [
   {
     type: "S",
     rows: ["..........", "..........", "XXX....XXX", "XXXX.XXXXX"],
+    from: WINTER_NEBS,
     piece: { type: "S", x: 5, y: 2, rotation: 1 },
     t: { type: "T", x: 4, y: 1, rotation: 2 },
     goal: tsd,

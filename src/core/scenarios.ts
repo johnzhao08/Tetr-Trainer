@@ -1,8 +1,10 @@
 import type { Tetromino } from "./board";
 import type { Scenario } from "./scenario";
+import { hardDrop } from "./sources";
+import type { BoardSource } from "./sources";
 
-// Drill content. Opener shapes are transcribed from the Hard Drop wiki
-// (see docs/LEARNING_RESEARCH.md) and checked in tests/scenarios.test.ts.
+// Drill content. Boards are diagrams of the Hard Drop wiki, numbered from 0 as
+// they come on the page, and checked in tests/scenarios.test.ts.
 
 export type ScenarioStep = {
   title: string;
@@ -14,11 +16,13 @@ export type ScenarioStep = {
 export type ScenarioModule = {
   title: string;
   intro: string;
+  source: BoardSource;
   steps: readonly ScenarioStep[];
 };
 
 const bag = (pieces: string) => [...pieces] as Tetromino[];
 
+// "TKI 3 Opening", diagram 53.
 export const TKI_GUIDE = [
   ".......J..",
   "L..ZZ.SJJJ",
@@ -26,7 +30,7 @@ export const TKI_GUIDE = [
   "LL*IIIISOO",
 ];
 
-// PCO with the I kept in hold (Hard Drop, "Perfect Clear Opener").
+// PCO with the I kept in hold: "Perfect Clear Opener", diagram 1.
 export const PCO_GUIDE = [
   "LLL.....SS",
   "LOO....SST",
@@ -34,7 +38,8 @@ export const PCO_GUIDE = [
   "JJJ....ZZT",
 ];
 
-// DT Cannon, bag 1 plus the left side of bag 2 ("Double Triple Cannon Setups").
+// DT Cannon, bag 1 plus the left side of bag 2: "Double Triple Cannon Setups",
+// diagram 12, with G for the grey cells.
 export const DT_GUIDE = [
   "..OO......",
   "..OO......",
@@ -53,6 +58,7 @@ export const SCENARIO_MODULES: Record<string, ScenarioModule> = {
   "tki-opener": {
     title: "TKI-3 opener",
     intro: "A first-bag T-spin double: the most common TETR.IO opener.",
+    source: hardDrop("TKI 3 Opening"),
     steps: [
       {
         title: "Fixed bag",
@@ -86,6 +92,7 @@ export const SCENARIO_MODULES: Record<string, ScenarioModule> = {
   "pc-opener": {
     title: "Perfect clear opener",
     intro: "Build the PCO with the first bag, then clear all four lines.",
+    source: hardDrop("Perfect Clear Opener"),
     steps: [
       {
         title: "Fixed bags",
@@ -118,6 +125,7 @@ export const SCENARIO_MODULES: Record<string, ScenarioModule> = {
   "tst-entry": {
     title: "T-spin triple entry",
     intro: "The SRS+ kick that drops a T three rows into a vertical slot.",
+    source: hardDrop("T-Spin Triple Overhang Setups"),
     steps: [
       {
         title: "Spin into the triple",
@@ -127,6 +135,7 @@ export const SCENARIO_MODULES: Record<string, ScenarioModule> = {
           "Hold is off. Restart to retry.",
         ],
         scenario: {
+          // Diagram 1.
           board: [
             "XXXX......",
             "XXX.......",
@@ -145,6 +154,7 @@ export const SCENARIO_MODULES: Record<string, ScenarioModule> = {
   "dt-cannon": {
     title: "DT Cannon",
     intro: "A T-spin Double that opens a T-spin Triple: ten lines of attack.",
+    source: hardDrop("Double Triple Cannon Setups"),
     steps: [
       {
         title: "Fixed bags",
