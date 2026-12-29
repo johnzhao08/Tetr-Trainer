@@ -90,6 +90,7 @@ export function PuzzleRun({
   onNext,
   onHome,
   title = def.title,
+  back,
   actions,
   hud,
   rush = false,
@@ -102,6 +103,8 @@ export function PuzzleRun({
   onNext: (() => void) | null;
   onHome: (settings?: Settings) => void;
   title?: string;
+  /** What the button to `onHome` says, when that is not the home screen. */
+  back?: string;
   /** Extra header buttons, left of Settings. */
   actions?: ReactNode;
   /** A status line above the board. */
@@ -177,7 +180,7 @@ export function PuzzleRun({
   );
   return (
     <>
-      <ModuleHeader title={title} onHome={() => onHome(settings)} onSettings={openSettings}>
+      <ModuleHeader title={title} back={back} onHome={() => onHome(settings)} onSettings={openSettings}>
         {actions}
       </ModuleHeader>
       {hud}

@@ -138,9 +138,9 @@ export default function App() {
         tier={view.tier}
         settings={settings}
         onHome={goHome}
-        onGuide={(next) => {
+        onGuide={(id, next) => {
           adopt(next);
-          open("donations");
+          open(id);
         }}
       />
     );

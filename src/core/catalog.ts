@@ -2,6 +2,7 @@
 // track; the T-spin and finesse modules are reference and warm-up material.
 
 import { DONATION_CARDS } from "./donationCards";
+import { guideExamples, GUIDES } from "./guides";
 import { OPENER_CARDS } from "./openerCards";
 import { DT_GUIDE, TKI_GUIDE } from "./scenarios";
 
@@ -59,7 +60,8 @@ export const SIDE_TRACK: readonly ModuleInfo[] = [
   },
 ];
 
-export const REFERENCE: readonly ModuleInfo[] = [
+/** Pages that explain a technique on boards. */
+export const TECHNIQUES: readonly ModuleInfo[] = [
   {
     id: "donations",
     title: "Donations",
@@ -67,6 +69,16 @@ export const REFERENCE: readonly ModuleInfo[] = [
     skills: ["T-spins", "Board vision"],
     preview: DONATION_CARDS[2].examples[0].rows,
   },
+  ...GUIDES.map((guide) => ({
+    id: guide.id,
+    title: guide.title,
+    summary: guide.summary,
+    skills: guide.skills,
+    preview: guideExamples(guide)[0].steps[0].rows,
+  })),
+];
+
+export const REFERENCE: readonly ModuleInfo[] = [
   {
     id: "t-spin-basics",
     title: "Basic T-spin setup",
@@ -82,4 +94,4 @@ export const REFERENCE: readonly ModuleInfo[] = [
   },
 ];
 
-export const MODULES: readonly ModuleInfo[] = [...SIDE_TRACK, ...REFERENCE];
+export const MODULES: readonly ModuleInfo[] = [...TECHNIQUES, ...SIDE_TRACK, ...REFERENCE];

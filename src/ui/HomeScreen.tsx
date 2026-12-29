@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { REFERENCE, SIDE_TRACK } from "../core/catalog";
+import { REFERENCE, SIDE_TRACK, TECHNIQUES } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
 import { HARVEST_EXPLAIN, SET_SIZE, themeCounts } from "../core/harvest";
 import { recentPlay } from "../core/coachHistory";
@@ -150,6 +150,13 @@ export function HomeScreen({
             {tab === "library" && (
               <>
                 <ModuleGroup
+                  id="techniques"
+                  title="Techniques"
+                  blurb="What strong players do, shape by shape, with numbers from real matches and boards to play."
+                  modules={TECHNIQUES}
+                  onOpen={onOpen}
+                />
+                <ModuleGroup
                   id="side-track"
                   title="Side track: openers"
                   blurb="Openers of your own are optional and matter less than midgame play. Learn them after your skills feel comfortable. To recognize somebody else's, see Openers to expect."
@@ -159,7 +166,7 @@ export function HomeScreen({
                 <ModuleGroup
                   id="reference"
                   title="Reference"
-                  blurb="Donations, kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
+                  blurb="Kick puzzles and finesse warm-ups to dip into any time. They are not scored or saved."
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />
