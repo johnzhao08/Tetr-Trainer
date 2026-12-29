@@ -13,16 +13,18 @@ import { PUZZLES } from "../src/core/puzzles";
 import { defaultSettings } from "../src/core/settings";
 import { hardDrop, LICENSE, realMatch } from "../src/core/sources";
 import type { BoardSource } from "../src/core/sources";
+import { itemId } from "../src/core/openerReview";
 import { OPENERS } from "../src/core/openers";
 import { SCENARIO_MODULES } from "../src/core/scenarios";
 import { STRUCTURES } from "../src/core/structures";
 import { BASIC_T_SPIN_SOURCE } from "../src/core/tSpinDrill";
+import { OpenersMet } from "../src/ui/FoeSection";
 import { LessonRecognize } from "../src/ui/LessonRecognize";
 import { PuzzlePanel } from "../src/ui/PuzzlePanel";
 import { OpenerScreen } from "../src/ui/OpenerScreen";
 import { ScenarioScreen } from "../src/ui/ScenarioScreen";
 import { SourceNote } from "../src/ui/SourceNote";
-import { TKIExample, TSpinDrillScreen } from "../src/ui/TSpinDrillScreen";
+import { TSpinDrillScreen } from "../src/ui/TSpinDrillScreen";
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 const note = (sources: BoardSource[]) => plain(renderToString(createElement(SourceNote, { sources })));
@@ -86,13 +88,27 @@ describe("credit for the boards of the wiki", () => {
       expect(html, id).toContain(`href="${module.source.url}"`);
       expect(html, id).toContain(LICENSE.name);
     }
-    for (const { id } of OPENERS)
-      expect(renderToString(createElement(OpenerScreen, { id, ...props })), id).toContain(`href="${SCENARIO_MODULES[id].source.url}"`);
+    for (const { id, canonical } of OPENERS)
+      // The list of first bags, and a due one that starts right away.
+      for (const initialItem of [undefined, itemId({ opener: id, bag: canonical[0], mirror: false })]) {
+        const html = renderToString(createElement(OpenerScreen, { id, initialItem, ...props }));
+        expect(html.includes("choose a first bag"), id).toBe(!initialItem);
+        expect(html, id).toContain(`href="${SCENARIO_MODULES[id].source.url}"`);
+        expect(html, id).toContain(LICENSE.name);
+      }
   });
   it("is on the T-spin drill, for its board and for the example", () => {
-    const html = renderToString(createElement(TSpinDrillScreen, { settings: defaultSettings(), onHome: () => {} }));
-    expect(html).toContain(`href="${BASIC_T_SPIN_SOURCE.url}"`);
-    expect(renderToString(createElement(TKIExample))).toContain(`href="${SCENARIO_MODULES["tki-opener"].source.url}"`);
+    const html = ([1, 2, 3, 4] as const).map((firstStep) =>
+      renderToString(createElement(TSpinDrillScreen, { firstStep, settings: defaultSettings(), onHome: () => {} })));
+    const { url } = SCENARIO_MODULES["tki-opener"].source;
+    expect(html.map((h) => h.includes(`href="${BASIC_T_SPIN_SOURCE.url}"`))).toEqual([true, true, false, false]);
+    expect(html.map((h) => h.includes(`href="${url}"`))).toEqual([false, false, true, false]);
+    expect(html.map((h) => h.includes(LICENSE.name))).toEqual([true, true, true, false]);
+  });
+  it("is under the first bags of openers met in a match", () => {
+    const met = Object.fromEntries(OPENER_CARDS.map(({ id }) => [id, { rounds: 1, won: 1, lost: 0 }]));
+    const html = renderToString(createElement(OpenersMet, { openers: { rounds: 11, met }, title: "", text: "", enough: 1, onStart: () => {} }));
+    for (const { sources } of OPENER_CARDS) expect(html).toContain(`href="${sources[0].url}"`);
   });
   it("is under the four boards of a round, in an order that gives nothing away", () => {
     for (const lesson of LESSONS)

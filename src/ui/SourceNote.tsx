@@ -3,6 +3,14 @@ import type { BoardSource } from "../core/sources";
 
 const link = (url: string, text: string) => <a href={url} target="_blank" rel="noreferrer">{text}</a>;
 
+/** Below cards that show a board and lead to its page. They are buttons, so none can hold a link. */
+export const WikiNote = () => (
+  <p className="step-note">
+    Many boards here are diagrams of the {link("https://harddrop.com/wiki/", "Hard Drop wiki")}, under{" "}
+    {link(LICENSE.url, LICENSE.name)}. What a card opens names the page.
+  </p>
+);
+
 const isWiki = ({ url }: BoardSource) => url?.includes("harddrop.com") ?? false;
 
 /** Says where the boards above come from: the pages of the wiki with their licence, then the rest. */

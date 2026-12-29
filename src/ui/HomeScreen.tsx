@@ -11,7 +11,6 @@ import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { puzzleGroups } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
-import { LICENSE } from "../core/sources";
 import { DataSection } from "./DataSection";
 import { RecentFoes } from "./FoeSection";
 import { YourMoments } from "./HardMoments";
@@ -27,6 +26,7 @@ import { RankBar } from "./RankBar";
 import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
 import { SkillsPanel } from "./SkillsPanel";
+import { WikiNote } from "./SourceNote";
 import { MatchSpeed } from "./SpeedSection";
 import { StageList } from "./StageList";
 import { TrendsSection } from "./TrendsSection";
@@ -171,11 +171,7 @@ export function HomeScreen({
                   modules={REFERENCE}
                   onOpen={onOpen}
                 />
-                <p className="step-note">
-                  Many boards are diagrams of the Hard Drop wiki, under{" "}
-                  <a href={LICENSE.url} target="_blank" rel="noreferrer">{LICENSE.name}</a>. The page behind each card
-                  says which ones.
-                </p>
+                <WikiNote />
                 <details className="more-drills">
                   <summary><h2>More drills</h2></summary>
                   <StageList
@@ -246,6 +242,7 @@ function PuzzleGroups({ onPuzzle }: { onPuzzle: (id: string) => void }) {
           </div>
         </div>
       ))}
+      <WikiNote />
     </section>
   );
 }
