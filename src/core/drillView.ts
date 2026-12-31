@@ -10,8 +10,9 @@ export function endText(end: DrillDef["end"]): string {
   if (end.lines !== undefined) parts.push(`clear ${end.lines} lines`);
   if (end.garbage) parts.push("dig out all the garbage");
   if (end.clean) parts.push("fix every covered hole");
-  if (end.opponentKO) parts.push("top out the opponent");
-  if (end.timeMs !== undefined)
+  if (end.opponentKO)
+    parts.push(`top out the opponent${end.timeMs === undefined ? "" : ` within ${Math.round(end.timeMs / 60_000)} minutes`}`);
+  else if (end.timeMs !== undefined)
     parts.push(`survive ${Math.round(end.timeMs / 1000)} seconds`);
   const text = parts.join(", or ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -26,7 +27,7 @@ export function constraintLines(def: DrillDef): string[] {
   const out: string[] = [];
   if (def.noHold) out.push("No hold: pressing hold breaks the rule.");
   if (def.quadsOnly)
-    out.push("Quads only: clearing 1 to 3 lines without a spin breaks the rule.");
+    out.push("Quads only: clearing 1 to 3 lines breaks the rule, spins included.");
   if (def.failOn?.violations !== undefined)
     out.push(`Fails after ${def.failOn.violations} rule breaks.`);
   if (def.failOn?.overPro !== undefined)
@@ -66,6 +67,12 @@ export function constraintLines(def: DrillDef): string[] {
 
 export type Remaining = { label: string; value: string };
 
+/** Minutes and whole seconds: "1:05". */
+export function clockText(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** Progress toward each end condition, as "left" counters for the HUD. */
 export function remaining(
   def: DrillDef,
@@ -83,13 +90,8 @@ export function remaining(
       label: "Garbage left",
       value: left(options.cheese.total - now.garbageCleared),
     });
-  if (end.timeMs !== undefined) {
-    const s = Math.max(0, Math.ceil((end.timeMs - now.elapsedMs) / 1000));
-    out.push({
-      label: "Time left",
-      value: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`,
-    });
-  }
+  if (end.timeMs !== undefined)
+    out.push({ label: "Time left", value: clockText(Math.max(0, Math.ceil((end.timeMs - now.elapsedMs) / 1000)) * 1000) });
   return out;
 }
 

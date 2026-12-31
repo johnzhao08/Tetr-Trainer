@@ -64,6 +64,21 @@ export function goalRows(gates: readonly Gate[], run: RunResult): GoalRow[] {
   ];
 }
 
+/** What each goal asks for, before there is a run to set beside it. */
+export function goalAims(gates: readonly Gate[]) {
+  const rows = goalRows(gates, { metrics: {}, done: false, assisted: false }).map(({ label, goal }) => ({ label, goal }));
+  // To win one match is how a match ends already.
+  return [...rows, ...gates.flatMap(({ metric, target, over }) => (metric !== "win" || over === "best" ? []
+    : { label: "Matches won", goal: `${Math.round(target * over.recent)} of your last ${over.recent}` }))];
+}
+
+/** The same in sentences, and how many runs each goal takes. */
+export function goalText(gates: readonly Gate[]): string {
+  const runs = ({ over }: Gate) => (over === "best" ? "One run is enough." : `Averaged over your last ${over.recent} runs.`);
+  return [...new Set(gates.map(runs))].map((span) =>
+    [...goalAims(gates.filter((g) => runs(g) === span)).map(({ label, goal }) => `${label}: ${goal}.`), span].join(" ")).join(" ");
+}
+
 /** How far along the goals are over several runs, or the best run so far. Gates of one level share their span. */
 export function spanLine(gates: readonly Gate[], progress: Progress): string | null {
   if (!gates.length) return null;

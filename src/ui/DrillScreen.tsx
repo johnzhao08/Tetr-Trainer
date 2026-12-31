@@ -187,9 +187,10 @@ function DrillRun({
   onGuide?: (id: string, settings: Settings) => void;
   onHome: (settings?: Settings) => void;
 }) {
-  const [goal] = useState(() => {
+  const [gates] = useState(() => {
     const found = levelFor(rank, readProgress(), def.id, skill);
-    return found?.skill.levels[found.index].goal;
+    const level = found?.skill.levels[found.index];
+    return level && "gates" in level ? level.gates : undefined;
   });
   const [run] = useState(() =>
     createRun(def, newSeed(), initial),
@@ -281,11 +282,13 @@ function DrillRun({
       <ModuleHeader title={def.title} onHome={goHome} onSettings={openSettings} />
       {playing ? (
         <main className="drill-layout drill-run">
-          <DrillGoal session={session} state={state} stage={stage} goal={goal} />
+          <DrillGoal session={session} state={state} stage={stage} gates={gates} />
           <section className="drill-play drill-with-queue" aria-label={def.title}>
             <div className="arena">
               <div className="hold-slot">
-                <div className="section-label">HOLD</div>
+                <div className="section-label">
+                  HOLD {!def.noHold && <kbd>{keyLabel(b.hold)}</kbd>}
+                </div>
                 <PiecePreview type={state.hold} muted={!state.canHold || !!def.noHold} />
               </div>
               <div className={garbageOn ? "board-wrap with-meter" : "board-wrap"}>
@@ -325,21 +328,23 @@ function DrillRun({
               <button className="button quiet" disabled={!state.canUndo} onClick={() => act(undo)}>
                 <Icon name="undo" />
                 Undo
+                <kbd>{keyLabel(b.undo)}</kbd>
               </button>
               <button className="button quiet" onClick={() => act(restart)}>
                 <Icon name="restart" />
                 Restart
+                <kbd>{keyLabel(b.restart)}</kbd>
               </button>
               <button className="button quiet" onClick={() => act(togglePause)}>
                 <Icon name={state.status === "paused" ? "play" : "pause"} />
                 {state.status === "paused" ? "Resume" : "Pause"}
+                <kbd>{keyLabel(b.pause)}</kbd>
               </button>
             </div>
             <p className="key-help">
-              {!def.noHold && <>Hold <kbd>{keyLabel(b.hold)}</kbd> · </>}
-              Undo <kbd>{keyLabel(b.undo)}</kbd> (run will not count) · Restart{" "}
-              <kbd>{keyLabel(b.restart)}</kbd>
-              {coach.askBest && <> · Best move <kbd>{keyLabel(b.bestMove)}</kbd> (run will not count)</>}
+              {coach.askBest
+                ? <>Stuck? Press <kbd>{keyLabel(b.bestMove)}</kbd> for the best move. A run with that or undo does not count.</>
+                : "A run with undo does not count."}
             </p>
           </section>
           <DrillHud session={session} state={state} />

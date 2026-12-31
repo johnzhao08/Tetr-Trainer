@@ -97,6 +97,8 @@ describe("drillController", () => {
 describe("view helpers", () => {
   it("describes objective and constraints", () => {
     expect(endText({ pieces: 100 })).toBe("Place 100 pieces");
+    // Running out of time is no win there, so it is a limit and not another way.
+    expect(endText({ opponentKO: true, timeMs: 360000 })).toBe("Top out the opponent within 6 minutes");
     expect(endText({ lines: 40, timeMs: 120000 })).toBe(
       "Clear 40 lines, or survive 120 seconds",
     );
