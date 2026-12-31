@@ -18,7 +18,7 @@ const playedText = ({ pieces, attack, dug }: Played) =>
 const thenText = ({ then }: HardMoment) => `${playedText(then)}${then.lost ? ", and you lost the round" : ""}.`;
 
 export const NO_MOMENTS =
-  "None yet. Open a match with Review a replay, at the top of the Progress tab, and stay there until the coach has read it.";
+  "None yet. Open a match with Review a replay, on the Train or Progress tab, and stay there until the coach has read it.";
 
 /** "3 of 9 still to beat." */
 export function LeftToBeat({ moments }: { moments: readonly HardMoment[] }) {
@@ -31,7 +31,7 @@ export const momentSource = ({ round, at }: HardMoment) =>
   `From round ${round} of your match on ${new Date(at).toLocaleDateString(undefined, { dateStyle: "long" })}.`;
 
 const Play = ({ onStart }: { onStart: (start: Start) => void }) => (
-  <button className="button primary" onClick={() => onStart({ kind: "drill", id: HARD_MOMENTS.id })}>
+  <button className="button" onClick={() => onStart({ kind: "drill", id: HARD_MOMENTS.id })}>
     Play your hard moments
     <Icon name="arrow" />
   </button>
@@ -74,16 +74,11 @@ export function FoundMoments({ moments, onStart }: { moments: readonly HardMomen
 
 /** Those of all your matches, on the Progress tab. */
 export function YourMoments({ moments, onStart }: { moments: readonly HardMoment[]; onStart: (start: Start) => void }) {
+  if (!moments.length) return null;
   return (
-    <Section about="The stretches of your matches that cost you most, to play again until you do better.">
-      {moments.length ? (
-        <>
-          <p><LeftToBeat moments={moments} /></p>
-          <Play onStart={onStart} />
-        </>
-      ) : (
-        <p className="step-note">{NO_MOMENTS}</p>
-      )}
+    <Section about="What cost you most in your matches, to play again.">
+      <p><LeftToBeat moments={moments} /></p>
+      <Play onStart={onStart} />
     </Section>
   );
 }

@@ -115,7 +115,7 @@ function miniKeeper(
     title: `${piece}-spin mini ${name}`,
     from: hardDrop(page),
     themes: ["All-mini B2B"],
-    prompt: `Clear ${lines === 1 ? "a line" : "two lines"} with a ${piece} mini spin and keep B2B at 4.`,
+    prompt: `Clear ${lines === 1 ? "a line" : "two lines"} with ${"SL".includes(piece) ? "an" : "a"} ${piece} mini spin and keep B2B at 4.`,
     hint: `Make a rotation your last move, so the ${piece} cannot move afterward.`,
     explanation: MINI_WHY,
     position: { rows, queue: [piece], b2b: 3 },
@@ -147,12 +147,3 @@ export function findPuzzle(id: string): PuzzleDef | null {
   return PUZZLES.find((p) => p.id === id) ?? null;
 }
 
-/** Puzzles grouped by their first theme, in list order. */
-export function puzzleGroups(): { theme: string; puzzles: PuzzleDef[] }[] {
-  const groups = new Map<string, PuzzleDef[]>();
-  for (const p of PUZZLES) {
-    const theme = p.themes[0];
-    groups.set(theme, [...(groups.get(theme) ?? []), p]);
-  }
-  return [...groups].map(([theme, puzzles]) => ({ theme, puzzles }));
-}

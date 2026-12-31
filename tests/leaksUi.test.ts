@@ -42,7 +42,7 @@ it("says what is missing for a comparison", () => {
 
 it("has clear states without data and without leaks", () => {
   const none = show();
-  expect(none).toContain("The coach needs 100 checked pieces from the last 7 days. It has 0 so far.");
+  expect(none).toContain("The coach has checked 0 of the 100 pieces it needs from the last 7 days.");
   expect(none).not.toContain("<button");
   expect(show(entry(1, 150, {}))).toContain("No clear leaks in the last 150 pieces checked.");
 });
@@ -57,10 +57,10 @@ it("is on the progress tab, from the saved history", () => {
   })).replace(/<!-- -->/g, "");
   expect(out).toContain("Your leaks</h2>");
   expect(out).toContain("Gaps buried under blocks: 7 per 100 pieces");
-  expect(out).toContain("Speed and finesse</h2>");
+  expect(out).toContain("Review a replay</button>");
 });
 
-it("adds up the speed of your matches, and says how to get there", () => {
+it("adds up the speed of your matches, once there are any", () => {
   const part = (pieces: number, ms: number) => ({ pieces, ms: pieces * ms, clean: pieces, attack: 0, dug: 0 });
   const play = { calm: part(30, 500), dig: part(30, 2000), attack: part(0, 0) };
   const speed = (...entries: HistoryEntry[]) =>
@@ -70,10 +70,10 @@ it("adds up the speed of your matches, and says how to get there", () => {
   // 30 pieces of a kind say nothing yet, 60 do.
   expect(speed(one)).toContain("Too few pieces");
   const out = speed(one, { ...one, id: "other" });
-  expect(out).toContain("your 2 matches of the last 4 weeks");
+  expect(out).toContain("Your 2 matches of the last 4 weeks, next to A rank players.");
   expect(out).toContain("Furthest from A rank: speed while digging.");
   expect(out).toContain("Start Dig and send back");
-  const none = speed(entry(1, 100, {}));
-  expect(none).toContain("Review a replay");
-  expect(none).not.toMatch(/<button|<table/);
+  // The table is for who wants to know more.
+  expect(out).toContain("<summary>All numbers</summary>");
+  expect(speed(entry(1, 100, {}))).toBe("");
 });

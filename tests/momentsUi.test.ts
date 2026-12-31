@@ -107,7 +107,9 @@ describe("where hard moments are found", () => {
 
   it("says where they come from when there are none", () => {
     browser();
-    for (const out of [intro([]), screen(), html(createElement(YourMoments, { moments: [], onStart: noop }))]) {
+    // The Progress tab has a button for it instead.
+    expect(html(createElement(YourMoments, { moments: [], onStart: noop }))).toBe("");
+    for (const out of [intro([]), screen()]) {
       expect(out).toContain("Review a replay");
       expect(out).not.toContain(">Start");
     }

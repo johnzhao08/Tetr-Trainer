@@ -57,9 +57,8 @@ export type GuideTable = {
 export type Guide = {
   id: string;
   title: string;
-  /** For the card in the Library. */
+  /** For the card on the Learn tab. */
   summary: string;
-  skills: readonly string[];
   intro: string;
   practise: readonly Practise[];
   basics: { title: string; points: readonly (readonly [name: string, text: string])[] };

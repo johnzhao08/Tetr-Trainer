@@ -21,7 +21,7 @@ export function SpinMenu({
   progress: Progress;
   onTier: (id: string) => void;
   onRush: () => void;
-  /** Opens a page of the Library, by its id. */
+  /** Opens a page of the Learn tab, by its id. */
   onGuide: (id: string) => void;
 }) {
   const top = best(progress, RUSH_ID, "score");

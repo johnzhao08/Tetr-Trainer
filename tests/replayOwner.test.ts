@@ -208,8 +208,8 @@ describe("saved with your history", () => {
   });
 
   it("can be backed up when nothing else is saved", () => {
-    const { progress, training } = emptyData();
-    const off = () => renderToString(createElement(DataSection, { progress, training, onChange: () => {} })).split("disabled").length;
+    vi.stubGlobal("localStorage", s);
+    const off = () => renderToString(createElement(DataSection, { onChange: () => {} })).split("disabled").length;
     const before = off();
     keepMine(s, key, false);
     expect(off()).toBeLessThan(before);

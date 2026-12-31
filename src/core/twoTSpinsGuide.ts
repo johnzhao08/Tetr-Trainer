@@ -21,7 +21,6 @@ export const TWO_T_SPINS: Guide = {
   id: "two-t-spins",
   title: "Two T-spins from one build",
   summary: "Cut Copy and its relatives: the first T clears two rows, and the slot of the next T is there.",
-  skills: ["T-spins", "Board vision"],
   intro:
     "Some builds hold two T-spins: once the rows of the first are gone, the slot of the second is there. At X+ rank " +
     "that was so after 8 of 100 full doubles and triples. Late in a round X+ players mostly get a Fractal or a " +
@@ -267,7 +266,7 @@ export const TWO_T_SPINS: Guide = {
         {
           title: "When it is good",
           items: [
-            "The hole is an open column. Then the first T is a donation too, as in 18 of 100 of the first kind at X+ rank. See Donations in the Library.",
+            "The hole is an open column. Then the first T is a donation too, as in 18 of 100 of the first kind at X+ rank. See Donations on the Learn tab.",
           ],
         },
         {
@@ -279,7 +278,7 @@ export const TWO_T_SPINS: Guide = {
     {
       id: "train",
       name: "The hole two columns aside: Shachiku Train",
-      also: "The next relative of the Cut Copy. Here the open column stays covered until the second T. More about covers under Donations in the Library.",
+      also: "The next relative of the Cut Copy. Here the open column stays covered until the second T. More about covers under Donations on the Learn tab.",
       examples: [
         {
           id: "train",

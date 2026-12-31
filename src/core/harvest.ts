@@ -18,9 +18,6 @@ export const SET_SIZE = 10;
 export const PUZZLES_KEY = "tetr-trainer.puzzles.v1";
 
 /** Plain-language explanation of the harvest rules, for the home section. */
-export const HARVEST_EXPLAIN =
-  "After a drill, the moments in the coach's summary are saved here on their own, at most 5 per run. From a replay you save them yourself. Each asks for the coach's move, or one just as good. A puzzle you solve without the hint comes back later each time, and one you miss comes back soon.";
-
 export function rowsOf(board: Board): string[] {
   let top = -1;
   board.forEach((row, y) => {
@@ -110,16 +107,6 @@ export function mergePuzzles(
 
 /** "none": the coach has nothing to say about it; "failed": storage refused. */
 export type MomentResult = "saved" | "none" | "failed";
-
-export function themeCounts(
-  puzzles: readonly PuzzleDef[],
-): { theme: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const p of puzzles) counts.set(p.themes[0], (counts.get(p.themes[0]) ?? 0) + 1);
-  return [...counts]
-    .map(([theme, count]) => ({ theme, count }))
-    .sort((a, b) => b.count - a.count || a.theme.localeCompare(b.theme));
-}
 
 // Storage -------------------------------------------------------------
 

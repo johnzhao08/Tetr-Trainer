@@ -54,8 +54,8 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
       {rounds && <p>{rounds}</p>}
       {drills && (
         <div className="data-actions">
-          {ids.map((id, i) => (
-            <button key={id} className={i ? "button" : "button primary"} onClick={() => onStart({ kind: "drill", id })}>
+          {ids.map((id) => (
+            <button key={id} className="button" onClick={() => onStart({ kind: "drill", id })}>
               Start {findDrill(id)!.drill.title}
               <Icon name="arrow" />
             </button>

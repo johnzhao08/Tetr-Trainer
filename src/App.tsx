@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { createFreeplay } from "./ui/useTrainer";
+import { DataSection } from "./ui/DataSection";
 import { FreeplayScreen } from "./ui/FreeplayScreen";
 import { CoachLog, FREEPLAY_KEPT } from "./core/coachLog";
 import type { Pressure } from "./ui/FreeplayStats";
@@ -34,7 +35,7 @@ type View =
   | { kind: "handling" }
   | { kind: "decision" }
   | { kind: "module"; id: string; item?: string; from?: string }
-  | { kind: "drill"; id: string }
+  | { kind: "drill"; id: string; skill?: string }
   | { kind: "vision" }
   | { kind: "spin"; tier?: string }
   | { kind: "puzzle"; id: string; set?: PuzzleDef[] }
@@ -51,8 +52,10 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Kept here so returning home lands on the section you left.
-  const [homeTab, setHomeTab] = useState<HomeTab>("skills");
+  const [homeTab, setHomeTab] = useState<HomeTab>("train");
   const [player, setPlayer] = useState(readPlayer);
+  // Goes up when a backup or a reset replaced what home shows.
+  const [dataVersion, setDataVersion] = useState(0);
   // Starting audio can take a tenth of a second, which the first key of a run
   // must not wait for. Any click before it, such as the one on Start, will do.
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function App() {
   };
   const start = (to: Start, next?: Settings) => {
     adopt(next);
-    setView(to.kind === "spin" ? to : { kind: "drill", id: to.id });
+    setView(to);
   };
   /** `from`: the drill that led there, for the way back. */
   const open = (id: string, next?: Settings, from?: string) => {
@@ -122,8 +125,9 @@ export default function App() {
   if (view.kind === "drill")
     return (
       <DrillScreen
-        key={view.id}
+        key={`${view.id} ${view.skill}`}
         id={view.id}
+        skill={view.skill}
         player={player}
         settings={settings}
         onDrill={(id, next) => {
@@ -195,7 +199,19 @@ export default function App() {
         setView({ kind: "handling" });
       }}
       onClose={() => setSettingsOpen(false)}
-    />
+    >
+      {view.kind === "home" && (
+        <DataSection
+          onChange={() => {
+            setDataVersion((n) => n + 1);
+            // A backup may have brought a saved rank with it.
+            setPlayer(readPlayer());
+            // What it saved is gone, so it must not look as if it still counts.
+            setReplay(null);
+          }}
+        />
+      )}
+    </SettingsDialog>
   );
   if (view.kind === "replay")
     return (
@@ -214,6 +230,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <HomeScreen
+        key={dataVersion}
         tab={homeTab}
         onTab={setHomeTab}
         player={player}
@@ -225,8 +242,6 @@ export default function App() {
           setView({ kind: "freeplay" });
         }}
         onReplay={() => setView({ kind: "replay" })}
-        // What it saved is gone, so it must not look as if it still counts.
-        onDataReplaced={() => setReplay(null)}
         onOpen={open}
         instantSoftDrop={settings.instantSoftDrop}
         onReviewOpener={(item) => {

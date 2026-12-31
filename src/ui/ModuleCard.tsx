@@ -21,13 +21,6 @@ export function ModuleCard({
       <strong>{module.title}</strong>
       <span>{module.summary}</span>
       {module.note && <span className="card-note">{module.note}</span>}
-      <span className="card-tags">
-        {module.skills.map((skill) => (
-          <span key={skill} className="skill-tag">
-            {skill}
-          </span>
-        ))}
-      </span>
     </button>
   );
 }

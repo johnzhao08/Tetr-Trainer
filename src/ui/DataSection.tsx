@@ -1,23 +1,18 @@
 import { useRef, useState } from "react";
 import { emptyData, exportBackup, importBackup } from "../core/backup";
-import type { Progress } from "../core/progress";
 import { isTrainingEmpty } from "../core/training";
-import type { Training } from "../core/training";
 import { hasPuzzleData } from "../core/harvest";
-import { readCoachHistory, readMoments, readPlayer, readPuzzleStore, writeAll } from "./progressStorage";
+import { More } from "./More";
+import { readCoachHistory, readMoments, readPlayer, readProgress, readPuzzleStore, readTraining, writeAll } from "./progressStorage";
 
 type Message = { kind: "ok" | "error"; text: string } | null;
 
-// Export, import and reset for the saved drill history and training data.
-export function DataSection({
-  progress,
-  training,
-  onChange,
-}: {
-  progress: Progress;
-  training: Training;
-  onChange: (progress: Progress, training: Training) => void;
+/** Backup and reset of everything saved. It stands in the form of the settings, so no button may send that. */
+export function DataSection({ onChange }: {
+  /** After a reset or an import. */
+  onChange: () => void;
 }) {
+  const [{ progress, training }, setData] = useState(() => ({ progress: readProgress(), training: readTraining() }));
   const [text, setText] = useState("");
   const [message, setMessage] = useState<Message>(null);
   const [confirming, setConfirming] = useState(false);
@@ -44,7 +39,8 @@ export function DataSection({
       });
       return false;
     }
-    onChange(data.progress, data.training);
+    setData(data);
+    onChange();
     setMessage({ kind: "ok", text: okText });
     return true;
   };
@@ -64,7 +60,7 @@ export function DataSection({
       await navigator.clipboard.writeText(backup());
       setMessage({ kind: "ok", text: "Backup copied to the clipboard." });
     } catch {
-      setMessage({ kind: "error", text: "Copy failed. Use Download instead." });
+      setMessage({ kind: "error", text: "Copy failed. Download a backup instead." });
     }
   };
   const doImport = (source: string) => {
@@ -72,7 +68,7 @@ export function DataSection({
     if (!result) {
       setMessage({
         kind: "error",
-        text: "That is not a valid backup, or none of its sessions were valid. Nothing was changed.",
+        text: "That is not a valid backup, or none of its runs were valid. Nothing was changed.",
       });
       return;
     }
@@ -82,12 +78,12 @@ export function DataSection({
         progress: result.progress.progress, training: result.training ?? training, puzzles: result.puzzles,
         player: result.player ?? undefined, coach: result.coach ?? undefined, moments: result.moments ?? undefined,
       },
-      `Imported ${accepted} ${accepted === 1 ? "session" : "sessions"}, replacing your saved progress.` +
+      `Loaded ${accepted} ${accepted === 1 ? "run" : "runs"}, in place of what was saved.` +
         (skipped > 0
           ? ` Skipped ${skipped} invalid or duplicate ${skipped === 1 ? "record" : "records"}.`
           : "") +
         (trimmed > 0
-          ? ` Dropped ${trimmed} older ${trimmed === 1 ? "session" : "sessions"} past the storage limit.`
+          ? ` Dropped ${trimmed} older ${trimmed === 1 ? "run" : "runs"} past the storage limit.`
           : ""),
     );
     if (ok) setText("");
@@ -108,22 +104,16 @@ export function DataSection({
 
   return (
     <section className="data-section" aria-labelledby="data-title">
-      <div className="level-heading">
-        <h2 id="data-title">Your data</h2>
-        <p>
-          {count} saved {count === 1 ? "session" : "sessions"}, kept in this
-          browser only.
-        </p>
-      </div>
+      <h3 id="data-title">Your data</h3>
+      <p className="settings-note">
+        {count} saved {count === 1 ? "run" : "runs"}, in this browser only.
+      </p>
       <div className="data-actions">
-        <button className="button" onClick={download} disabled={!hasData}>
-          Download JSON
+        <button type="button" className="button" onClick={download} disabled={!hasData}>
+          Download a backup
         </button>
-        <button className="button" onClick={copy} disabled={!hasData}>
-          Copy to clipboard
-        </button>
-        <button className="button" onClick={() => file.current?.click()}>
-          Import file
+        <button type="button" className="button" onClick={() => file.current?.click()}>
+          Load a backup
         </button>
         <input
           ref={file}
@@ -133,56 +123,48 @@ export function DataSection({
           aria-label="Backup file"
           onChange={(e) => onFile(e.target.files?.[0])}
         />
-      </div>
-      <label className="data-paste">
-        <span>Or paste an exported backup</span>
-        <textarea
-          value={text}
-          rows={3}
-          spellCheck={false}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
-      <div className="data-actions">
-        <button
-          className="button"
-          disabled={text.trim() === ""}
-          onClick={() => doImport(text)}
-        >
-          Import pasted data
-        </button>
-        {confirming ? (
-          <>
-            <span>Delete all saved progress, training, coach history, hard moments and your rank?</span>
-            <button
-              className="button danger"
-              onClick={() => {
-                setConfirming(false);
-                apply(emptyData(), "Progress reset.");
-              }}
-            >
-              Yes, reset
-            </button>
-            <button className="button quiet" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            className="button quiet"
-            disabled={!hasData}
-            onClick={() => setConfirming(true)}
-          >
-            Reset progress
+        {!confirming && (
+          <button type="button" className="button quiet" disabled={!hasData} onClick={() => setConfirming(true)}>
+            Delete everything
           </button>
         )}
       </div>
+      {confirming && (
+        <div className="data-actions">
+          <span>Delete all runs, puzzles, coach history, hard moments and your rank?</span>
+          <button
+            type="button"
+            className="button danger"
+            onClick={() => {
+              setConfirming(false);
+              apply(emptyData(), "Everything is deleted.");
+            }}
+          >
+            Yes, delete
+          </button>
+          <button type="button" className="button quiet" onClick={() => setConfirming(false)}>
+            Keep it
+          </button>
+        </div>
+      )}
       <p
         className={message?.kind === "error" ? "data-message error" : "data-message"}
         role={message?.kind === "error" ? "alert" : "status"}
       >
         {message?.text}
       </p>
+      <More title="Copy and paste a backup">
+        <button type="button" className="button" onClick={copy} disabled={!hasData}>
+          Copy to clipboard
+        </button>
+        <label className="data-paste">
+          <span>Paste a backup here</span>
+          <textarea value={text} rows={3} spellCheck={false} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <button type="button" className="button" disabled={text.trim() === ""} onClick={() => doImport(text)}>
+          Load what I pasted
+        </button>
+      </More>
     </section>
   );
 }

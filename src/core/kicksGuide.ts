@@ -13,7 +13,6 @@ export const KICKS_GUIDE: Guide = {
   id: "kicks",
   title: "Kicks that matter",
   summary: "How a turn moves a piece in under a roof, and the few kicks that nearly all real spins use.",
-  skills: ["T-spins", "All-spins", "Finesse"],
   intro:
     "A piece that cannot turn on the spot looks for room next to it. That jump is a kick, and it is how a piece gets " +
     "to places it could never fall into. There are many, but eight shapes make up 98 of 100 that X+ players use, and " +

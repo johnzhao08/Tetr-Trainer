@@ -173,8 +173,8 @@ describe("speed and finesse", () => {
   });
 
   it("goes by the match when no rank was picked, and says so", () => {
-    expect(speed({ ...play, calm: { ...part(100, 500, 90), attack: 50 } })).toContain("looks like A rank");
-    expect(speed(play, "SS")).not.toContain("looks like");
+    expect(speed({ ...play, calm: { ...part(100, 500, 90), attack: 50 } })).toContain("you look like A rank");
+    expect(speed(play, "SS")).not.toContain("look like");
     expect(speed(play, "SS")).toContain("U rank");
   });
 

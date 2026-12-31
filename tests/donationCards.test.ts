@@ -98,7 +98,7 @@ describe("the kinds of donation", () => {
 describe("the page", () => {
   const html = renderToString(createElement(DonationsScreen, { settings: defaultSettings(), onHome: () => {}, onStart: () => {} }))
     .replace(/<!-- -->/g, "");
-  it("is in the Library", () => {
+  it("is on the Learn tab", () => {
     expect(TECHNIQUES.some((m) => m.id === "donations")).toBe(true);
   });
   it("shows each kind with three pictures an example, its share and a way to practise it", () => {

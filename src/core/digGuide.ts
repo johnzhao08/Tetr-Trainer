@@ -16,7 +16,6 @@ export const DIGGING: Guide = {
   id: "digging",
   title: "Digging garbage",
   summary: "Get down to the next hole and send while you dig: what to count, what to keep open, and which piece turns an opening.",
-  skills: ["Digging", "Board vision"],
   intro:
     "Garbage is gone when its hole is filled, so digging means getting to one hole after the other. " +
     "On the boards here grey is garbage, pale blocks are your own from before, and bright ones are the pieces to play.",

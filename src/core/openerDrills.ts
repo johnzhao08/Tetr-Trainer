@@ -14,7 +14,7 @@ const drillFor = (against: OpenerName): DrillDef => {
     why: `The attacks come from real players who started with this opener, at the speed of your rank. In each of the first four bags they send ${bags!.join(", ")} lines on average.`,
     how: [
       ...answer,
-      "The Library shows what it looks like on the other board, under Openers to expect.",
+      "Openers to expect, on the Learn tab, shows what it looks like on the other board.",
     ],
     against,
     // The rank is a placeholder; see `forPlayer`.

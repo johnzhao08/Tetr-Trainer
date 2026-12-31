@@ -36,6 +36,7 @@ const MATCH_END: Record<string, string> = { opponentKO: "You won", topOut: "You 
  */
 export function DrillResults({
   session,
+  skill: chosen,
   stage,
   outcome,
   before,
@@ -52,6 +53,8 @@ export function DrillResults({
   rank = "B",
 }: {
   session: DrillSession;
+  /** The skill it was opened for. */
+  skill?: string;
   /** Null for a drill outside the stages. */
   stage: Stage | null;
   rank?: Rank;
@@ -87,7 +90,7 @@ export function DrillResults({
   const breaks = breakItems(session, before, onRetryFrom);
   const report = coachable(def) ? coach : undefined;
   // A skill drill shows its skill goal in place of the old stage gates.
-  const skill = skillRun(rank, progress, def.id);
+  const skill = skillRun(rank, progress, def.id, chosen);
   const gates = skill?.gates ?? (stage ? drillGates(stage, def.id) : []);
   const passed = !skill && !!stage && drillPassed(progress, stage, def);
   const next = firstUnpassedDrill(progress, recommendedStage(progress));

@@ -15,7 +15,6 @@ export const STACK_PLAN: Guide = {
   id: "stack-plan",
   title: "Planning your stack",
   summary: "Think a bag ahead: count towards the quad, choose the column of the well, and see a T-spin before its slot is there.",
-  skills: ["Stacking", "T-spins", "Board vision"],
   intro:
     "A good place for one piece is not yet a plan. This page is about the next seven to fourteen pieces: whether the " +
     "rows are ready when the I comes, and which piece has to go down first so that the T finds a slot.",

@@ -2,6 +2,7 @@ import { METRIC_INFO } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { trendSeries, weekPositions } from "../core/trends";
 import type { WeekPoint } from "../core/trends";
+import { More } from "./More";
 
 const W = 280;
 const H = 90;
@@ -56,60 +57,55 @@ function Trend({ title, points }: { title: string; points: readonly WeekPoint[] 
   return (
     <div className="trend-group">
       <h3>{title}</h3>
-      {points.length === 0 ? (
-        <p className="level-detail">No data yet.</p>
-      ) : (
-        <>
-          <div className="trend-charts">
-            <LineChart points={points} pick={(p) => p.app} label="APP" format={METRIC_INFO.app.format} />
-            <LineChart points={points} pick={(p) => p.pps} label="PPS" format={METRIC_INFO.pps.format} />
-          </div>
-          <details className="trend-table">
-            <summary>Weekly numbers</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Week</th>
-                  <th scope="col">Games</th>
-                  <th scope="col">APP</th>
-                  <th scope="col">PPS</th>
-                  <th scope="col">Est. rank</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map((p) => (
-                  <tr key={p.week}>
-                    <th scope="row">{p.week}</th>
-                    <td>{p.count}</td>
-                    <td>{METRIC_INFO.app.format(p.app)}</td>
-                    <td>{METRIC_INFO.pps.format(p.pps)}</td>
-                    <td>{p.rank}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </>
-      )}
+      <div className="trend-charts">
+        <LineChart points={points} pick={(p) => p.app} label="Attack per piece" format={METRIC_INFO.app.format} />
+        <LineChart points={points} pick={(p) => p.pps} label="Pieces per second" format={METRIC_INFO.pps.format} />
+      </div>
     </div>
   );
 }
 
+function WeekTable({ title, points }: { title: string; points: readonly WeekPoint[] }) {
+  return (
+    <table>
+      <caption>{title}</caption>
+      <thead>
+        <tr>
+          {["Week", "Games", "APP", "PPS", "Est. rank"].map((name) => <th key={name} scope="col">{name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {points.map((p) => (
+          <tr key={p.week}>
+            <th scope="row">{p.week}</th>
+            <td>{p.count}</td>
+            <td>{METRIC_INFO.app.format(p.app)}</td>
+            <td>{METRIC_INFO.pps.format(p.pps)}</td>
+            <td>{p.rank}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Weekly averages; nothing before the first game. */
 export function TrendsSection({ progress }: { progress: Progress }) {
   const { freeplay, drills } = trendSeries(progress);
+  const series = [{ title: "Freeplay", points: freeplay }, { title: "Drills", points: drills }].filter((s) => s.points.length > 0);
+  if (!series.length) return null;
   return (
     <section className="level-section" aria-labelledby="trends-title">
       <div className="level-heading">
         <h2 id="trends-title">Your trends</h2>
-        <p>
-          Weekly averages. Check whether improving a drill moves your freeplay
-          APP and PPS. Turn on saving in freeplay to fill the first chart.
-        </p>
+        <p>Averages by week.{!freeplay.length && " Turn on saving in freeplay to compare it here."}</p>
       </div>
       <div className="trend-grid">
-        <Trend title="Freeplay" points={freeplay} />
-        <Trend title="Drills" points={drills} />
+        {series.map((s) => <Trend key={s.title} {...s} />)}
       </div>
+      <More title="Numbers by week">
+        <div className="trend-table">{series.map((s) => <WeekTable key={s.title} {...s} />)}</div>
+      </More>
     </section>
   );
 }
