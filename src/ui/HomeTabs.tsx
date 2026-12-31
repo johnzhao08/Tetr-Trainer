@@ -2,11 +2,10 @@ import { useRef } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 export const HOME_TABS = [
-  { id: "skills", label: "Skills" },
+  { id: "train", label: "Train" },
   { id: "puzzles", label: "Puzzles" },
+  { id: "learn", label: "Learn" },
   { id: "progress", label: "Progress" },
-  { id: "library", label: "Library" },
-  { id: "tools", label: "Tools" },
 ] as const;
 export type HomeTab = (typeof HOME_TABS)[number]["id"];
 

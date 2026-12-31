@@ -9,5 +9,5 @@ import { TWO_T_SPINS } from "./twoTSpinsGuide";
 
 export * from "./guide";
 
-/** Every technique with a page in the Library, in the order it is shown there. */
+/** Every technique with a page on the Learn tab, in the order it is shown there. */
 export const GUIDES: readonly Guide[] = [T_SINGLES, TWO_T_SPINS, ALL_SPINS, KICKS_GUIDE, STACK_PLAN, CLEAN_UP, DIGGING];

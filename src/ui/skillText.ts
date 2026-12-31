@@ -29,11 +29,13 @@ function nowText(gate: Gate, check: Check, label: string, progress: Progress) {
 
 /** One line and bar share for each thing the level asks for. */
 export function levelRows(level: SkillLevel, status: LevelStatus, progress: Progress) {
-  return status.checks.map((check, i) => {
+  // Until an average has all its runs, each line would only count them again.
+  const checks = "gates" in level && status.checks.every((c) => c.value === null) ? status.checks.slice(0, 1) : status.checks;
+  return checks.map((check, i) => {
     if ("tiers" in level)
       return { text: `${check.label}: ${statusText(tierStatus(progress, level.tiers[i]))}`, share: check.progress };
     // With two things to reach, each line says which one it is.
-    const label = level.gates.length > 1 ? check.label[0].toLowerCase() + check.label.slice(1) : "";
+    const label = checks.length > 1 ? check.label[0].toLowerCase() + check.label.slice(1) : "";
     return { text: nowText(level.gates[i], check, label, progress), share: check.progress };
   });
 }

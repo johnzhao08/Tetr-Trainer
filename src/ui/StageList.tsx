@@ -115,9 +115,8 @@ function StageItem({
             <button className="drill-card" onClick={onDecision}>
               <strong>Break or keep? (simulated)</strong>
               <span>
-                Simulated decision drill: positions are generated and scored by
-                simulating both choices against a scripted opponent. They are practice
-                for reading the situation, not rules.
+                End your Back-to-Back chain or keep it? Both choices are played out by a
+                simulation, so this is practice and not a rule.
               </span>
               <span className="drill-card-best">{decisionText(progress)}</span>
             </button>

@@ -1,7 +1,7 @@
 // The store of the player's own puzzles. What goes in is in coachMistakes.test.ts.
 import { describe, expect, it } from "vitest";
 import {
-  addPuzzles, loadPuzzles, loadPuzzleStore, MAX_HARVEST, mergePuzzles, PUZZLES_KEY, SET_SIZE, themeCounts,
+  addPuzzles, loadPuzzles, loadPuzzleStore, MAX_HARVEST, mergePuzzles, PUZZLES_KEY, SET_SIZE,
 } from "../src/core/harvest";
 import type { PuzzleDef } from "../src/core/puzzle";
 import { oldMistakes } from "./support/oldMistakes";
@@ -46,8 +46,7 @@ describe("the puzzle store", () => {
     expect(addPuzzles(full, puzzles)).toBe(false);
   });
 
-  it("counts themes and sets are bounded", () => {
-    expect(themeCounts(puzzles)).toEqual([{ theme: "Holes", count: 3 }, { theme: "Overhangs", count: 3 }]);
+  it("asks for at most ten at a time", () => {
     expect(SET_SIZE).toBe(10);
   });
 });

@@ -215,7 +215,7 @@ describe("your puzzles on the home screen", () => {
     const html = home([mistake("a"), moment("b", 1), waiting("c")]);
     expect(html).toContain('<button class="button primary">Practise 2 due</button>');
     expect(html).toContain("1 more later this week.");
-    expect(home([mistake("a"), moment("b", 1)], "skills")).toContain('Puzzles<span class="tab-badge">2');
+    expect(home([mistake("a"), moment("b", 1)], "train")).toContain('Puzzles<span class="tab-badge">2');
   });
 
   it("asks at most ten at a time", () => {

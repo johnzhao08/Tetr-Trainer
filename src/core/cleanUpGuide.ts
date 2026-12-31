@@ -17,7 +17,6 @@ export const CLEAN_UP: Guide = {
   id: "clean-up",
   title: "Cleaning up",
   summary: "What to do after a triple, a misdrop or an overhang you no longer need, and when a plain clear is worth the chain.",
-  skills: ["Stacking", "All-spins"],
   intro:
     "Every game leaves covered cells: after a triple, after a piece in the wrong place, under an overhang that never got " +
     "its T. A cell is covered when it is empty and has a block above it. Here is how to open or fill one, and what it costs.",

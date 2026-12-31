@@ -130,7 +130,7 @@ describe("the examples of every guide", () => {
 });
 
 describe("a guide", () => {
-  it("is in the Library, with drills and tiers that exist", () => {
+  it("is on the Learn tab, with drills and tiers that exist", () => {
     expect(TECHNIQUES.map((m) => m.id)).toEqual(["donations", ...GUIDES.map((g) => g.id)]);
     for (const { id, practise } of GUIDES) {
       expect(MODULES.some((m) => m.id === id)).toBe(true);

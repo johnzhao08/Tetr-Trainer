@@ -13,7 +13,6 @@ export const ALL_SPINS: Guide = {
   id: "all-spins",
   title: "Spins of the other pieces",
   summary: "Clear lines with an S, Z, J, L or I and keep Back-to-Back: the shapes real players use, and how to set them up.",
-  skills: ["All-spins", "Board vision"],
   intro:
     "In TETRA LEAGUE every piece but the O can spin. The spin counts when a rotation was the last thing the piece did, " +
     "and it then cannot move left, right or up. It sends little, but the lines go and Back-to-Back stays.",

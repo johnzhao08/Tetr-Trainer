@@ -51,7 +51,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const noop = () => {};
 const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
-function home(progress: Progress, tab: HomeTab = "skills", rank: Rank | null = null) {
+function home(progress: Progress, tab: HomeTab = "train", rank: Rank | null = null) {
   memory({ [PROGRESS_KEY]: JSON.stringify(progress) });
   return text(renderToString(createElement(HomeScreen, {
     tab, onTab: noop, player: { version: 1, rank }, onPlayer: noop, onStart: noop,
@@ -92,40 +92,36 @@ describe("rank picker", () => {
   it("shows the estimate and what the goals aim at", () => {
     const runs = add(emptyProgress(), "flat-stack", { pps: 1.6, app: 0.49 });
     const auto = home(runs);
-    expect(auto).toContain("Your rank: S. Goals are what SS players do.");
-    expect(auto).toMatch(/<option value="" selected="">Work it out for me \(S\)<\/option>/);
-    const picked = home(runs, "skills", "U");
-    expect(picked).toContain("Your rank: U. Goals are what X players do.");
+    expect(auto).toContain("Goals are what SS players do.");
+    expect(auto).toMatch(/<option value="" selected="">S, worked out from your runs<\/option>/);
+    const picked = home(runs, "train", "U");
+    expect(picked).toContain("Goals are what X players do.");
     expect(picked).toContain('<option value="U" selected="">U</option>');
-    const low = home(runs, "skills", "D");
-    expect(low).toContain("Your rank: D. Goals are what B players do.");
+    const low = home(runs, "train", "D");
+    expect(low).toContain("Goals are what B players do.");
     expect(low).toContain('<option value="D" selected="">D</option>');
   });
 });
 
 describe("skills home", () => {
-  it("shows two skills, both small cards and the locked ones to a new player", () => {
+  it("shows a new player the first skill with its goal, and the level of the others", () => {
     const html = home(emptyProgress());
-    const skills = skillsFor("B");
-    for (const id of ["flat", "vision", "sprint", "match"]) {
-      const skill = skills.find((s) => s.id === id)!;
-      expect(html).toContain(skill.title);
-      expect(html).toContain(skill.levels[0].goal);
-    }
+    const [flat, vision] = skillsFor("B");
+    expect(html).toContain(flat.levels[0].goal);
     expect(html).toContain("Level 1 of 3: No clock");
     expect(html).toContain("0 of 3 runs played");
-    expect(html).toContain("Opens after you pass level 1 of one more skill");
-    for (const n of [2, 3, 4]) expect(html).toContain(`Opens after you pass level 1 of ${n} more skills`);
-    expect(html).toContain("Play freeplay");
-    expect(html).toContain("Settings</button></nav></header>");
-    for (const bar of html.match(/role="progressbar"[^>]*>/g)!) expect(bar).toContain("aria-valuetext");
+    expect(html).toContain("Level 1 of 5: First spins");
+    expect(html).not.toContain(vision.levels[0].goal);
+    // Nothing is behind an empty bar.
+    expect(html).not.toContain("progressbar");
   });
   it("uses the goals of the picked rank and shows where the player is", () => {
     const p = times(3, emptyProgress(), "flat-stack", { lastingHoles: 3.4, wastedT: 0.5 });
-    const html = home(p, "skills", "S");
+    const html = home(p, "train", "S");
     const flat = skillsFor("S")[0];
     expect(html).toContain(flat.levels[0].goal);
     expect(html).toContain("Your last 3 runs, lasting holes per 100: 3.4");
+    for (const bar of html.match(/role="progressbar"[^>]*>/g)!) expect(bar).toContain("aria-valuetext");
   });
   it("counts the runs on the way to an average, only those at pace for level 2", () => {
     const slow = times(2, emptyProgress(), "match-dig", { vsPro: 2, pps: 0.5 });
@@ -155,18 +151,18 @@ describe("skills home", () => {
     const html = home(everything());
     expect(html).toContain("Every skill is done");
     expect(html.match(/All levels passed/g)!.length).toBeGreaterThanOrEqual(6);
-    expect(html).not.toContain("Opens after");
+    expect(html).not.toContain("Locked");
   });
   it("opens with progress saved before skills", () => {
     const old = {
       version: 1,
       sessions: [{ id: "a", drillId: "cheese-10", endedAt: 1, durationMs: 9, completed: true, metrics: { piecesPerGarbage: 3 } }],
     } as Progress;
-    expect(home(old)).toContain("Your rank: B.");
+    expect(home(old)).toContain("Next up: Flat stacking");
   });
   it("keeps the old drills under More drills, closed", () => {
-    const html = home(emptyProgress(), "library");
-    expect(html).toMatch(/<details class="more-drills"><summary><h2[^>]*>More drills<\/h2>/);
+    const html = home(emptyProgress(), "learn");
+    expect(html).toContain('<details class="more"><summary>More drills</summary>');
     for (const drill of STAGES.flatMap((s) => s.drills)) expect(html).toContain(drill.title);
     expect(html).not.toContain("gates met");
     expect(html).not.toContain('role="progressbar"');

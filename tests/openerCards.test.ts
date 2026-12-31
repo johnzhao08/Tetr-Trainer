@@ -108,7 +108,7 @@ describe("the cards of openers to expect", () => {
 describe("the page", () => {
   const html = renderToString(createElement(OpenerCardsScreen, { settings: defaultSettings(), onHome: () => {}, onStart: () => {} })).replace(/<!-- -->/g, "");
 
-  it("is in the side track of the Library", () => {
+  it("is with the openers on the Learn tab", () => {
     expect(SIDE_TRACK.some((m) => m.id === "opener-cards")).toBe(true);
   });
 

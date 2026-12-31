@@ -50,7 +50,7 @@ export function SpinVisionScreen({
   tier?: string;
   settings: Settings;
   onHome: (settings?: Settings) => void;
-  /** Leaves for a page of the Library, by its id. */
+  /** Leaves for a page of the Learn tab, by its id. */
   onGuide: (id: string, settings: Settings) => void;
 }) {
   const [settings, setSettings] = useState(initial);

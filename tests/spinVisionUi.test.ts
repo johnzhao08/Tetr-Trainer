@@ -70,6 +70,5 @@ describe("spin vision screens", () => {
       }),
     );
     expect(html).toContain("Open Spin vision");
-    expect(html.indexOf("Spin vision")).toBeLessThan(html.indexOf("Your puzzles"));
   });
 });

@@ -2,6 +2,7 @@ import { Icon } from "./Icon";
 import { SoundSection } from "./SoundSection";
 import { sounds as player } from "./sounds";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ACTIONS,
   defaultSettings,
@@ -59,13 +60,17 @@ export function SettingsDialog({
   onApply,
   onClose,
   onHandling,
+  children,
 }: {
   settings: Settings;
+  /** Of the game on screen, 0 where there is none. */
   seed: number;
   onApply: (settings: Settings) => void;
   onClose: () => void;
   /** Opens the handling wizard; the button is hidden when omitted. */
   onHandling?: () => void;
+  /** More sections, below the settings. */
+  children?: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Settings>(() =>
@@ -161,10 +166,7 @@ export function SettingsDialog({
         }}
       >
         <header className="dialog-header">
-          <div>
-            <h2 id="settings-title">Settings</h2>
-            <p>Controls and handling are saved on this device.</p>
-          </div>
+          <h2 id="settings-title">Settings</h2>
           <button
             type="button"
             className="icon-button"
@@ -221,18 +223,18 @@ export function SettingsDialog({
               </span>
             </label>
             <p className="settings-note">
-              Zero gravity. Hard drop is the only action that locks a piece.
+              Pieces never fall on their own. Only a hard drop locks them.
             </p>
             {onHandling && (
               <button type="button" className="button" onClick={onHandling}>
-                Handling setup wizard
+                Find my DAS
               </button>
             )}
           </section>
           <section aria-labelledby="bindings-title">
             <h3 id="bindings-title">Controls</h3>
             <p className="settings-note">
-              Select a binding, then press a key. Escape cancels capture.
+              Click a key, then press the new one. Escape cancels.
             </p>
             {ACTIONS.map((action) => (
               <div className="binding-row" key={action}>
@@ -351,12 +353,9 @@ export function SettingsDialog({
               player.sample(sounds);
             }}
           />
-          <section className="session-settings" aria-labelledby="session-title">
-            <h3 id="session-title">Session</h3>
-            <div className="seed-tools">
-              <span>
-                Seed <code>{seed}</code>
-              </span>
+          {seed !== 0 && (
+            <section aria-labelledby="session-title">
+              <h3 id="session-title">This game</h3>
               <button
                 type="button"
                 className="button"
@@ -365,7 +364,7 @@ export function SettingsDialog({
                     await navigator.clipboard.writeText(
                       JSON.stringify({ seed, settings }, null, 2),
                     );
-                    setMessage("Copied seed and saved settings.");
+                    setMessage("Copied the seed and your saved settings.");
                   } catch {
                     setMessage(
                       "Could not copy. Clipboard access is unavailable.",
@@ -375,12 +374,9 @@ export function SettingsDialog({
               >
                 Copy seed &amp; settings
               </button>
-            </div>
-            <p className="settings-note">
-              Copies the current session’s saved settings, excluding unapplied
-              edits.
-            </p>
-          </section>
+            </section>
+          )}
+          {children}
         </div>
         {conflict && (
           <div className="binding-conflict" role="alert">

@@ -12,7 +12,6 @@ export const T_SINGLES: Guide = {
   id: "t-singles",
   title: "T-spin singles and minis",
   summary: "One line with the T, and the chain goes on: when a single beats waiting for a double, and what a mini is good for.",
-  skills: ["T-spins", "Board vision"],
   intro:
     "A double is the T's best everyday use, but strong players do not wait for it at any price. A T-spin that clears " +
     "one line still sends attack or at least keeps Back-to-Back, and it often leaves the better board.",
