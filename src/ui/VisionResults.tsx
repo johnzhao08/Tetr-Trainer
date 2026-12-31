@@ -25,7 +25,7 @@ export function VisionResults({
   const m = record.metrics;
   const score = m.score ?? 0;
   return (
-    <main className="drill-results">
+    <main className="drill-results single">
       <h2 ref={heading} tabIndex={-1} className="verdict">
         {exhausted ? "Ended early" : "Run complete"}
         <span className="visually-hidden">: {title}</span>

@@ -305,7 +305,7 @@ function OpenerAttempt({
           </section>
         </div>
         {run.stage === "done" && run.continuationPieces > 0 && (
-          <div className="drill-results">
+          <div className="drill-results single">
             <CoachSummary coach={coach.report} />
           </div>
         )}

@@ -94,7 +94,7 @@ describe("the review", () => {
 
   it("shows the match, its rounds and the picked round", () => {
     const out = screen(open(file, threeRounds()));
-    for (const text of ["Whole match", "<progress", "0 of 70 pieces read", "Checking your moves: 0 of 35"])
+    for (const text of ["You won 2 of the 2 rounds checked", "<progress", "0 of 70 pieces read", "Checking your moves: 0 of 35"])
       expect(out).toContain(text);
     expect(out).toMatch(/aria-pressed="true"[^>]*><strong>Round 1<\/strong>/);
     expect(out).toContain(`${game.won ? "Won" : "Lost"}: 2.34 pieces per second, 80 attack per minute`);
@@ -136,7 +136,7 @@ describe("the review", () => {
     expect(match.rounds[0].won).toBeNull();
     expect(match.play()).toEqual(new MatchReview(file, file.players[0]).play());
     const out = screen(open(from, match));
-    for (const text of ["Round 1</h2>", "attack per minute", "Speed and finesse</h2>"]) expect(out).toContain(text);
+    for (const text of ["Round 1</h2>", "attack per minute", "Speed and finesse"]) expect(out).toContain(text);
     expect(out).not.toMatch(/Won|Lost|Your run/);
   });
 

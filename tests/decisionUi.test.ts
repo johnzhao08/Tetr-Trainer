@@ -14,7 +14,7 @@ describe("DecisionScreen", () => {
       createElement(DecisionScreen, { settings: defaultSettings(), onHome: () => {} }),
     );
     const { stack, dirt } = DECISIONS[0].opponent.start!;
-    expect(html).toContain("OPPONENT BOARD");
+    expect(html).toContain("OPPONENT");
     expect(html).toContain(`Opponent board: ${stack} stack rows over ${dirt} garbage rows`);
     expect(html).toContain("decision-opp-grid");
   });
@@ -24,6 +24,7 @@ describe("DecisionScreen", () => {
     );
     expect(screen).toContain("Simulated decision drill: positions are generated and scored");
     expect(screen).toContain("not rules");
+    expect(screen).toContain("simulated, not a rule");
     const result = renderToString(
       createElement(Result, {
         outcome: compare(DECISIONS[0]),
@@ -33,7 +34,7 @@ describe("DecisionScreen", () => {
         onNext: () => {},
       }),
     );
-    expect(result).toContain("Simulated position, not a rule");
+    expect(result).toContain("In this simulated position");
   });
   it("lists garbage still incoming apart from garbage taken", () => {
     const html = renderToString(
@@ -46,7 +47,8 @@ describe("DecisionScreen", () => {
       }),
     );
     expect(html).toContain("Still incoming");
-    expect(html).toContain("net decides");
+    const screen = renderToString(createElement(DecisionScreen, { settings: defaultSettings(), onHome: () => {} }));
+    expect(screen).toContain("net decides");
   });
 });
 

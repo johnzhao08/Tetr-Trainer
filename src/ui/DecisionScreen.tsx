@@ -112,7 +112,7 @@ export function DecisionScreen({
         onSettings={() => setDialog(true)}
       />
       {done ? (
-        <main className="drill-results">
+        <main className="drill-results single">
           <h2 className="verdict">{correct} of {DECISIONS.length} right</h2>
           <p className="step-note">Simulated positions, for practice in reading the situation. They are not rules.</p>
           <div className="board-actions results-actions">

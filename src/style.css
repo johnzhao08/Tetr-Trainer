@@ -1755,7 +1755,7 @@ div.skill-row strong { font-weight: 500; }
 .replay-open > p { margin: 0; max-width: 620px; font-size: 14px; line-height: 1.6; }
 .replay-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .replay-progress progress { width: min(100%, 260px); accent-color: var(--accent); }
-.replay-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.replay-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .replay-rounds .drill-card[aria-pressed="true"] { border-color: var(--accent); }
 .speed-table { border-collapse: collapse; width: min(100%, 480px); font-size: 13px; font-variant-numeric: tabular-nums; }
 .speed-table th, .speed-table td { padding: 6px 0 6px 12px; text-align: right; font-weight: 400; }
@@ -1824,3 +1824,36 @@ div.skill-row strong { font-weight: 500; }
 .drill-instructions .more-body :is(ul, p) { margin: 0; }
 .drill-instructions .more-body ul { display: grid; gap: 8px; padding-left: 18px; }
 .opener-choice .decision-result .board-actions { margin-bottom: 8px; }
+
+/* Replay review: the answer, the rounds, the rest */
+.next-up .replay-progress { margin: 0; }
+.picked-round { margin-top: 28px; }
+.picked-round h2 { margin: 20px 0 8px; }
+.picked-round .coach-summary { margin-top: 20px; }
+.picked-round > .button { margin-top: 16px; }
+.more > summary .step-note { display: block; margin: 2px 0 0 16px; font-weight: 400; }
+.page-list > p { margin-bottom: 12px; }
+.page-list > .button { margin-bottom: 20px; }
+
+/* Break or keep: both boards beside each other, above the answers */
+.drill-layout .decision-play { width: min(100%, 520px); }
+.decision-play h2 { font-size: 20px; letter-spacing: -0.02em; }
+.decision-play .decision-progress { margin: 0; }
+.decision-play .decision-board { gap: clamp(10px, 4vw, 28px); }
+.decision-play .decision-grid { width: auto; flex: 0 1 220px; min-width: 0; }
+.decision-play .decision-opp { flex: 0 0 104px; margin: 0; font-size: 12px; }
+.decision-play h3:focus { outline: none; }
+.decision-result td:first-child { text-align: left; }
+
+/* T-spin vision: the board fits the window, so the answers are in sight */
+.vision-question .board-frame { width: min(100%, max(180px, (100dvh - 320px) * 10 / 23)); margin-inline: auto; }
+.vision-hud { margin: 0; }
+@media (max-width: 720px) {
+  .vision-layout > section[aria-label="Run status"] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
+
+/* A result with nothing to set beside it */
+.drill-results.single { grid-template-columns: minmax(0, 620px); grid-template-rows: none; gap: 16px; }
+.drill-results.single > .coach-summary { grid-area: auto; }
+.drill-results.single > h3 { margin-top: 12px; }
+.spin-missed li > span { flex: 1; }

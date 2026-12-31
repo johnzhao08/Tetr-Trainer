@@ -24,7 +24,7 @@ export function SpinRushResults({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
-    <main className="drill-results">
+    <main className="drill-results single">
       <h2 ref={heading} tabIndex={-1} className="verdict">
         Rush over
       </h2>

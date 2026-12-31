@@ -55,23 +55,23 @@ type Picking = { match: MatchReview; picked: number; onPick: (at: number) => voi
 function MatchOverview({ match, children }: { match: MatchReview; children: ReactNode }) {
   const { done, total } = match.progress();
   const sum = match.total();
-  const reading = done < total;
   const results = match.rounds.map(ended).filter((text) => text !== "Left out");
   const won = results.filter((text) => text === "Won").length;
+  const all = results.length === match.rounds.length;
   const [played, leak, ...rest] = headline(sum, total);
   return (
     <section className="next-up" aria-labelledby="match-total">
       <h2 id="match-total">
-        {results.includes("") || !results.length ? "Whole match" : `You won ${won} of ${plural(results.length, "round")}`}
+        {results.includes("") || !results.length ? "Whole match"
+          : `You won ${won} of ${all ? "" : "the "}${plural(results.length, "round")}${all ? "" : " checked"}`}
       </h2>
-      {reading && (
+      {/* Not piece by piece, as the text would change while it is read. */}
+      {done < total ? (
         <p className="replay-progress">
           <progress value={done} max={total} aria-label="Pieces read" />
           {done} of {plural(total, "piece")} read
         </p>
-      )}
-      {/* "No clear mistakes" must wait until every piece has been read. */}
-      {(!reading || sum.leaks.length > 0) && (
+      ) : (
         <>
           {leak && <p><strong>{leak}</strong></p>}
           <p className="step-note">{[played, ...rest].join(" ")}</p>
