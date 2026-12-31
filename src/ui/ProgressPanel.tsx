@@ -32,15 +32,13 @@ export function ProgressPanel({ progress, training, player, now, instantSoftDrop
       <LevelCard progress={progress} />
       <ReviewCard training={training} now={now} instantSoftDrop={instantSoftDrop} onReviewOpener={onReviewOpener} />
       <LeaksSection history={history} progress={progress} rank={chosenRank(player, progress)} now={now} onStart={onStart} />
-      <MatchSpeed history={history} rank={player.rank} now={now} onStart={onStart} />
-      <RecentFoes history={history} now={now} rank={player.rank ?? rankOf(play)} onStart={onStart} />
-      <YourMoments moments={readMoments()} onStart={onStart} />
-      <section className="level-section" aria-labelledby="matches-title">
-        <div className="level-heading">
-          <h2 id="matches-title">Your matches</h2>
-          {matches === 0 && <p>Open a match file to see your speed, your opponents and what cost you most.</p>}
-        </div>
+      <section className="level-section page-list" aria-labelledby="matches-title">
+        <h2 id="matches-title">Your matches</h2>
+        {matches === 0 && <p>Open a match file to see your speed, your opponents and what cost you most.</p>}
         <button className="button" onClick={onReplay}>Review a replay</button>
+        <MatchSpeed history={history} rank={player.rank} now={now} onStart={onStart} />
+        <RecentFoes history={history} now={now} rank={player.rank ?? rankOf(play)} onStart={onStart} />
+        <YourMoments moments={readMoments()} onStart={onStart} />
       </section>
       <TrendsSection progress={progress} />
     </>

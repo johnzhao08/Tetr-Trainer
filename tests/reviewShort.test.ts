@@ -1,0 +1,113 @@
+// A replay review, a decision and the end of a quick run at first sight: the answer, one main
+// button, and the rest one click away.
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { compare } from "../src/core/decision";
+import { DECISIONS, lessonFor } from "../src/core/decisions";
+import type { Foe } from "../src/core/foes";
+import { MatchReview } from "../src/core/matchReview";
+import { defaultSettings } from "../src/core/settings";
+import type { Verdict } from "../src/core/verdict";
+import { DecisionScreen, Result } from "../src/ui/DecisionScreen";
+import { FoeSection } from "../src/ui/FoeSection";
+import type { OpenReplay } from "../src/ui/openReplay";
+import { ReplayScreen } from "../src/ui/ReplayScreen";
+import { SpinRushResults } from "../src/ui/SpinRushResults";
+import { MATCH_PUZZLES } from "../src/core/matchPuzzles";
+import { MATCH } from "./support/replays";
+import { closed, visible, wordCount } from "./support/visible";
+
+const noop = () => {};
+const html = (node: ReturnType<typeof createElement>) =>
+  renderToString(node).replace(/<!-- -->/g, "").replaceAll("&#x27;", "'");
+const nested = (page: string) => {
+  let [depth, most] = [0, 0];
+  for (const [tag] of page.matchAll(/<\/?details/g)) most = Math.max(most, (depth += tag === "<details" ? 1 : -1));
+  return most > 1;
+};
+
+/** Two rounds, one won and one lost, read to the end, with a costly stretch in each. */
+function read(done = true): OpenReplay {
+  const [{ name, games: [game] }] = MATCH.players;
+  const match = new MatchReview(MATCH, { name, games: [true, false].map((won, round) => ({ ...game, won, round })) });
+  for (const round of match.rounds) {
+    if ("error" in round) throw new Error(round.error);
+    for (const entry of done ? round.log.entries : []) {
+      const { index, landing } = entry.placement;
+      const loss = [16, 17].includes(index) ? 9 : 0;
+      const line = { score: 0, moves: [{ piece: landing }] };
+      round.log.settle(entry, { index, loss, facts: loss ? [{ kind: "hole", cells: 1 }] : [], yours: {}, mine: line, best: line } as unknown as Verdict);
+    }
+  }
+  return { id: "r", file: MATCH, match, picked: 0, counted: true };
+}
+const review = (replay: OpenReplay) =>
+  html(createElement(ReplayScreen, { replay, rank: "S", onReplay: noop, onStart: noop, onHome: noop, onSettings: noop }));
+
+describe("a replay review", () => {
+  const page = review(read());
+
+  it("says how the match went, what to fix and what to do, in few words", () => {
+    // A real match had 492 words in 13 blocks.
+    expect(wordCount(page), visible(page)).toBeLessThan(210);
+    expect(page).toMatch(/<h2[^>]*>You won 1 of 2 rounds<\/h2>/);
+    expect(visible(page)).toContain("Your biggest leak");
+    expect(page.match(/button primary/g)).toHaveLength(1);
+    expect(page).toMatch(/button primary[^>]*>Play your hard moments/);
+  });
+  it("shows the picked round right below the rounds", () => {
+    const [rounds, round, rest] = ['aria-label="Rounds"', "Round 1</h2>", "Speed and finesse"].map((text, i) => page.indexOf(text, i > 1 ? page.indexOf("Round 1</h2>") : 0));
+    expect(rounds).toBeLessThan(round);
+    expect(round).toBeLessThan(rest);
+  });
+  it("folds the rest, each named by what it says", () => {
+    const parts = closed(page);
+    for (const start of ["Your hard moments", "Speed and finesse", "Their openers"])
+      expect(parts.filter((title) => title.startsWith(start) && title.length > start.length + 5), start).toHaveLength(1);
+    expect(nested(page)).toBe(false);
+  });
+  it("has no main button while the coach is still reading", () => {
+    const early = review(read(false));
+    expect(early).toContain("<progress");
+    expect(early).not.toContain("button primary");
+  });
+  it("tells on the closed row how you did against such a player", () => {
+    const foe = { attack: 100, dug: 52, won: 2, lost: 7 } as Foe;
+    const row = closed(html(createElement(FoeSection, { foe, rank: "S", onStart: noop })));
+    expect(row).toEqual(["Against downstackers You won 2 of 9 rounds."]);
+  });
+});
+
+describe("break or keep", () => {
+  const screen = html(createElement(DecisionScreen, { settings: defaultSettings(), onHome: noop }));
+  const after = (index: number, pick: "break" | "keep") =>
+    html(createElement(Result, { outcome: compare(DECISIONS[index]), pick, lesson: lessonFor(index), last: false, onNext: noop }));
+
+  it("asks one question, with both boards above the answers", () => {
+    // It had 160 words, and the other board below the buttons on a phone.
+    expect(wordCount(screen), visible(screen)).toBeLessThan(85);
+    expect(screen.indexOf("Opponent board:")).toBeLessThan(screen.indexOf("Break now"));
+    expect(visible(screen)).toContain("simulated, not a rule");
+    expect(closed(screen)).toEqual(["How the answer is found"]);
+  });
+  it("answers with the verdict, the reason and the next one, and folds the table", () => {
+    DECISIONS.forEach((_, i) => {
+      const { answer } = compare(DECISIONS[i]);
+      const right = after(i, answer);
+      expect(wordCount(right), visible(right)).toBeLessThan(90);
+      expect(right).toMatch(/<h3[^>]*class="right"[^>]*>Right/);
+      expect(after(i, answer === "break" ? "keep" : "break")).toMatch(/<h3[^>]*class="wrong"/);
+      expect(visible(right)).toContain(lessonFor(i));
+      expect(right.indexOf("Next")).toBeLessThan(right.indexOf("<table"));
+      expect(closed(right)).toEqual(["Both lines in numbers"]);
+    });
+  });
+});
+
+it("puts the next rush above the puzzles that were missed", () => {
+  const page = html(createElement(SpinRushResults, {
+    score: 5, priorBest: 3, saved: true, missed: MATCH_PUZZLES.slice(0, 3), onTry: noop, onAgain: noop, onMenu: noop,
+  }));
+  expect(page.indexOf("Play again")).toBeLessThan(page.indexOf("Missed"));
+});

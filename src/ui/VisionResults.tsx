@@ -42,9 +42,7 @@ export function VisionResults({
         {record.completed && (priorBest === null || score > priorBest) && score > 0 && (
           <span className="new-best">New best</span>
         )}
-        <span className="step-note">
-          Best before: {priorBest === null ? "none" : priorBest}
-        </span>
+        {priorBest !== null && <span className="step-note">Best before: {priorBest}</span>}
       </div>
       <dl className="drill-stats">
         {(["accuracy", "recognitionMs", "timeMs"] as const).map((id) => (

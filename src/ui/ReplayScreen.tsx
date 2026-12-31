@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { saveCoachMoment } from "../core/coachMoment";
 import { headline, plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
@@ -11,22 +11,24 @@ import { rankOf } from "../core/situations";
 import type { Start } from "../core/skills";
 import { CoachSummary } from "./CoachSummary";
 import { FoeSection } from "./FoeSection";
-import { FoundMoments } from "./HardMoments";
+import { FoundMoments, PlayMoments } from "./HardMoments";
 import { judgeAll } from "./judgePool";
 import { ModuleHeader } from "./ModuleHeader";
 import { markMine, newest, openFile, pieceRead, startReview } from "./openReplay";
 import type { OpenReplay } from "./openReplay";
-import { storage } from "./progressStorage";
-import { SpeedSection, SprintSection } from "./SpeedSection";
+import { readProgress, storage } from "./progressStorage";
+import { SpeedSection, SprintSection, TrainButton, weakSpot } from "./SpeedSection";
 import { reportOf } from "./useCoach";
 
-function speed(round: RoundReview, solo: boolean) {
-  if ("error" in round) return "Left out";
+/** "Won", "Lost", "Left out", or nothing where the file does not say. */
+const ended = (round: RoundReview) => ("error" in round ? "Left out" : round.won === null ? "" : round.won ? "Won" : "Lost");
+
+function speed(round: Exclude<RoundReview, { error: string }>, solo: boolean) {
   const pieces = `${round.pps.toFixed(2)} pieces per second`;
   // A solo run has nobody to attack.
   if (solo) return pieces;
-  const outcome = round.won === null ? "" : round.won ? "Won: " : "Lost: ";
-  return `${outcome}${pieces}, ${Math.round(round.apm)} attack per minute`;
+  const outcome = ended(round);
+  return `${outcome && `${outcome}: `}${pieces}, ${Math.round(round.apm)} attack per minute`;
 }
 
 /** Judges the match while it is on screen, the picked round first, and calls `onJudged` after each piece. */
@@ -49,13 +51,19 @@ type Speeding = {
 
 type Picking = { match: MatchReview; picked: number; onPick: (at: number) => void };
 
-function MatchOverview({ match, picked, onPick }: Picking) {
+/** The match at a glance: how it went, the biggest leak and the one thing to do next. */
+function MatchOverview({ match, children }: { match: MatchReview; children: ReactNode }) {
   const { done, total } = match.progress();
   const sum = match.total();
   const reading = done < total;
+  const results = match.rounds.map(ended).filter((text) => text !== "Left out");
+  const won = results.filter((text) => text === "Won").length;
+  const [played, leak, ...rest] = headline(sum, total);
   return (
-    <section className="level-section" aria-labelledby="match-total">
-      <h2 id="match-total">Whole match</h2>
+    <section className="next-up" aria-labelledby="match-total">
+      <h2 id="match-total">
+        {results.includes("") || !results.length ? "Whole match" : `You won ${won} of ${plural(results.length, "round")}`}
+      </h2>
       {reading && (
         <p className="replay-progress">
           <progress value={done} max={total} aria-label="Pieces read" />
@@ -63,19 +71,27 @@ function MatchOverview({ match, picked, onPick }: Picking) {
         </p>
       )}
       {/* "No clear mistakes" must wait until every piece has been read. */}
-      {(!reading || sum.leaks.length > 0) &&
-        headline(sum, total).map((text) => <p key={text}>{text}</p>)}
-      <div className="replay-rounds" role="group" aria-label="Rounds">
-        {match.rounds.map((round, at) => (
-          <button key={at} className="drill-card" aria-pressed={at === picked} onClick={() => onPick(at)}>
-            <strong>Round {round.round}</strong>
-            <span>{speed(round, match.solo)}</span>
-          </button>
-        ))}
-      </div>
+      {(!reading || sum.leaks.length > 0) && (
+        <>
+          {leak && <p><strong>{leak}</strong></p>}
+          <p className="step-note">{[played, ...rest].join(" ")}</p>
+        </>
+      )}
+      {children}
     </section>
   );
 }
+
+const Rounds = ({ match, picked, onPick }: Picking) => (
+  <div className="replay-rounds" role="group" aria-label="Rounds">
+    {match.rounds.map((round, at) => (
+      <button key={at} className="drill-card" aria-pressed={at === picked} onClick={() => onPick(at)}>
+        <strong>Round {round.round}</strong>
+        <span>{ended(round)}</span>
+      </button>
+    ))}
+  </div>
+);
 
 function PickedRound({ round, solo, name, id, theirs }: {
   round: RoundReview;
@@ -120,15 +136,19 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
   const moments = useMemo(() => saved && findMoments(match.rounds, file, openedAt), [match, file, saved, openedAt]);
   const round = match.rounds[picked];
   const { solo } = match;
+  const several = match.rounds.length > 1;
   const sprint = match.sprint();
+  const [progress] = useState(readProgress);
+  const train = !solo && done === total && weakSpot(match.play(), rank, progress).train;
+  const main = moments && moments.length > 0 ? <PlayMoments primary onStart={onStart} />
+    : train ? <TrainButton primary train={train} onStart={onStart} /> : null;
   const name = solo ? "your replay" : `your replay, round ${round.round}`;
   return (
     <>
       <label className="checkbox-row">
         <input type="checkbox" checked={replay.counted} onChange={(e) => onSaved(markMine(replay, e.target.checked, openedAt))} />
-        These are my games. Count them in {solo ? "Your leaks" : "Your leaks and in Speed and finesse"}, on the
-        day I played them{solo ? ". It is" : ", and save my hard moments. All three are"} on the Progress tab,
-        {solo ? " for" : " and the first two look at"} the last 4 weeks.
+        These are my games. Count them in {solo ? "Your leaks" : "Your leaks and Speed and finesse"} if I played
+        them in the last 4 weeks{!solo && ", and save my hard moments"}.
       </label>
       {replay.yours !== undefined && (
         <p className="data-message">
@@ -139,16 +159,23 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
       {replay.refused && (
         <p className="data-message error" role="alert">Browser storage is unavailable or full, so this was not saved.</p>
       )}
-      {match.rounds.length > 1 && <MatchOverview {...picking} />}
-      {sprint && <SprintSection {...sprint} rank={rank} />}
-      {!solo && <SpeedSection play={match.play()} rank={rank} onStart={onStart} />}
-      {!solo && match.foe && <FoeSection foe={match.foe} rank={rank ?? rankOf(match.play())} onStart={onStart} />}
-      {!solo && moments && <FoundMoments moments={moments} onStart={onStart} />}
-      <section className="level-section" aria-labelledby="picked-round">
+      {several && <MatchOverview match={match}>{main}</MatchOverview>}
+      <section className="level-section picked-round" aria-labelledby="picked-round">
+        {several && <Rounds {...picking} />}
         <h2 id="picked-round">{solo ? "Your run" : `Round ${round.round}`}</h2>
         {/* Keyed, so an open line or a saved moment stays with its round. */}
         <PickedRound key={picked} round={round} solo={solo} name={name} id={replay.id} theirs={match.theirOpeners[picked]} />
+        {!several && main}
       </section>
+      {sprint && <SprintSection {...sprint} rank={rank} />}
+      {!solo && (
+        <section className="level-section page-list" aria-labelledby="match-more">
+          <h2 id="match-more">More about this match</h2>
+          {moments && <FoundMoments moments={moments} />}
+          <SpeedSection play={match.play()} rank={rank} onStart={onStart} />
+          {match.foe && <FoeSection foe={match.foe} rank={rank ?? rankOf(match.play())} onStart={onStart} />}
+        </section>
+      )}
     </>
   );
 }
@@ -184,10 +211,12 @@ export function ReplayScreen({ replay, rank, onReplay, onStart, onHome, onSettin
       <ModuleHeader title="Review a replay" onHome={onHome} onSettings={onSettings} />
       <main className="home-layout">
         <section className="level-section replay-open" aria-label="Replay file">
-          <p>
-            Open a .ttrm file from a match or a .ttr file from a solo run, or drop it here. It is
-            read in this browser and never uploaded.
-          </p>
+          {!replay && (
+            <p>
+              Open a .ttrm file from a match or a .ttr file from a solo run, or drop it here. It is read in this
+              browser and never uploaded.
+            </p>
+          )}
           <div className="data-actions">
             <button className={replay ? "button" : "button primary"} onClick={() => input.current?.click()}>
               {replay ? "Choose another file" : "Choose a file"}
