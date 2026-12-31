@@ -21,6 +21,7 @@ import { ScenarioScreen } from "./ScenarioScreen";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
 import { SourceNote } from "./SourceNote";
+import { onControl } from "./onControl";
 
 const pick = () => ask(crypto.getRandomValues(new Uint32Array(1))[0]);
 
@@ -120,8 +121,7 @@ function OpenerQuiz({ active, onBuild }: {
       if (!active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const n = ["1", "2", "3", "4"].indexOf(e.key);
       if (!answered && n >= 0) choose(n);
-      // On a button Enter already presses it.
-      else if (answered && e.key === "Enter" && !(e.target as Element).closest?.("button,a")) next();
+      else if (answered && e.key === "Enter" && !onControl(e.target)) next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

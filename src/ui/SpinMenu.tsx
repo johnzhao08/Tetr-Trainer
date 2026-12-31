@@ -53,11 +53,11 @@ export function SpinMenu({
     <main className="home-layout">
       <section className="next-up" aria-labelledby="spin-rush">
         <h2 id="spin-rush" ref={heading} tabIndex={-1}>Rush</h2>
-        <p>{RUSH_MS / 60_000} minutes, harder as you go, over at {RUSH_MISSES} misses.</p>
+        <p>{RUSH_MS / 60_000} minutes without hints, undo or retry. Harder as you go, over at {RUSH_MISSES} misses.</p>
         {top !== null && <p className="step-note">Best score: {top}</p>}
         <button className="button primary" onClick={onRush}>Start rush</button>
       </section>
-      <p className="spin-calm">Or practice one kind without a clock. 8 of 10 on the first try is a pass.</p>
+      <p className="spin-calm">Or practise one kind without a clock. 8 of the last 10 on the first try is a pass.</p>
       {GROUPS.map(({ id, title, tiers, guides }) => (
         <section key={id} className="level-section" aria-labelledby={id}>
           <div className="level-heading">

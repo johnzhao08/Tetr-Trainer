@@ -63,7 +63,7 @@ describe("a replay review", () => {
   });
   it("folds the rest, each named by what it says", () => {
     const parts = closed(page);
-    for (const start of ["Your hard moments", "Speed and finesse", "Their openers"])
+    for (const start of ["Your hard moments", "Speed and finesse"])
       expect(parts.filter((title) => title.startsWith(start) && title.length > start.length + 5), start).toHaveLength(1);
     expect(nested(page)).toBe(false);
   });
@@ -72,10 +72,11 @@ describe("a replay review", () => {
     expect(early).toContain("<progress");
     expect(early).not.toContain("button primary");
   });
-  it("tells on the closed row how you did against such a player", () => {
-    const foe = { attack: 100, dug: 52, won: 2, lost: 7 } as Foe;
-    const row = closed(html(createElement(FoeSection, { foe, rank: "S", onStart: noop })));
-    expect(row).toEqual(["Against downstackers You won 2 of 9 rounds."]);
+  it("tells on the closed rows how you did against such a player, and what they opened with", () => {
+    const openers = { rounds: 9, met: { pco: { rounds: 2, won: 2, lost: 0 }, "sdpc-c-spin": { rounds: 5, won: 0, lost: 5 } } };
+    const foe: Foe = { attack: 100, dug: 52, won: 2, lost: 7, openers };
+    const rows = closed(html(createElement(FoeSection, { foe, rank: "S", onStart: noop })));
+    expect(rows).toEqual(["Their openers SDPC C-Spin, Perfect clear opener", "Against downstackers You won 2 of 9 rounds."]);
   });
 });
 

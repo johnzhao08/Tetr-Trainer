@@ -114,7 +114,7 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
           </div>
         </section>
         <section className="level-section page-list" aria-labelledby="opener-list">
-          <h2 id="opener-list">The openers, the most common first</h2>
+          <h2 id="opener-list">The openers</h2>
           {OPENER_CARDS.map((card) => <Card key={card.id} card={card} onPractise={() => start(drillAgainst(card.id))} />)}
           <Shares />
           <WikiNote />

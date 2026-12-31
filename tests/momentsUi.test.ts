@@ -121,13 +121,14 @@ describe("where hard moments are found", () => {
   });
 
   it("lists what a replay gave, and counts all on the Progress tab", () => {
-    const list = html(createElement(FoundMoments, { moments: [hard("r/3/31"), hard("r/5/20", LOST)], onStart: noop }));
+    const list = html(createElement(FoundMoments, { moments: [hard("r/3/31"), hard("r/5/20", LOST)] }));
     expect(list).toContain("Round 3, from piece 32");
     expect(list).toContain("9 lines of attack and 4 garbage lines dug in 14 pieces.");
     expect(list).toContain("1 line of attack and 0 garbage lines dug in 6 pieces, and you lost the round.");
     expect(list.match(/<svg[^>]*mini-board/g)).toHaveLength(2);
-    expect(list).toContain("Play your hard moments");
-    expect(html(createElement(FoundMoments, { moments: [], onStart: noop }))).toContain("no stretch that cost you much");
+    // Its button is the main one of the review, above it.
+    expect(list).not.toContain("<button");
+    expect(html(createElement(FoundMoments, { moments: [] }))).toContain("no stretch that cost you much");
     const all = html(createElement(YourMoments, { moments: [hard("a", { beaten: true }), hard("b")], onStart: noop }));
     expect(all).toContain("1 of 2 still to beat");
     expect(all).toContain("Play your hard moments");

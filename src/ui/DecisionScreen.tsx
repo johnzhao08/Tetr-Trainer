@@ -17,6 +17,7 @@ import { PiecePreview } from "./PiecePreview";
 import { readProgress, writeProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
+import { onControl } from "./onControl";
 
 const NUMBERS: readonly [name: string, of: (r: LineResult) => ReactNode][] = [
   ["Sent", (r) => r.sent],
@@ -87,8 +88,7 @@ export function DecisionScreen({
       const key = e.key.toLowerCase();
       if (!answered && key === "b") answer("break");
       else if (!answered && key === "k") answer("keep");
-      // On a button Enter already presses it.
-      else if (answered && !done && (key === "n" || (key === "enter" && !(e.target as Element).closest?.("button,summary")))) next();
+      else if (answered && !done && (key === "n" || (key === "enter" && !onControl(e.target)))) next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
