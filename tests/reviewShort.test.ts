@@ -27,6 +27,16 @@ const nested = (page: string) => {
   return most > 1;
 };
 
+/** Checks that all of them are on the page, in this order. */
+function inOrder(page: string, ...texts: string[]) {
+  let from = 0;
+  for (const text of texts) {
+    const at = page.indexOf(text, from);
+    expect(at, text).toBeGreaterThanOrEqual(from);
+    from = at + text.length;
+  }
+}
+
 /** Two rounds, one won and one lost, read to the end, with a costly stretch in each. */
 function read(done = true): OpenReplay {
   const [{ name, games: [game] }] = MATCH.players;
@@ -57,15 +67,23 @@ describe("a replay review", () => {
     expect(page).toMatch(/button primary[^>]*>Play your hard moments/);
   });
   it("shows the picked round right below the rounds", () => {
-    const [rounds, round, rest] = ['aria-label="Rounds"', "Round 1</h2>", "Speed and finesse"].map((text, i) => page.indexOf(text, i > 1 ? page.indexOf("Round 1</h2>") : 0));
-    expect(rounds).toBeLessThan(round);
-    expect(round).toBeLessThan(rest);
+    inOrder(page, 'aria-label="Rounds"', "Round 1</h2>", "Speed and finesse");
   });
   it("folds the rest, each named by what it says", () => {
     const parts = closed(page);
     for (const start of ["Your hard moments", "Speed and finesse"])
       expect(parts.filter((title) => title.startsWith(start) && title.length > start.length + 5), start).toHaveLength(1);
     expect(nested(page)).toBe(false);
+  });
+  it("says where the games are counted, and when they are too few pieces for it", () => {
+    expect(visible(page)).toContain("Count them on the Progress tab");
+    const few = read();
+    for (const round of few.match!.rounds) if (!("error" in round)) round.log.truncate(4);
+    expect(few.match!.total().judged).toBe(8);
+    const why = "Fewer than 10 pieces were checked, too few to count.";
+    expect(review(few)).toContain(why);
+    expect(review({ ...few, counted: false })).not.toContain(why);
+    expect(page).not.toContain(why);
   });
   it("has no main button while the coach is still reading", () => {
     const early = review(read(false));
@@ -88,7 +106,7 @@ describe("break or keep", () => {
   it("asks one question, with both boards above the answers", () => {
     // It had 160 words, and the other board below the buttons on a phone.
     expect(wordCount(screen), visible(screen)).toBeLessThan(85);
-    expect(screen.indexOf("Opponent board:")).toBeLessThan(screen.indexOf("Break now"));
+    inOrder(screen, "Opponent board:", "Break now");
     expect(visible(screen)).toContain("simulated, not a rule");
     expect(closed(screen)).toEqual(["How the answer is found"]);
   });
@@ -100,7 +118,7 @@ describe("break or keep", () => {
       expect(right).toMatch(/<h3[^>]*class="right"[^>]*>Right/);
       expect(after(i, answer === "break" ? "keep" : "break")).toMatch(/<h3[^>]*class="wrong"/);
       expect(visible(right)).toContain(lessonFor(i));
-      expect(right.indexOf("Next")).toBeLessThan(right.indexOf("<table"));
+      inOrder(right, "Next", "<table");
       expect(closed(right)).toEqual(["Both lines in numbers"]);
     });
   });
@@ -110,5 +128,5 @@ it("puts the next rush above the puzzles that were missed", () => {
   const page = html(createElement(SpinRushResults, {
     score: 5, priorBest: 3, saved: true, missed: MATCH_PUZZLES.slice(0, 3), onTry: noop, onAgain: noop, onMenu: noop,
   }));
-  expect(page.indexOf("Play again")).toBeLessThan(page.indexOf("Missed"));
+  inOrder(page, "Play again", "Missed");
 });

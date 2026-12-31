@@ -233,8 +233,8 @@ export function Result({
 }) {
   const right = pick === outcome.answer;
   const heading = useRef<HTMLHeadingElement>(null);
-  // The buttons it takes the place of are gone, so it takes the focus and is read out.
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  // The buttons it takes the place of are gone, so it takes the focus, comes into view and is read out.
+  useEffect(() => heading.current?.focus(), []);
   return (
     <section className="decision-result" aria-labelledby="decision-verdict">
       <h3 id="decision-verdict" ref={heading} tabIndex={-1} className={right ? "right" : "wrong"}>

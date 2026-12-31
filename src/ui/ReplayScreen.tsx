@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { saveCoachMoment } from "../core/coachMoment";
+import { MIN_JUDGED } from "../core/coachHistory";
 import { headline, plural } from "../core/coachSummary";
 import type { Rank } from "../core/curriculum";
 import { findMoments } from "../core/hardMoments";
@@ -147,9 +148,13 @@ function MatchView({ replay, onSaved, rank, onStart, ...picking }: Picking & Spe
     <>
       <label className="checkbox-row">
         <input type="checkbox" checked={replay.counted} onChange={(e) => onSaved(markMine(replay, e.target.checked, openedAt))} />
-        These are my games. Count them in {solo ? "Your leaks" : "Your leaks and Speed and finesse"} if I played
-        them in the last 4 weeks{!solo && ", and save my hard moments"}.
+        These are my games. Count them on the Progress tab, in{" "}
+        {solo ? "Your leaks" : "Your leaks and Speed and finesse"} of the last 4 weeks
+        {!solo && ", and save my hard moments"}.
       </label>
+      {saved && match.total().judged < MIN_JUDGED && (
+        <p className="data-message">Fewer than {MIN_JUDGED} pieces were checked, too few to count.</p>
+      )}
       {replay.yours !== undefined && (
         <p className="data-message">
           The games of {replay.yours} in this match are saved as yours. If you are not {replay.yours}, tick the

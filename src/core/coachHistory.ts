@@ -19,7 +19,7 @@ import type { Fact } from "./verdict";
 export const COACH_KEY = "tetr-trainer.coach.v1";
 const KEPT = 300;
 /** Too few pieces to say anything about a run. */
-const MIN_JUDGED = 10;
+export const MIN_JUDGED = 10;
 /** Pieces a period needs before its leaks are shown. */
 export const ENOUGH = 100;
 const DAY = 86_400_000;
