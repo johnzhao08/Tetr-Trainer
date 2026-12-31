@@ -17,6 +17,7 @@ import { keyLabel, saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
 import { BoardCanvas } from "./BoardCanvas";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import { PiecePreview } from "./PiecePreview";
 import { SettingsDialog } from "./SettingsDialog";
 import { useTrainer } from "./useTrainer";
@@ -86,15 +87,9 @@ export function HandlingWizard({
       <main className="handling-wizard">
         <section aria-labelledby="handling-intro">
           <h2 id="handling-intro">Find your DAS</h2>
-          <p className="level-detail">
-            ARR is set to 0 and DCD to {HANDLING_DCD} ms. Then you play{" "}
-            {HANDLING_PIECES} pieces on a real stack at each DAS from{" "}
-            {HANDLING_DAS_STEPS[0]} down to{" "}
-            {HANDLING_DAS_STEPS[HANDLING_DAS_STEPS.length - 1]} ms. Lower DAS only
-            helps while you keep control, so the best DAS is the lowest one where
-            finesse stays within {Math.round(FINESSE_TOLERANCE * 100)} points of
-            your best run. Only lower it once the current setting feels
-            effortless.
+          <p>
+            Play {HANDLING_PIECES} pieces at each step, from {HANDLING_DAS_STEPS[0]} ms down to{" "}
+            {HANDLING_DAS_STEPS[HANDLING_DAS_STEPS.length - 1]}. You get the fastest one you still control.
           </p>
         </section>
         {runs.length > 0 && (
@@ -119,7 +114,7 @@ export function HandlingWizard({
               </tbody>
             </table>
             {last && (
-              <p role="status" className="level-detail">
+              <p role="status" className="visually-hidden">
                 {last.das} ms: {pct(last.finesse)} finesse, {last.extraPresses}{" "}
                 extra {last.extraPresses === 1 ? "press" : "presses"}.
               </p>
@@ -160,6 +155,14 @@ export function HandlingWizard({
             {runs.length > 0 ? "Keep my settings" : "Cancel"}
           </button>
         </div>
+        <More title="How it is measured">
+          <p>
+            Every run uses ARR 0 and DCD {HANDLING_DCD} ms, on a real stack. A lower DAS only helps while you keep
+            control, so the best one is the lowest where finesse stays within{" "}
+            {Math.round(FINESSE_TOLERANCE * 100)} points of your best run. Only lower it once the current setting feels
+            effortless.
+          </p>
+        </More>
       </main>
       {dialog && (
         <SettingsDialog

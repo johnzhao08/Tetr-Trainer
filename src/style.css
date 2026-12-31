@@ -1799,3 +1799,25 @@ div.skill-row strong { font-weight: 500; }
 .openers-met .mini-board { aspect-ratio: 2 / 1; }
 .openers-met .button { margin-top: 8px; }
 .opener-steps figcaption { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* Menus of the modules */
+.spin-calm { margin: 28px 0 20px; color: var(--muted); font-size: 13px; }
+.read-first { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.read-first .guide-link { min-height: 24px; font-size: 13px; }
+.skill-row.one-line { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.next-up .board-actions { justify-content: flex-start; margin: 0; }
+.next-up + .level-section { margin-top: 28px; }
+.opener-picker h2, .handling-wizard h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.opener-picker .level-section { display: grid; gap: 12px; justify-items: start; }
+.opener-picker h3 { margin: 12px 0 0; font-size: 14px; }
+.opener-picker .guide-board, .opener-picker .finesse-toggle { margin-top: 0; }
+.opener-picker .more, .lesson-overview .more { width: 100%; }
+.handling-wizard { padding-top: 24px; font-size: 14px; line-height: 1.6; }
+.lesson-overview h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.4; letter-spacing: -0.02em; }
+.lesson-overview .button { margin: 16px 0 24px; }
+@media (max-width: 700px) {
+  /* The steps in one or two lines, so the board is not pushed off the screen. */
+  .lesson-side { width: min(100%, 460px); max-width: none; }
+  .lesson-steps ol { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
+  .lesson-steps .button { width: auto; padding-inline: 10px; }
+}

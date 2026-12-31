@@ -3,11 +3,11 @@ import { best, METRIC_INFO } from "../core/progress";
 import type { Progress } from "../core/progress";
 import { drillIdOf, PRACTICE_QUESTIONS, STORM_MS } from "../core/visionRun";
 import type { VisionMode } from "../core/visionRun";
+import { Icon } from "./Icon";
 
-const bestText = (progress: Progress, mode: VisionMode) => {
-  const v = best(progress, drillIdOf(mode), "score", { completedOnly: true });
-  return v === null ? "No runs yet" : `Best ${METRIC_INFO.score.label}: ${v}`;
-};
+const bestOf = (progress: Progress, mode: VisionMode) =>
+  best(progress, drillIdOf(mode), "score", { completedOnly: true });
+const LONG = [["streak", "streak"], ["storm", "storm"]] as const;
 
 export function VisionMenu({
   progress,
@@ -16,43 +16,43 @@ export function VisionMenu({
   progress: Progress;
   onStart: (mode: VisionMode) => void;
 }) {
-  const card = (mode: VisionMode, title: string, text: string) => (
-    <button key={mode} className="drill-card" onClick={() => onStart(mode)}>
-      <strong>{title}</strong>
-      <span>{text}</span>
-      <span className="drill-card-best">{bestText(progress, mode)}</span>
-    </button>
-  );
+  const bests = LONG.flatMap(([mode, name]) => {
+    const score = bestOf(progress, mode);
+    return score === null ? [] : [`${name} ${score}`];
+  });
   return (
     <main className="home-layout">
-      <section className="level-section" aria-labelledby="vision-modes">
-        <div className="level-heading">
-          <h2 id="vision-modes">T-spin vision</h2>
-          <p>
-            Spot slots, rule out dead boards, and forecast what the next pieces
-            build. Experts plan the spin instead of probing for it, and a small
-            vocabulary of shapes makes that fast.
-          </p>
-        </div>
-        <div className="drill-cards">
-          {card("streak", "Streak", "Answer until your first mistake.")}
-          {card(
-            "storm",
-            "Storm",
-            `${STORM_MS / 60000} minutes; a wrong answer costs 10 seconds.`,
-          )}
+      <section className="next-up" aria-labelledby="vision-modes">
+        <h2 id="vision-modes">See the spin before you build it</h2>
+        <p>
+          Streak: answer until your first mistake. Storm: {STORM_MS / 60000} minutes, and a wrong answer costs 10
+          seconds.
+        </p>
+        {bests.length > 0 && <p className="step-note">Best {METRIC_INFO.score.label}: {bests.join(", ")}</p>}
+        <div className="board-actions">
+          <button className="button primary" onClick={() => onStart("streak")}>Start streak</button>
+          <button className="button" onClick={() => onStart("storm")}>Start storm</button>
         </div>
       </section>
       <section className="level-section" aria-labelledby="vision-practice">
         <div className="level-heading">
-          <h2 id="vision-practice">Practice one question type</h2>
+          <h2 id="vision-practice">Practice one question</h2>
           <p>{PRACTICE_QUESTIONS} questions each.</p>
         </div>
-        <div className="drill-cards">
-          {VISION_KINDS.map((kind) =>
-            card(`practice:${kind}`, VISION_PROMPT[kind], "Practice"),
-          )}
-        </div>
+        <ul className="skill-list">
+          {VISION_KINDS.map((kind) => {
+            const score = bestOf(progress, `practice:${kind}`);
+            return (
+              <li key={kind}>
+                <button className="skill-row one-line" onClick={() => onStart(`practice:${kind}`)}>
+                  <strong>{VISION_PROMPT[kind]}</strong>
+                  <span>{score !== null && `Best ${METRIC_INFO.score.label}: ${score}`}</span>
+                  <Icon name="arrow" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </main>
   );

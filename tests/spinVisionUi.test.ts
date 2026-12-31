@@ -26,7 +26,7 @@ const tries = (marks: number[]) =>
   }), emptyProgress());
 
 describe("spin vision screens", () => {
-  it("shows every tier with its status and the rush card", () => {
+  it("shows every tier with its status, and the rush", () => {
     const html = menu(emptyProgress());
     for (const { title, description } of TIERS) {
       expect(html).toContain(title);
@@ -34,7 +34,7 @@ describe("spin vision screens", () => {
     }
     expect(html.match(/class="mini-board"/g)).toHaveLength(TIERS.length);
     expect(html).toContain("Rush");
-    expect(html).toContain("No runs yet");
+    expect(html).not.toContain("Best score");
     expect(menu(tries([1, 1, 1, 1, 1, 1, 1, 0, 0, 0]))).toContain("7 of the last 10 on the first try");
     expect(menu(tries([1, 1, 1, 1, 1, 1, 1, 1, 0, 0]))).toContain("Passed");
   });

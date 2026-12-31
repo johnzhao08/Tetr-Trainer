@@ -13,6 +13,7 @@ import { TIER_PASS, TIER_TRIES, tierStatus } from "../core/spinVision";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import type { ModuleScreenProps } from "./ModuleScreen";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, writeProgress } from "./progressStorage";
@@ -63,14 +64,14 @@ function Answer({ question: { bag, options, right } }: { question: Question }) {
           </figure>
         ))}
       </div>
-      <p className="step-note">
-        The first bag of each that gets furthest is shown. Its mirror, its other first bags and the same outline
-        made of other pieces fail too, or work only without the T-spin.
-      </p>
       <SourceNote sources={sources} label="Boards from" />
-      <p>
-        Also possible with this bag, by how many X+ rounds start with it when they can: {others.map(nameAndShare).join(", ")}.
-      </p>
+      <More title="What else this bag allows">
+        <p>By how many X+ rounds start with it when they can: {others.map(nameAndShare).join(", ")}.</p>
+        <p>
+          For the ones that fail, the first bag that gets furthest is shown. Its mirror, its other first bags and the
+          same outline made of other pieces fail too, or work only without the T-spin.
+        </p>
+      </More>
     </>
   );
 }
@@ -141,10 +142,7 @@ function OpenerQuiz({ active, onBuild }: {
           </li>
         ))}
       </ol>
-      <p className="decision-prompt">
-        You can hold one piece, and the mirrored board counts too. An opener whose first bag ends in a T-spin
-        counts only with that spin. In a game you see six of these pieces; the last one is what the bag still lacks.
-      </p>
+      <p className="decision-prompt">You can hold one piece, and the mirrored board counts too.</p>
       <div className="decision-choices">
         {[...options.map(openerName), "None of these"].map((name, n) => (
           <button
@@ -162,17 +160,23 @@ function OpenerQuiz({ active, onBuild }: {
           <h3 id="choice-answer" ref={result} tabIndex={-1} className={answer === place ? "right" : "wrong"}>
             {answer === place ? "Right" : "No"}: this bag allows {right ? openerName(right) : "none of these"}
           </h3>
-          <Answer question={question} />
           <div className="board-actions">
             <button className="button primary" onClick={next}>Next <Icon name="arrow" /></button>
             <button className="button" onClick={() => onBuild(buildModule(right ?? possible(bag)[0], bag)!)}>Build it</button>
           </div>
+          <Answer question={question} />
         </section>
       )}
-      <p className="step-note">
-        Not asked about: {list(ALWAYS.map(openerName))}. In some way, mirrored or with the pieces in other places,
-        at least 97 of 100 first bags allow each of them.
-      </p>
+      <More title="What counts">
+        <p>
+          An opener whose first bag ends in a T-spin counts only with that spin. In a game you see six of these pieces;
+          the last one is what the bag still lacks.
+        </p>
+        <p>
+          Not asked about: {list(ALWAYS.map(openerName))}. In some way, mirrored or with the pieces in other places,
+          at least 97 of 100 first bags allow each of them.
+        </p>
+      </More>
     </section>
   );
 }
