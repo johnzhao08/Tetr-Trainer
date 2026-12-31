@@ -333,7 +333,7 @@ describe("bot in a game", () => {
     // Its board shows how high it is.
     expect(html).not.toContain('role="meter"');
     expect(html).toMatch(/B2B \d/);
-    expect(html).toContain("Bot board");
+    expect(html).toContain(`aria-label="Bot board, height ${g.state.bot!.height}"`);
     // Both classes, or the small size does not apply and it fills the column.
     expect(html).toContain('class="mini-board bot-board"');
     expect(html).toContain("Bot: plays like an S rank player at 3.0 pieces per second.");

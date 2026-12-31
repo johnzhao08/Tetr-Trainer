@@ -5,7 +5,7 @@ import { coachable } from "../core/coachSummary";
 import { constraintLines, endText } from "../core/drillView";
 import { drillBest, drillGates } from "../core/drillLookup";
 import { METRIC_INFO } from "../core/progress";
-import { goalAims } from "../core/runGoals";
+import { goalText } from "../core/runGoals";
 import { levelFor } from "../core/skills";
 import type { Progress } from "../core/progress";
 import { GateBars } from "./GateBars";
@@ -64,10 +64,9 @@ export function DrillIntro({
   const level = found?.skill.levels[found.index];
   const gates = level || !stage ? [] : drillGates(stage, def.id);
   const goal = def.moments
-    ? "Make more attack and dig more garbage than you did then, or stay alive where you lost the round."
+    ? "Stay alive, and send and dig more lines in total than you did then. Where you lost the round, staying alive is enough."
     : level ? `${level.goal}.`
-    : gates.length > 0 && `${goalAims(gates).map((aim) => `${aim.label}: ${aim.goal}.`).join(" ")} ${
-      gates[0].over === "best" ? "One run is enough." : `Averaged over your last ${gates[0].over.recent} runs.`}`;
+    : goalText(gates);
   // What ends the drill is the title where there is no level to name.
   const facts = [
     ...(level || def.moments?.length ? [`${endText(def.end)}.`] : []),

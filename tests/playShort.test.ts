@@ -49,6 +49,10 @@ describe("the page before a drill", () => {
     expect(intro("quads-40l")).toContain("Time: 1:30 or less. Rule breaks: none. One run is enough.");
   });
 
+  it("says for each goal how many runs it takes, where that differs", () => {
+    expect(visible(intro("tsd-hunt"))).toMatch(/TSD rate: 40% or more\. One run is enough\. Holes per 100: 4 or less\. Averaged over your last 3 runs\./);
+  });
+
   it("never hides a rule", () => {
     expect(visible(intro("quads-40l"))).toContain("Fails after 3 rule breaks.");
     // Said once, and as the drill counts it: a spin that clears two lines is a break too.
@@ -76,6 +80,16 @@ describe("a running drill", () => {
     const page = html(createElement(DrillGoal, { session: run, state: run.game.state, stage: null, gates }));
     expect(visible(page)).toMatch(/Pieces left 100 .*2 or less.*89% or less/i);
     expect(wordCount(page)).toBeLessThan(20);
+  });
+
+  it("keeps how many matches to win in sight", () => {
+    const run = session("spar");
+    const match = skillsFor("B").at(-1)!;
+    const goal = (level: (typeof match.levels)[number]) => visible(html(createElement(DrillGoal, {
+      session: run, state: run.game.state, stage: null, gates: "gates" in level ? level.gates : [],
+    })));
+    expect(goal(match.levels[0])).toContain("Top out the opponent within 6 minutes.");
+    expect(goal(match.levels[1])).toMatch(/Matches won 3 of your last 5/);
   });
 
   it("says how a drill without a goal ends", () => {
