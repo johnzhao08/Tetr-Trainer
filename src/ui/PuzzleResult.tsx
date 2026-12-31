@@ -33,7 +33,7 @@ export function PuzzleResult({
     if (!match || !next) return;
     const enter = (e: KeyboardEvent) => {
       const control =
-        e.target instanceof Element && e.target.closest("button,input,select,textarea,a,dialog");
+        e.target instanceof Element && e.target.closest("button,input,select,textarea,a,summary,dialog");
       if (e.key === "Enter" && !e.repeat && !control) next();
     };
     window.addEventListener("keydown", enter);

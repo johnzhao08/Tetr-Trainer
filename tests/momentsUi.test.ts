@@ -97,7 +97,7 @@ describe("where hard moments are found", () => {
   it("has an intro that says when one is beaten", () => {
     const out = intro([hard("a", { beaten: true }), hard("b"), hard("c")]);
     expect(out).toContain("2 of 3 still to beat");
-    expect(out).toContain("more attack and garbage dug than you did then");
+    expect(out).toContain("Make more attack and dig more garbage than you did then");
     expect(out).toContain(">Start</button>");
     for (const text of ["Gates for", "Personal best"]) expect(out).not.toContain(text);
   });

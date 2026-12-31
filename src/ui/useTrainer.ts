@@ -184,7 +184,7 @@ export function useTrainer(
       if (
         event.target instanceof Element &&
         event.target.closest(
-          "input,select,textarea,button,[contenteditable=true]",
+          "input,select,textarea,button,summary,[contenteditable=true]",
         )
       )
         return;

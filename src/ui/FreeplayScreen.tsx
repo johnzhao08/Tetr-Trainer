@@ -27,6 +27,7 @@ import { FreeplayStats, PRESSURE_LABELS } from "./FreeplayStats";
 import type { Pressure } from "./FreeplayStats";
 import { CoachSummary } from "./CoachSummary";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import { PiecePreview } from "./PiecePreview";
 import { readPlayer, readProgress, writeReview } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
@@ -87,7 +88,6 @@ export function FreeplayScreen({
   });
   useBotPlanner(session);
   const arena = useRef<HTMLDivElement>(null);
-  const [showStats, setShowStats] = useState(false);
   const [saveGames, setSaveGames] = useState(readSavePref);
   // The latest game as a record (null under 40 pieces), refreshed every
   // render so it can still be saved after a restart has wiped the game.
@@ -159,22 +159,6 @@ export function FreeplayScreen({
       <main>
         <div className="practice-layout">
           <section className="play-area" aria-label="Free play">
-            <div className="play-status">
-              <span>
-                <span
-                  className={`status-dot ${state.status !== "playing" ? "muted" : ""}`}
-                />
-                {state.status === "playing"
-                  ? "Free play"
-                  : state.status === "paused"
-                    ? "Paused"
-                    : "Game over"}
-              </span>
-              <span>
-                {pressure === "off" ? "Zero gravity" : PRESSURE_LABELS[pressure]}{" "}
-                · SRS+
-              </span>
-            </div>
             <div
               className="arena"
               ref={arena}
@@ -187,7 +171,6 @@ export function FreeplayScreen({
                   HOLD <kbd>{keyLabel(settings.bindings.hold)}</kbd>
                 </div>
                 <PiecePreview type={state.hold} muted={!state.canHold} />
-                {!state.hold && <span className="empty-hold">Empty</span>}
               </div>
               <div className={meter ? "board-wrap with-meter" : "board-wrap"}>
                 {meter && <IncomingMeter state={state} now={session.elapsedMs} />}
@@ -257,18 +240,10 @@ export function FreeplayScreen({
                 {state.status === "paused" ? "Resume" : "Pause"}
                 <kbd>{keyLabel(settings.bindings.pause)}</kbd>
               </button>
-              <button
-                className="button quiet"
-                disabled={reviewing}
-                onClick={whatMissed}
-              >
-                What did I miss?
-              </button>
             </div>
             <BestMoveText best={hint.best} />
             <p className="key-help">
-              Stuck? Press <kbd>{keyLabel(settings.bindings.bestMove)}</kbd> to
-              show the best move.
+              Stuck? Press <kbd>{keyLabel(settings.bindings.bestMove)}</kbd> to show the best move.
             </p>
             {hint.best || wasPeeked(session) ? (
               <p className="step-note" role="note">
@@ -284,91 +259,18 @@ export function FreeplayScreen({
             )}
           </section>
           <aside className="right-panel">
-            <section className="session-card">
-              <div className="section-label">SESSION</div>
-              <div className="stat session-time">
-                <span
-                  className="stat-value"
-                  role="timer"
-                  aria-label="Session time"
-                >
-                  {String(Math.floor(state.elapsedMs / 60000)).padStart(2, "0")}
-                  :
-                  {String(Math.floor(state.elapsedMs / 1000) % 60).padStart(
-                    2,
-                    "0",
-                  )}
-                </span>
-                <span>Time</span>
-              </div>
-              <div className="stat">
-                <span className="stat-value">
-                  {String(state.lines).padStart(2, "0")}
-                </span>
-                <span>Lines</span>
-              </div>
-              <div className="stat">
-                <span className="stat-value">
-                  {String(state.pieces).padStart(2, "0")}
-                </span>
-                <span>Pieces</span>
-              </div>
-              <div
-                className="streak-counters"
-                aria-label="Current streaks"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                <div title="Consecutive clearing pieces. The second clear is Combo 1; a non-clearing piece resets it.">
-                  <span className="section-label">COMBO</span>
-                  <strong
-                    aria-label="Combo count"
-                    className={state.combo > 0 ? "streak-active" : ""}
-                  >
-                    {Math.max(0, state.combo)}
-                  </strong>
-                </div>
-                <div title="Quads and T-spin Singles/Doubles/Triples. The second qualifying clear is B2B 1. Non-clearing pieces preserve the chain; other clears break it.">
-                  <span className="section-label">B2B</span>
-                  <strong
-                    aria-label="B2B count"
-                    className={state.b2b > 0 ? "streak-active" : ""}
-                  >
-                    {Math.max(0, state.b2b)}
-                  </strong>
-                </div>
-              </div>
-              <div
-                className="session-message"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                {state.lastEvent ? (
-                  <div
-                    key={state.lastEvent.id}
-                    className={`clear-indicator${state.lastEvent.tspin ? " tspin" : ""}`}
-                  >
-                    <span className="section-label">LAST CLEAR</span>
-                    <strong>{state.lastEvent.label}</strong>
-                  </div>
-                ) : null}
-              </div>
-            </section>
+            <FreeplayStats state={state} onToggle={focus} />
             <VersusInfo state={state} />
-            <section className="freeplay-options" aria-label="Freeplay options">
-              <label className="pressure-select">
-                <span className="section-label">PRESSURE</span>
-                <select
-                  value={pressure}
-                  onChange={(e) => changePressure(e.target.value as Pressure)}
-                >
-                  {(Object.keys(PRESSURE_LABELS) as Pressure[]).map((key) => (
-                    <option key={key} value={key}>
-                      {PRESSURE_LABELS[key]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <button className="button" disabled={reviewing} onClick={whatMissed}>What did I miss?</button>
+            <label className="pressure-select">
+              Mode
+              <select value={pressure} onChange={(e) => changePressure(e.target.value as Pressure)}>
+                {(Object.keys(PRESSURE_LABELS) as Pressure[]).map((key) => (
+                  <option key={key} value={key}>{PRESSURE_LABELS[key]}</option>
+                ))}
+              </select>
+            </label>
+            <More title="Options" onToggle={focus}>
               <label className="checkbox-row">
                 <input
                   type="checkbox"
@@ -376,22 +278,10 @@ export function FreeplayScreen({
                   onChange={() => act(toggleMetronome)}
                 />
                 <span>
-                  Metronome (
-                  {(pressure === "slow"
-                    ? SLOW_ROOM_PPS
-                    : settings.metronome.pps
-                  ).toFixed(1)}{" "}
-                  PPS)
+                  Metronome ({(pressure === "slow" ? SLOW_ROOM_PPS : settings.metronome.pps).toFixed(1)} PPS)
                 </span>
               </label>
-              <button
-                className="button quiet"
-                aria-pressed={showStats}
-                onClick={() => act(() => setShowStats((v) => !v))}
-              >
-                {showStats ? "Hide stats" : "Show stats"}
-              </button>
-              <label className="checkbox-row save-toggle">
+              <label className="checkbox-row">
                 <input
                   type="checkbox"
                   checked={saveGames}
@@ -401,21 +291,12 @@ export function FreeplayScreen({
                     focus();
                   }}
                 />
-                <span>Save games for trends</span>
+                <span>Save games for your trends</span>
               </label>
-              <p className="options-note">
-                {saveGames
-                  ? "Games of 40+ pieces are saved when you restart or leave."
-                  : "Your games are not saved unless you turn this on. The coach only keeps count of your mistakes."}
+              <p className="step-note">
+                Games of 40 pieces or more. The coach keeps count of your mistakes either way.
               </p>
-            </section>
-            {showStats && (
-              <FreeplayStats
-                state={state}
-                elapsedMs={state.elapsedMs}
-                onToggle={focus}
-              />
-            )}
+            </More>
           </aside>
         </div>
         {reviewing && <CoachSummary coach={coach.report} rank={rank} />}

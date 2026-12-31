@@ -338,6 +338,7 @@ describe("opponentKO drills", () => {
       g.state.b2b = -1;
       return renderToStaticMarkup(createElement(VersusInfo, { state: g.state }));
     };
+    expect(html(true)).toContain('aria-label="Opponent height"');
     expect(html(true)).toContain("a Surge is coming");
     expect(html(false)).toContain("B2B behind");
     expect(html(false)).not.toContain("Surge");

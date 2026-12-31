@@ -1,17 +1,19 @@
 import { boardRows, botLabel } from "../core/bot";
 import type { DrillSession } from "../core/drillSession";
 import type { Stage } from "../core/curriculum";
-import { drillGates, gateText } from "../core/drillLookup";
+import { drillGates } from "../core/drillLookup";
 import { endText, paceText, remaining } from "../core/drillView";
 import type { GameState } from "../core/game";
 import { incomingText, pendingLines, readiness } from "../core/incoming";
+import { explainTerm, termLabel } from "../core/glossary";
+import type { GlossaryId } from "../core/glossary";
 import { METRIC_INFO } from "../core/progress";
-import type { MetricId } from "../core/progress";
+import type { Gate } from "../core/progress";
+import { goalAims } from "../core/runGoals";
 import { competitiveMetrics } from "../core/stats";
 import { TOP_OUT_HEIGHT } from "../core/opponent";
 import {
   B2B_WARNING_GAP,
-  b2bGap,
   b2bWarning,
   rivalOf,
   spikeWindow,
@@ -26,13 +28,13 @@ export function DrillGoal({
   session,
   state,
   stage,
-  goal,
+  gates = stage ? drillGates(stage, session.def.id) : [],
 }: {
   session: DrillSession;
   state: GameState;
   stage: Stage | null;
-  /** The skill goal, which replaces the old stage gates. */
-  goal?: string;
+  /** Of the skill level, which replace those of the stage. */
+  gates?: readonly Gate[];
 }) {
   const { def } = session;
   const left = remaining(def, {
@@ -41,7 +43,7 @@ export function DrillGoal({
     garbageCleared: state.stats.garbageCleared,
     elapsedMs: session.elapsedMs,
   });
-  const pass = stage ? drillGates(stage, def.id).map(gateText) : [];
+  const aims = goalAims(gates);
   return (
     <section className="drill-goal" aria-label="Goal">
       <div className="hud-objective">
@@ -52,9 +54,11 @@ export function DrillGoal({
           </div>
         ))}
       </div>
-      <p className="goal-pass">
-        {goal ? `Goal: ${goal}.` : pass.length > 0 ? `To pass: ${pass.join("; ")}` : `${endText(def.end)}.`}
-      </p>
+      {aims.length > 0 ? (
+        <dl className="goal-aims">
+          {aims.map(({ label, goal }) => <div key={label}><dt>{label}</dt><dd>{goal}</dd></div>)}
+        </dl>
+      ) : <p className="goal-pass">{endText(def.end)}.</p>}
       {session.violations.length > 0 && (
         <p className="violations" role="status">
           Rule breaks: {session.violations.length}
@@ -65,7 +69,32 @@ export function DrillGoal({
   );
 }
 
-const LIVE: readonly MetricId[] = ["pps", "app", "finesse"];
+/** Numbers of a running game; the scored one stands out. */
+export function Tiles({ items }: { items: readonly { id: GlossaryId; value: string; scored?: boolean }[] }) {
+  return (
+    <dl className="hud-stats">
+      {items.map(({ id, value, scored }) => (
+        <div key={id} className={scored ? "scored" : undefined} title={explainTerm(id)}>
+          <dt>
+            {termLabel(id)}
+            {scored && <span className="visually-hidden"> (scored)</span>}
+          </dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A combo and a charged Surge, while there is one. */
+export const Chain = ({ state: { combo, b2b } }: { state: Pick<GameState, "combo" | "b2b"> }) => (
+  <p className="chain">
+    {combo > 0 && <span>Combo {combo}</span>}
+    <strong aria-live="polite">{b2b >= SURGE_AT && "Surge charged"}</strong>
+  </p>
+);
+
+const LIVE = ["pps", "app", "finesse"] as const;
 
 // Rendered from the session on every refresh; `state` only triggers it.
 export function DrillHud({
@@ -78,20 +107,9 @@ export function DrillHud({
   const { def } = session;
   const live = competitiveMetrics(state.stats, state.pieces, session.elapsedMs);
   const pace = session.pace;
-  const surge = state.b2b >= SURGE_AT;
-  // The scored metric leads when it can be shown live.
-  const order = LIVE.includes(def.primary)
-    ? [def.primary, ...LIVE.filter((m) => m !== def.primary)]
-    : LIVE;
-  const stats: [string, string, boolean][] = [
-    ...order.map((m): [string, string, boolean] => [
-      METRIC_INFO[m].label,
-      METRIC_INFO[m].format(live[m as "pps" | "app" | "finesse"]),
-      m === def.primary,
-    ]),
-    ["Combo", String(Math.max(0, state.combo)), false],
-    ["B2B", String(Math.max(0, state.b2b)), false],
-  ];
+  const tile = (id: (typeof LIVE)[number]) => ({ id, value: METRIC_INFO[id].format(live[id]), scored: id === def.primary });
+  // What the drill measures and can be shown live. The scored one leads.
+  const shown = LIVE.filter((id) => id === "pps" || def.metrics.includes(id)).map(tile);
   return (
     <aside className="drill-hud" aria-label="Drill status">
       {pace !== null && (
@@ -99,26 +117,14 @@ export function DrillHud({
           Pace: {paceText(pace)}
         </p>
       )}
-      <dl className="hud-stats">
-        {stats.map(([label, value, scored]) => (
-          <div key={label} className={scored ? "scored" : undefined}>
-            <dt>
-              {label}
-              {scored && <span className="visually-hidden"> (scored)</span>}
-            </dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className={surge ? "surge charged" : "surge"} aria-live="polite">
-        {surge ? "Surge charged" : `Surge at B2B ${SURGE_AT}`}
-      </p>
+      <Tiles items={[...shown.filter((t) => t.scored), ...shown.filter((t) => !t.scored), { id: "b2b", value: String(Math.max(0, state.b2b)) }]} />
+      <Chain state={state} />
       <VersusInfo state={state} />
     </aside>
   );
 }
 
-/** Opponent height, B2B gap and spike window; nothing without an opponent. */
+/** The opponent's board or height, B2B and spike window; nothing without an opponent. */
 export function VersusInfo({
   state,
 }: {
@@ -126,33 +132,33 @@ export function VersusInfo({
 }) {
   const opp = rivalOf({ opponent: state.opponent, bot: state.bot ?? null });
   if (!opp) return null;
-  const gap = b2bGap(state.b2b, opp);
   const fill = Math.min(TOP_OUT_HEIGHT, opp.height);
   return (
-    <div className="versus-info" aria-label="Opponent status">
-      <div
-        className="opp-height"
-        role="meter"
-        aria-label="Opponent height"
-        aria-valuemin={0}
-        aria-valuemax={TOP_OUT_HEIGHT}
-        aria-valuenow={fill}
-      >
-        <span style={{ width: `${(fill / TOP_OUT_HEIGHT) * 100}%` }} />
-      </div>
-      {state.bot && (
+    <div className={state.bot ? "versus-info with-board" : "versus-info"} aria-label="Opponent status">
+      {state.bot ? (
         <MiniBoard
           className="mini-board bot-board"
           rows={boardRows(state.bot.board)}
           label="Bot board"
         />
+      ) : (
+        <div
+          className="opp-height"
+          role="meter"
+          aria-label="Opponent height"
+          aria-valuemin={0}
+          aria-valuemax={TOP_OUT_HEIGHT}
+          aria-valuenow={fill}
+        >
+          <span style={{ width: `${(fill / TOP_OUT_HEIGHT) * 100}%` }} />
+        </div>
       )}
-      {state.bot && <p className="versus-line">{botLabel(state.bot)}</p>}
-      <p className="versus-line">
-        {opp.alive ? `Opponent height ${opp.height}` : "Opponent topped out"} ·
-        B2B {Math.max(0, opp.b2b)} (gap {gap >= 0 ? "+" : ""}
-        {gap})
-      </p>
+      <div className="versus-line">
+        {state.bot && <p>{botLabel(state.bot)}</p>}
+        <p>
+          {!opp.alive ? "Opponent topped out" : state.bot ? "Its" : `Opponent height ${opp.height},`} B2B {Math.max(0, opp.b2b)}
+        </p>
+      </div>
       <p className="versus-flags" role="status" aria-live="polite">
         {b2bWarning(state.b2b, opp) && (
           <span className="versus-warning">

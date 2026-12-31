@@ -64,6 +64,10 @@ export function goalRows(gates: readonly Gate[], run: RunResult): GoalRow[] {
   ];
 }
 
+/** What each goal asks for, before there is a run to set beside it. */
+export const goalAims = (gates: readonly Gate[]) =>
+  goalRows(gates, { metrics: {}, done: false, assisted: false }).map(({ label, goal }) => ({ label, goal }));
+
 /** How far along the goals are over several runs, or the best run so far. Gates of one level share their span. */
 export function spanLine(gates: readonly Gate[], progress: Progress): string | null {
   if (!gates.length) return null;
