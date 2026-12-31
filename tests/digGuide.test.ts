@@ -116,7 +116,7 @@ describe("the digging guide", () => {
   it("leads to drills that exist, and those lead back", () => {
     for (const { start } of guide.practise) expect(start.kind === "drill" && findDrill(start.id)).toBeTruthy();
     const drills = [...new Set([...MATCH_DRILLS, ...STAGES.flatMap((s) => s.drills)])];
-    const link = `${guide.title}: how to do it`;
+    const link = `How to do it: ${guide.title}`;
     /** The drills whose screen has the link. */
     const linked = (screen: (def: DrillDef) => string) => drills.filter((def) => screen(def).replace(/<!-- -->/g, "").includes(link)).map((d) => d.id).sort();
     const ids = ["cheese-10", "cheese-100", "cheese-clean", "cheese-messy", "match-dig"];
@@ -125,7 +125,7 @@ describe("the digging guide", () => {
       def, stage: null, progress: emptyProgress(), active: false, onStart: noop, onGuide: noop,
     })))).toEqual(ids);
     expect(linked((def) => renderToString(createElement(DrillResults, {
-      session: new DrillSession(def, 1, settings), stage: null, before: [], onRetry: noop, onRetryFrom: noop, onHome: noop, onGuide: noop,
+      session: new DrillSession(def, 1, settings), stage: null, before: [], onRetry: noop, onRetryFrom: noop, onGuide: noop,
       onPractise: () => "failed" as const, outcome: { progress: emptyProgress(), priorBest: null, newBest: false, assisted: false, saved: true },
     })))).toEqual(ids);
   });

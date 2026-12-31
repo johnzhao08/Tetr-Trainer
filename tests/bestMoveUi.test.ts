@@ -44,7 +44,7 @@ const results = (marks: Partial<Outcome>) => {
     newBest: false, assisted: false, saved: true, ...marks };
   return html(createElement(DrillResults, {
     session, stage: stacking, outcome, before: [],
-    onRetry: noop, onRetryFrom: noop, onPractise: () => "saved" as const, onHome: noop,
+    onRetry: noop, onRetryFrom: noop, onPractise: () => "saved" as const,
   }));
 };
 

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { plural } from "../core/coachSummary";
-import type { Outcome } from "../core/drillRun";
 import type { DrillSession } from "../core/drillSession";
 import { boardRows } from "../core/drillView";
 import { HARD_MOMENTS } from "../core/hardMoments";
 import type { HardMoment } from "../core/hardMoments";
 import { boardFromRows } from "../core/position";
+import type { GoalRow } from "../core/runGoals";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
@@ -88,25 +88,29 @@ export function YourMoments({ moments, onStart }: { moments: readonly HardMoment
   );
 }
 
-/** The run next to what you did in the match, and whether that beats it. */
-export function ThenAndNow({ moment, session, outcome }: { moment: HardMoment; session: DrillSession; outcome: Outcome }) {
+/** What the run had to beat, as rows for the results. */
+export function momentGoals({ then }: HardMoment, { game: { state } }: DrillSession, beaten: boolean): GoalRow[] {
+  if (then.lost)
+    return [{ label: "Pieces without topping out", run: String(state.pieces), goal: `all ${HARD_MOMENTS.end.pieces}`, met: beaten }];
+  const { attack, garbageCleared } = state.stats;
+  return [{ label: "Attack and garbage dug", run: String(attack + garbageCleared), goal: `more than ${then.attack + then.dug}`, met: beaten }];
+}
+
+/** How many are left to beat. */
+export function StillToBeat() {
   // Read once, after the run was saved.
   const [all] = useState(readMoments);
+  return all.length > 0 && <p><LeftToBeat moments={all} /></p>;
+}
+
+/** The run next to what you did in the match. */
+export function ThenAndNow({ moment, session }: { moment: HardMoment; session: DrillSession }) {
   const { state } = session.game;
-  const { then } = moment;
   const now = playedText({ pieces: state.pieces, attack: state.stats.attack, dug: state.stats.garbageCleared });
-  const goal = then.lost
-    ? `Place all ${HARD_MOMENTS.end.pieces} pieces without topping out.`
-    : `Attack and garbage dug must add up to more than ${plural(then.attack + then.dug, "line")}.`;
   return (
     <>
-      <h3>You then and now</h3>
       <p>Then: {thenText(moment)}</p>
       <p>Now: {now}{state.status === "over" && ", and you topped out"}.</p>
-      <p className="next-step">
-        {outcome.beaten ? "Beaten." : `Not beaten yet. ${goal}`}{" "}
-        {all.length > 0 && <LeftToBeat moments={all} />}
-      </p>
     </>
   );
 }

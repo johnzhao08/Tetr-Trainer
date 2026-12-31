@@ -39,7 +39,7 @@ function results(progress: Progress, onNext?: (id: string) => void, def = quads,
     renderToString(
       createElement(DrillResults, {
         session, stage: clean, outcome, before: [], onRetry: noop, onRetryFrom: noop,
-        onPractise: () => ({ ok: false, reason: "n/a" }) as never, onNext, onHome: noop,
+        onPractise: () => ({ ok: false, reason: "n/a" }) as never, onNext,
       }),
     ),
   );
@@ -57,40 +57,39 @@ describe("drill results actions", () => {
     const next = firstUnpassedDrill(passed, recommendedStage(passed));
     expect(next.id).not.toBe(quads.id);
     const html = results(passed, noop);
-    expect(html).toContain(`Passed. Up next: ${next.title}.`);
+    expect(html).toMatch(/<h2[^>]*>Passed</);
     expect(button(html, `Next: ${next.title}`)).toContain("button primary");
-    expect(button(html, "Retry<")).not.toContain("primary");
-    expect(html).not.toContain("Retry drill");
-    expect(html).toContain(">Home</button>");
+    expect(button(html, "Retry drill")).toMatch(/class="button large"/);
   });
 
   it("makes retry primary after a pass when there is nowhere to go next", () => {
     const html = results(passed);
-    expect(html).toContain("Passed. Run it again to push your best");
+    expect(html).toMatch(/<h2[^>]*>Passed</);
     expect(html).not.toContain("Next:");
     expect(button(html, "Retry drill")).toContain("button primary");
   });
 
-  it("makes retry primary and offers no next drill before the gate is met", () => {
+  it("makes retry primary and offers no next drill before the goal is met", () => {
     const html = results(failed, noop);
-    expect(html).toContain("Not passed yet. Another run counts toward the gate.");
+    expect(html).toMatch(/<h2[^>]*>Drill complete</);
     expect(html).not.toContain("Next:");
     expect(button(html, "Retry drill")).toContain("button primary");
   });
 
-  it("mentions no gate after a drill that has none", () => {
+  it("shows no goal after a drill that has none", () => {
     const room = clean.drills.find((d) => d.id === "slow-room")!;
     const html = results(emptyProgress(), noop, room);
-    expect(html).not.toContain("counts toward the gate");
-    expect(html).toContain("Not passed yet. Finish one run to pass it.");
-    expect(results(emptyProgress(), noop, room, true)).toContain(
-      "Not passed yet. Finish one run without undo or retry from here to pass it.",
-    );
+    expect(html).not.toContain("goal: ");
+    // One finished run passes it, but not one with undo.
+    expect(results(add(emptyProgress(), room.id, {}), noop, room)).toMatch(/<h2[^>]*>Passed</);
+    const helped = results(emptyProgress(), noop, room, true);
+    expect(helped).toMatch(/<h2[^>]*>Drill complete</);
+    expect(helped).toContain("You used undo or retry from here, so this run is not counted toward your goals.");
   });
 
-  it("lists the drill's own gate on the results screen", () => {
+  it("keeps the goals of the whole stage one click away", () => {
     const html = results(failed, noop);
-    expect(html).toContain(`aria-label="What passes ${quads.title}"`);
+    expect(html).toContain("<summary>Goals of Clean stacking</summary>");
     expect(html).toContain(gateText(clean.gates[0]));
   });
 });

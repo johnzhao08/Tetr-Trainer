@@ -1,6 +1,6 @@
 import { STRETCH } from "../core/curriculum";
 import type { Stage } from "../core/curriculum";
-import { drillGates, findDrill, gateText } from "../core/drillLookup";
+import { findDrill, gateText } from "../core/drillLookup";
 import { evaluateGate, METRIC_INFO } from "../core/progress";
 import type { Gate, Progress } from "../core/progress";
 
@@ -16,11 +16,9 @@ function gateTitle(gate: Gate): string {
 function GateRow({
   gate,
   progress,
-  showTitle,
 }: {
   gate: Gate;
   progress: Progress;
-  showTitle: boolean;
 }) {
   const status = evaluateGate(progress, gate);
   const title = gateTitle(gate);
@@ -33,8 +31,7 @@ function GateRow({
     <li className={status.met ? "gate met" : "gate"}>
       <div className="gate-head">
         <span>
-          {showTitle && `${title}: `}
-          {text}
+          {title}: {text}
           {gate.label === STRETCH && " (stretch)"}
         </span>
         <strong>{status.met ? "Met" : value}</strong>
@@ -59,30 +56,7 @@ export function GateBars({ stage, progress }: { stage: Stage; progress: Progress
   return (
     <ul className="gate-list" aria-label={`${stage.title} gates`}>
       {stage.gates.map((gate, i) => (
-        <GateRow key={i} gate={gate} progress={progress} showTitle />
-      ))}
-    </ul>
-  );
-}
-
-// Just the pass conditions for one drill; nothing when it has none.
-export function DrillGates({
-  stage,
-  drillId,
-  progress,
-  label,
-}: {
-  stage: Stage;
-  drillId: string;
-  progress: Progress;
-  label: string;
-}) {
-  const gates = drillGates(stage, drillId);
-  if (gates.length === 0) return null;
-  return (
-    <ul className="gate-list drill-gates" aria-label={label}>
-      {gates.map((gate, i) => (
-        <GateRow key={i} gate={gate} progress={progress} showTitle={false} />
+        <GateRow key={i} gate={gate} progress={progress} />
       ))}
     </ul>
   );

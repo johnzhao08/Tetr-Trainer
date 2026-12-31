@@ -5,6 +5,6 @@ import { GUIDES } from "../core/guides";
 export function GuideLink({ def, onGuide }: { def: DrillDef; onGuide?: (id: string) => void }) {
   const guide = onGuide && GUIDES.find((g) => g.id === def.guide);
   return guide ? (
-    <button className="button" onClick={() => onGuide(guide.id)}>{guide.title}: how to do it, on example boards</button>
+    <button className="text-button guide-link" onClick={() => onGuide(guide.id)}>How to do it: {guide.title}</button>
   ) : null;
 }

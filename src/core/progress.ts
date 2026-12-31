@@ -181,11 +181,11 @@ export const METRIC_INFO: Record<
       "Complete structures built and fired in the drill: the setup cue followed by its landing.",
   },
   violations: {
-    label: "Violations",
+    label: "Rule breaks",
     better: "lower",
     format: whole,
     explain:
-      "Rule breaks in this drill, such as using hold in a no-hold drill or clearing fewer than four lines in a quad-only drill.",
+      "How often you broke a rule of the drill, such as using hold in a no-hold drill or clearing fewer than four lines in a quad-only drill.",
   },
   score: {
     label: "Score",

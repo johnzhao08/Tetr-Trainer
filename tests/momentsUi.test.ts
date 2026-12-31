@@ -40,7 +40,7 @@ function finished(moment: HardMoment, s: ReturnType<typeof memory>, before?: (ru
 }
 const results = ({ run: { session }, outcome }: ReturnType<typeof finished>) =>
   html(createElement(DrillResults, {
-    session, stage: null, outcome, before: [], onRetry: noop, onRepeat: noop, onRetryFrom: noop, onHome: noop, onPractise: () => "none" as const,
+    session, stage: null, outcome, before: [], onRetry: noop, onRepeat: noop, onRetryFrom: noop, onPractise: () => "none" as const,
   }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -73,18 +73,19 @@ describe("a run on a hard moment", () => {
   it("shows you then and now, and what is left to beat", () => {
     const s = browser(hard("a", LOST), hard("b"));
     const won = results(finished(hard("a", LOST), s));
-    expect(won).toContain("You then and now");
+    expect(won).toMatch(/<h2[^>]*>Beaten</);
     expect(won).toContain("Then: 1 line of attack and 0 garbage lines dug in 6 pieces, and you lost the round.");
     expect(won).toContain("Now: 0 lines of attack and 0 garbage lines dug in 3 pieces.");
-    expect(won).toContain("Beaten. 1 of 2 still to beat.");
+    expect(won).toContain("1 of 2 still to beat.");
     const not = results(finished(hard("b"), s));
-    expect(not).toContain("Not beaten yet. Attack and garbage dug must add up to more than 13 lines.");
+    expect(not).toMatch(/<h2[^>]*>Not beaten yet</);
+    expect(not).toMatch(/Attack and garbage dug<.*?>0<.*?goal: more than 13</);
     const helped = results(finished(hard("b"), s, (run) => run.markPeeked()));
     expect(helped).toContain("You looked at the best move");
     for (const out of [won, not, helped]) {
       for (const text of ["Next board", "Same board again"]) expect(out).toContain(text);
       // Nothing of the stages, and no best over boards that differ.
-      for (const text of ["Gates for", "Best before", "New best", "What passes"]) expect(out).not.toContain(text);
+      for (const text of ["Gates for", "Best before", "New best", "Goals of"]) expect(out).not.toContain(text);
     }
   });
 });

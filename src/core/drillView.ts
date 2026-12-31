@@ -24,11 +24,11 @@ export const ppsText = (pps: number) =>
 /** Rules that change how the drill plays, one short line each. */
 export function constraintLines(def: DrillDef): string[] {
   const out: string[] = [];
-  if (def.noHold) out.push("No hold: pressing hold counts as a violation.");
+  if (def.noHold) out.push("No hold: pressing hold breaks the rule.");
   if (def.quadsOnly)
-    out.push("Quads only: clearing 1 to 3 lines without a spin is a violation.");
+    out.push("Quads only: clearing 1 to 3 lines without a spin breaks the rule.");
   if (def.failOn?.violations !== undefined)
-    out.push(`Fails after ${def.failOn.violations} violations.`);
+    out.push(`Fails after ${def.failOn.violations} rule breaks.`);
   if (def.failOn?.overPro !== undefined)
     out.push(
       `Fails if you use ${def.failOn.overPro} times as many pieces as the pro without reaching the goal.`,
@@ -108,7 +108,7 @@ export const END_TEXT: Record<EndReason, string> = {
   timeout: "Time up: no KO.",
   opponentKO: "The opponent topped out. You win.",
   topOut: "You topped out.",
-  violations: "Too many violations.",
+  violations: "Too many rule breaks.",
 };
 
 /**
