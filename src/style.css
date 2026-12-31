@@ -1817,7 +1817,10 @@ div.skill-row strong { font-weight: 500; }
 .lesson-overview .button { margin: 16px 0 24px; }
 @media (max-width: 700px) {
   /* The steps in one or two lines, so the board is not pushed off the screen. */
-  .lesson-side { width: min(100%, 460px); max-width: none; }
+  .lesson-side { display: grid; gap: 20px; width: min(100%, 460px); max-width: none; }
   .lesson-steps ol { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
   .lesson-steps .button { width: auto; padding-inline: 10px; }
 }
+.drill-instructions .more-body :is(ul, p) { margin: 0; }
+.drill-instructions .more-body ul { display: grid; gap: 8px; padding-left: 18px; }
+.opener-choice .decision-result .board-actions { margin-bottom: 8px; }
