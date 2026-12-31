@@ -36,7 +36,7 @@ export function VisionMenu({
       </section>
       <section className="level-section" aria-labelledby="vision-practice">
         <div className="level-heading">
-          <h2 id="vision-practice">Practice one question</h2>
+          <h2 id="vision-practice">Practise one question type</h2>
           <p>{PRACTICE_QUESTIONS} questions each.</p>
         </div>
         <ul className="skill-list">

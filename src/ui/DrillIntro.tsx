@@ -12,6 +12,7 @@ import { GateBars } from "./GateBars";
 import { GuideLink } from "./GuideLink";
 import { LeftToBeat, NO_MOMENTS } from "./HardMoments";
 import { More } from "./More";
+import { onControl } from "./onControl";
 
 /** Before a drill: what to reach and Start, then the rules and tips. The title is in the header. */
 export function DrillIntro({
@@ -48,10 +49,7 @@ export function DrillIntro({
   useEffect(() => {
     if (!active || !ready) return;
     const keydown = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat) return;
-      if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,summary"))
-        return;
-      onStart();
+      if (event.key === "Enter" && !event.repeat && !onControl(event.target)) onStart();
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);

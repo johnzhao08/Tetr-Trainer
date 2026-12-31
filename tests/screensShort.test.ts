@@ -32,7 +32,7 @@ const run = (drillId: string, score: number) =>
 
 describe.each<[string, string, number]>([
   // Before: 364, 113, 72 to 85, 120, 161, 236, 75 and 66 words, with the header.
-  ["spin vision", spin(), 230],
+  ["spin vision", spin(), 240],
   ["T-spin vision", vision(), 80],
   ...OPENERS.map((o): [string, string, number] => [o.id, page(OpenerScreen, { id: o.id }), 65]),
   ["choose your opener", page(OpenerChoiceScreen), 65],
@@ -51,6 +51,7 @@ describe.each<[string, string, number]>([
 describe("spin vision", () => {
   it("has one main button, every tier once with its board, and every page to read", () => {
     const html = spin();
+    expect(visible(html)).toContain("without hints, undo or retry");
     expect(html).toMatch(/class="button primary"[^>]*>Start rush</);
     for (const { title } of TIERS) expect(html.split(`<strong>${title}</strong>`), title).toHaveLength(2);
     expect(html.match(/class="mini-board"/g)).toHaveLength(TIERS.length);

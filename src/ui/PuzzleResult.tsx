@@ -4,6 +4,7 @@ import { boardFromRows } from "../core/position";
 import type { PuzzleDef, PuzzleSession } from "../core/puzzle";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
+import { onControl } from "./onControl";
 
 // Shown under the board once a puzzle ends: what happened, why the structure
 // works, and where to go next.
@@ -32,9 +33,7 @@ export function PuzzleResult({
   useEffect(() => {
     if (!match || !next) return;
     const enter = (e: KeyboardEvent) => {
-      const control =
-        e.target instanceof Element && e.target.closest("button,input,select,textarea,a,summary,dialog");
-      if (e.key === "Enter" && !e.repeat && !control) next();
+      if (e.key === "Enter" && !e.repeat && !onControl(e.target)) next();
     };
     window.addEventListener("keydown", enter);
     return () => window.removeEventListener("keydown", enter);
