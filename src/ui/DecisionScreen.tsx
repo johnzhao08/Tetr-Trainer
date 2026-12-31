@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { plural } from "../core/coachSummary";
 import { compare, DECISION_PIECES, net, POLICIES, summarize } from "../core/decision";
 import type { Line, LineResult } from "../core/decision";
 import { decisionRecord, DECISIONS, lessonFor, opponentRows, PUBLISHED, SIMULATED_LABEL } from "../core/decisions";
@@ -154,7 +155,7 @@ export function DecisionScreen({
             <p>
               Your B2B is {scenario.b2b}{scenario.b2b >= SURGE_AT && ", with Surge charged"}.{" "}
               {scenario.incoming[0]
-                ? `${pendingLines(scenario.incoming.map((e) => ({ ...e, readyAt: e.delayMs })))} lines land in ${(scenario.incoming[0].delayMs / 1000).toFixed(1)} s.`
+                ? `${plural(pendingLines(scenario.incoming.map((e) => ({ ...e, readyAt: e.delayMs }))), "line")} incoming, landing in ${(scenario.incoming[0].delayMs / 1000).toFixed(1)} s.`
                 : "Nothing is incoming."}
             </p>
             {outcome ? (
