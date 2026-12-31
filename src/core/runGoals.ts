@@ -56,8 +56,11 @@ export function goalRows(gates: readonly Gate[], run: RunResult): GoalRow[] {
       goal: "none",
       met: false,
     })),
-    // Slower runs are left out of the average.
-    ...(minPps === undefined ? [] : [goalRow({ drillId: "", metric: "pps", target: minPps, over: "best" }, { ...run, done: true })]),
+    // Slower runs are left out of the average, with no rounding.
+    ...(minPps === undefined ? [] : [{
+      ...goalRow({ drillId: "", metric: "pps", target: minPps, over: "best" }, { ...run, done: true }),
+      met: !run.assisted && (run.metrics.pps ?? 0) >= minPps,
+    }]),
   ];
 }
 

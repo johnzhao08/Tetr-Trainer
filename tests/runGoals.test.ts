@@ -29,6 +29,8 @@ describe("goalRows", () => {
   it("asks for the speed too where slower runs do not count", () => {
     expect(goalRows([{ ...holes, minPps: 1.6 }, { ...wasted, minPps: 1.6 }], run({ lastingHoles: 1, wastedT: 0.5, pps: 1.42 })).at(-1))
       .toEqual({ label: "PPS", run: "1.42", goal: "1.6 or more", met: false });
+    // A hair too slow is too slow in every row.
+    expect(goalRows([{ ...holes, minPps: 1.6 }], run({ lastingHoles: 1, pps: 1.6 - 1e-10 })).map((r) => r.met)).toEqual([false, false]);
   });
 
   it("never shows a missed goal as if it was reached", () => {

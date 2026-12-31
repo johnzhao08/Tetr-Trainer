@@ -117,6 +117,7 @@ describe("the results at first glance", () => {
   it("explain the other mistakes as soon as they are opened", () => {
     const [first, ...others] = [...results({ metrics: flat, coach }).matchAll(/class="coach-advice".*?<\/div><\/div>/gs)].map((m) => m[0].match(/<p/g)!.length);
     expect(first).toBe(3);
+    expect(others.length).toBeGreaterThan(0);
     for (const n of others) expect(n).toBe(4);
   });
 
