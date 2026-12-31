@@ -353,29 +353,28 @@ export function SettingsDialog({
               player.sample(sounds);
             }}
           />
-          {seed !== 0 && (
-            <section aria-labelledby="session-title">
-              <h3 id="session-title">This game</h3>
-              <button
-                type="button"
-                className="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      JSON.stringify({ seed, settings }, null, 2),
-                    );
-                    setMessage("Copied the seed and your saved settings.");
-                  } catch {
-                    setMessage(
-                      "Could not copy. Clipboard access is unavailable.",
-                    );
-                  }
-                }}
-              >
-                Copy seed &amp; settings
-              </button>
-            </section>
-          )}
+          <section aria-label={seed ? "This game" : "Copy settings"}>
+            {seed !== 0 && (
+              <>
+                <h3>This game</h3>
+                <p>Seed <code>{seed}</code></p>
+              </>
+            )}
+            <button
+              type="button"
+              className="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(JSON.stringify(seed ? { seed, settings } : { settings }, null, 2));
+                  setMessage(`Copied ${seed ? "the seed and " : ""}your saved settings.`);
+                } catch {
+                  setMessage("Could not copy. Clipboard access is unavailable.");
+                }
+              }}
+            >
+              {seed ? "Copy seed & settings" : "Copy settings"}
+            </button>
+          </section>
           {children}
         </div>
         {conflict && (

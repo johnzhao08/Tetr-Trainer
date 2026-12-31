@@ -345,6 +345,7 @@ describe("active skills", () => {
     });
     expect(view(flat1(emptyProgress())).open).toEqual(["flat", "vision", "dig"]);
     expect(view(vision1(flat1(emptyProgress()))).open).toEqual(["flat", "vision", "dig", "repair"]);
+    expect(ids(activeSkills(skillsFor("B"), flat1(emptyProgress())).keys)).toEqual(["vision", "dig"]);
   });
   it("puts the least progress first, but the last played skill before it", () => {
     const two = vision1(flat1(emptyProgress()));

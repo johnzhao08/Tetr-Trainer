@@ -12,6 +12,7 @@ import { GuideLink } from "./GuideLink";
 import { LeftToBeat, NO_MOMENTS } from "./HardMoments";
 
 export function DrillIntro({
+  skill,
   def,
   stage,
   progress,
@@ -21,6 +22,8 @@ export function DrillIntro({
   onGuide,
   rank = "B",
 }: {
+  /** The skill it was opened for. */
+  skill?: string;
   def: DrillDef;
   /** Null for a drill outside the stages. */
   stage: Stage | null;
@@ -53,7 +56,7 @@ export function DrillIntro({
   const info = METRIC_INFO[def.primary];
   const personalBest = drillBest(progress, def);
   const constraints = constraintLines(def);
-  const found = levelFor(rank, progress, def.id);
+  const found = levelFor(rank, progress, def.id, skill);
   const level = found?.skill.levels[found.index];
   return (
     <main className="drill-intro">

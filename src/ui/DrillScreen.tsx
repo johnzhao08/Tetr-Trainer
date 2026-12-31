@@ -47,6 +47,7 @@ function lookUp(id: string, same?: HardMoment): { drill: DrillDef; stage: Stage 
 
 export function DrillScreen({
   id,
+  skill,
   player,
   settings,
   onDrill,
@@ -55,6 +56,8 @@ export function DrillScreen({
   onHome,
 }: {
   id: string;
+  /** The skill it was opened for. */
+  skill?: string;
   player: Player;
   settings: Settings;
   /** Opens another drill, carrying the settings this screen ended with. */
@@ -96,6 +99,7 @@ export function DrillScreen({
           />
           <DrillIntro
             bestKey={keyLabel(current.bindings.bestMove)}
+            skill={skill}
             def={drill}
             stage={stage}
             progress={readProgress()}
@@ -124,6 +128,7 @@ export function DrillScreen({
       ) : (
         <DrillRun
           key={attempt}
+          skill={skill}
           def={drill}
           stage={stage}
           rank={rank}
@@ -136,7 +141,7 @@ export function DrillScreen({
           }}
           onNext={onDrill}
           onStart={(to, next) => {
-            if (to.kind !== "drill" || to.id !== id) return onStart?.(to, next);
+            if (to.kind !== "drill" || to.id !== id || to.skill !== skill) return onStart?.(to, next);
             // The next level of this drill: back to the intro, which explains it.
             setCurrent(next);
             setNow(look());
@@ -157,6 +162,7 @@ function keepMistakes({ coach, session }: ReturnType<typeof createRun>, id: stri
 }
 
 function DrillRun({
+  skill,
   def,
   stage,
   rank,
@@ -168,6 +174,7 @@ function DrillRun({
   onGuide,
   onHome,
 }: {
+  skill?: string;
   def: DrillDef;
   stage: Stage | null;
   rank: Rank;
@@ -181,7 +188,7 @@ function DrillRun({
   onHome: (settings?: Settings) => void;
 }) {
   const [goal] = useState(() => {
-    const found = levelFor(rank, readProgress(), def.id);
+    const found = levelFor(rank, readProgress(), def.id, skill);
     return found?.skill.levels[found.index].goal;
   });
   const [run] = useState(() =>
@@ -339,6 +346,7 @@ function DrillRun({
         </main>
       ) : outcome ? (
         <DrillResults
+          skill={skill}
           session={session}
           stage={stage}
           rank={rank}

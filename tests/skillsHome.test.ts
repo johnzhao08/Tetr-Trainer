@@ -10,6 +10,7 @@ import type { Gate, MetricId, Progress } from "../src/core/progress";
 import { forPlayer } from "../src/core/rankGoals";
 import { defaultSettings } from "../src/core/settings";
 import { keepPasses, levelFor, playsAtPace, skillsFor, startFor } from "../src/core/skills";
+import { DrillScreen } from "../src/ui/DrillScreen";
 import { DrillResults } from "../src/ui/DrillResults";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { HomeTab } from "../src/ui/HomeTabs";
@@ -199,6 +200,25 @@ describe("starting a skill", () => {
     expect(of(emptyProgress(), "spar")).toEqual(["match", 0]);
     expect(of(emptyProgress(), "cheese-10")).toBeNull();
   });
+  it("keeps the skill a match was opened for", () => {
+    const [flat] = skillsFor("B");
+    const start = startFor(flat.levels[2], emptyProgress());
+    expect(start).toEqual({ kind: "drill", id: "spar", skill: "flat" });
+    expect(startFor(skillsFor("B").at(-1)!.levels[0], emptyProgress())).toEqual({ kind: "drill", id: "spar" });
+    const found = levelFor("B", emptyProgress(), "spar", "flat")!;
+    expect([found.skill.id, found.index]).toEqual(["flat", 2]);
+    // Something else than a skill that has a match is the match itself.
+    for (const none of [undefined, "sprint", "nothing"]) expect(levelFor("B", emptyProgress(), "spar", none)!.skill.id).toBe("match");
+
+    memory();
+    const intro = text(renderToString(createElement(DrillScreen, {
+      id: "spar", skill: "flat", player: { version: 1, rank: "B" }, settings: defaultSettings(), onHome: noop,
+    })));
+    expect(intro).toContain("Flat stacking, level 3 of 3: In a match");
+    expect(intro).toContain("Leave at most");
+    const html = results("spar", emptyProgress(), { lastingHoles: 0.1, win: 0 }, "topOut", "flat");
+    expect(html).toMatch(/Level 3 of 3: In a match.*Lasting holes per 100/);
+  });
 });
 
 function results(
@@ -206,6 +226,7 @@ function results(
   progress: Progress,
   metrics?: Partial<Record<MetricId, number>>,
   endReason: DrillSession["endReason"] = null,
+  skill?: string,
 ) {
   const { drill, stage } = findDrill(id)!;
   const session = new DrillSession(drill, 1, defaultSettings());
@@ -213,7 +234,7 @@ function results(
   session.endReason = endReason;
   if (metrics) session.metrics = () => metrics;
   return text(renderToString(createElement(DrillResults, {
-    session, stage, before: [], rank: "S", onRetry: noop, onRetryFrom: noop,
+    session, stage, skill, before: [], rank: "S", onRetry: noop, onRetryFrom: noop,
     onStart: noop, onNext: noop, onPractise: () => "none" as const,
     outcome: { progress, priorBest: null, newBest: false, assisted: false, saved: true },
   })));

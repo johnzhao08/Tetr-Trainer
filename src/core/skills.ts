@@ -7,7 +7,8 @@ import { nextRank, RANK_NUMBERS } from "./rankGoals";
 import type { RankNumbers } from "./rankGoals";
 import { TIER_PASS, TIER_TRIES, TIERS, tierStatus } from "./spinVision";
 
-export type Start = { kind: "drill"; id: string } | { kind: "spin"; tier?: string };
+/** `skill`: whose goal counts, for the match, which several skills end with. */
+export type Start = { kind: "drill"; id: string; skill?: string } | { kind: "spin"; tier?: string };
 export type SkillLevel = { title: string; goal: string; start: Start } & ({ gates: Gate[] } | { tiers: string[] });
 /** `rank` is the player's, which sets the goals. */
 export type Skill = { id: string; rank: Rank; title: string; blurb: string; levels: SkillLevel[] };
@@ -81,6 +82,8 @@ function tierLevel(title: string, tiers: string[]): SkillLevel {
   return { title, goal, start: { kind: "spin", tier: tiers[0] }, tiers };
 }
 
+const isMatch = ({ start }: SkillLevel) => start.kind === "drill" && start.id === "spar";
+
 export function skillsFor(rank: Rank): Skill[] {
   const own = atLeastB(rank);
   const next = nextRank(rank);
@@ -107,7 +110,10 @@ export function skillsFor(rank: Rank): Skill[] {
   ];
   const forty = (aim: Rank) =>
     level(aim === rank ? `${aim} rank time` : `Toward ${aim} rank`, { drillId: "sprint-40", metric: "timeMs", target: fortyLineMs(aim), over: "best" });
-  const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({ id, rank, title, blurb, levels });
+  const skill = (id: string, title: string, blurb: string, ...levels: SkillLevel[]) => ({
+    id, rank, title, blurb,
+    levels: levels.map((l) => (id !== "match" && isMatch(l) ? { ...l, start: { ...l.start, skill: id } } : l)),
+  });
 
   return [
     skill("flat", "Flat stacking", "Keep the board clean and save your T pieces.",
@@ -211,12 +217,14 @@ export function startFor(level: SkillLevel, progress: Progress): Start {
 
 /**
  * The skill level a run of this drill belongs to: the first one using the drill
- * that `progress` (without that run) has not passed. A match is "Full match".
+ * that `progress` (without that run) has not passed. A match is "Full match",
+ * unless it was opened for the skill `chosen`.
  */
-export function levelFor(rank: Rank, progress: Progress, drillId: string) {
+export function levelFor(rank: Rank, progress: Progress, drillId: string, chosen?: string) {
   const uses = (l: SkillLevel) => l.start.kind === "drill" && l.start.id === drillId;
   const all = skillsFor(rank);
-  const skill = drillId === "spar" ? all.find((s) => s.id === "match") : all.find((s) => s.levels.some(uses));
+  const skill = all.find((s) => s.id === chosen && s.levels.some(uses))
+    ?? all.find((s) => (drillId === "spar" ? s.id === "match" : s.levels.some(uses)));
   if (!skill) return null;
   const { levels } = skillStatus(skill, progress);
   const using = skill.levels.flatMap((l, i) => (uses(l) ? [i] : []));
@@ -250,21 +258,22 @@ const ALWAYS_OPEN = ["sprint", "match"];
 /**
  * The first two skills are open, plus one more for each level 1 passed. A new
  * rank brings new goals, but what was open stays open. `active` is up to 3 open
- * skills not done: the one played last, then the least progress.
+ * skills not done: the one played last, then the least progress. `keys` are the
+ * open ones whose level 1 would open one more.
  */
 export function activeSkills(skills: Skill[], progress: Progress) {
   const ordered = skills.filter((s) => !ALWAYS_OPEN.includes(s.id));
   const status = new Map(ordered.map((s) => [s, skillStatus(s, progress)]));
   const passed = ordered.filter((s) =>
-    status.get(s)!.levels[0].passed || hasPass(progress, levelKey(s, 0))).length;
-  const open = ordered.slice(0, 2 + passed);
+    status.get(s)!.levels[0].passed || hasPass(progress, levelKey(s, 0)));
+  const open = ordered.slice(0, 2 + passed.length);
   const todo = open.filter((s) => !status.get(s)!.done)
     .sort((a, b) => share(status.get(a)!) - share(status.get(b)!));
   let last: Skill | undefined;
   for (let i = progress.sessions.length - 1; i >= 0 && !last; i--)
     last = todo.find((s) => practises(s, progress.sessions[i].drillId));
   const active = last ? [last, ...todo.filter((s) => s !== last)] : todo;
-  return { active: active.slice(0, 3), open, locked: ordered.slice(open.length) };
+  return { active: active.slice(0, 3), open, keys: open.filter((s) => !passed.includes(s)), locked: ordered.slice(open.length) };
 }
 
 /**
@@ -301,7 +310,7 @@ export function weakestArea(metrics: Partial<Record<MetricId, number>>, rank: Ra
 export function trainSkill(id: string, rank: Rank, progress: Progress): { skill: Skill; start: Start } | null {
   const skill = skillsFor(rank).find((s) => s.id === id);
   if (!skill) return null;
-  const drills = skill.levels.filter(({ start }) => start.kind !== "drill" || start.id !== "spar");
+  const drills = skill.levels.filter((l) => !isMatch(l));
   const level = drills[Math.min(skillStatus(skill, progress).current, drills.length - 1)];
   return { skill, start: startFor(level, progress) };
 }

@@ -5,7 +5,11 @@ import { MODULES } from "../src/core/catalog";
 import { emptyProgress, PROGRESS_KEY, recordSession } from "../src/core/progress";
 import type { Progress } from "../src/core/progress";
 import { PUZZLES } from "../src/core/puzzles";
+import { parseItem } from "../src/core/openerReview";
 import { defaultSettings } from "../src/core/settings";
+import type { ReviewItem } from "../src/core/review";
+import { emptyTraining, TRAINING_KEY } from "../src/core/training";
+import type { Training } from "../src/core/training";
 import { DataSection } from "../src/ui/DataSection";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import { HOME_TABS } from "../src/ui/HomeTabs";
@@ -14,9 +18,9 @@ import { SettingsDialog } from "../src/ui/SettingsDialog";
 import { closed, visible, wordCount } from "./support/visible";
 
 const noop = () => {};
-function home(tab: HomeTab, { freeplayActive = false, progress }: { freeplayActive?: boolean; progress?: Progress } = {}) {
-  const saved = progress && JSON.stringify(progress);
-  vi.stubGlobal("localStorage", { getItem: (k: string) => (k === PROGRESS_KEY && saved) || null, setItem: noop, removeItem: noop });
+function home(tab: HomeTab, { freeplayActive = false, progress, training }: { freeplayActive?: boolean; progress?: Progress; training?: Training } = {}) {
+  const saved: Record<string, unknown> = { [PROGRESS_KEY]: progress, [TRAINING_KEY]: training };
+  vi.stubGlobal("localStorage", { getItem: (k: string) => (saved[k] ? JSON.stringify(saved[k]) : null), setItem: noop, removeItem: noop });
   return renderToString(
     createElement(HomeScreen, {
       tab, onTab: noop, player: { version: 1, rank: null }, onPlayer: noop, onStart: noop, freeplayActive, onFreeplay: noop, onReplay: noop, onOpen: noop,
@@ -60,11 +64,13 @@ describe("the Train tab", () => {
   });
 
   it("lists every other skill once, and says how the locked ones open", () => {
-    const text = visible(home("train"));
+    const html = home("train");
+    const text = visible(html);
+    const titles = [...html.matchAll(/<strong>(.*?)<\/strong>|Next up: (.*?)<\/h2>/g)].map((m) => m[1] ?? m[2]);
     for (const title of ["Flat stacking", "Spin vision", "40 lines", "Full match", "Dig and send back", "Fix a bad stack", "Send a spike", "Survive a spike"])
-      expect(text.split(title), title).toHaveLength(2);
+      expect(titles.filter((t) => t === title), title).toHaveLength(1);
     expect(text.match(/Locked/g)).toHaveLength(4);
-    expect(text).toContain("Each level 1 you pass opens one more skill.");
+    expect(text).toContain("Pass level 1 of Flat stacking or Spin vision to open one more.");
   });
 
   it("says once how many runs an average still needs", () => {
@@ -94,6 +100,17 @@ describe("the Learn tab", () => {
 });
 
 describe("the Progress tab", () => {
+  it("counts what is due as the section below does", () => {
+    const now = Date.now();
+    const due = (kind: ReviewItem["kind"], id: string): ReviewItem => ({ id, kind, dueAt: now - 1, box: 0, lapses: 0, lastResult: null });
+    const badge = (...review: ReviewItem[]) =>
+      home("progress", { training: { ...emptyTraining(), review } }).match(/Progress<span[^>]*>.*?<\/span>/)?.[0] ?? "";
+    const opener = "opener:tki-opener:ILZOSJT:n";
+    expect(parseItem(opener, false)).not.toBeNull();
+    expect(badge(due("vision", "v1"))).toBe("");
+    expect(badge(due("vision", "v1"), due("opener", opener))).toContain("1");
+  });
+
   const drill = recordSession(emptyProgress(), {
     id: "a", drillId: "flat-stack", endedAt: Date.now(), durationMs: 1, completed: true, metrics: { pps: 1.3, app: 0.42 },
   });
@@ -112,6 +129,15 @@ describe("the Progress tab", () => {
     expect(visible(html)).toContain("Turn on saving in freeplay to compare it here.");
     // What moves a rank waits for who asks.
     expect(closed(html)).toContain("What moves you up");
+  });
+});
+
+describe("the game on screen", () => {
+  const dialog = (seed: number) => renderToString(createElement(SettingsDialog, { settings: defaultSettings(), seed, onApply: noop, onClose: noop })).replace(/<!-- -->/g, "");
+  it("shows its seed in the settings, which can be copied without one", () => {
+    expect(dialog(4711)).toMatch(/Seed <code>4711<\/code>.*Copy seed &amp; settings<\/button>/s);
+    expect(dialog(0)).toContain("Copy settings</button>");
+    expect(dialog(0)).not.toContain("Seed");
   });
 });
 

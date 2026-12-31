@@ -15,7 +15,7 @@ export function TrainPanel({ rank, progress, onStart, children }: Props & {
   children?: ReactNode;
 }) {
   const skills = skillsFor(rank);
-  const { active, locked } = activeSkills(skills, progress);
+  const { active, keys, locked } = activeSkills(skills, progress);
   const shut = (s: Skill) => locked.includes(s) && !skillStatus(s, progress).done;
   // 40 lines and the full match are always open, and come after the others.
   const next = active[0] ?? skills.find((s) => !shut(s) && !skillStatus(s, progress).done);
@@ -31,7 +31,7 @@ export function TrainPanel({ rank, progress, onStart, children }: Props & {
         <ul className="skill-list">
           {list.map((skill) => <SkillRow key={skill.id} skill={skill} shut={shut(skill)} progress={progress} onStart={onStart} />)}
         </ul>
-        {list.some(shut) && <p className="step-note">Each level 1 you pass opens one more skill.</p>}
+        {list.some(shut) && <p className="step-note">Pass level 1 of {keys.map((s) => s.title).join(" or ")} to open one more.</p>}
       </section>
     </>
   );

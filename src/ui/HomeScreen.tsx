@@ -6,7 +6,7 @@ import { SET_SIZE } from "../core/harvest";
 import { chosenRank } from "../core/player";
 import type { Player } from "../core/player";
 import type { Start } from "../core/skills";
-import { dueItems } from "../core/review";
+import { dueOpeners } from "../core/openerReview";
 import type { PuzzleDef } from "../core/puzzle";
 import { PUZZLES } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
@@ -72,7 +72,7 @@ export function HomeScreen({
   const [progress] = useState(readProgress);
   const [training] = useState(readTraining);
   const now = useNow(training.review);
-  const due = dueItems({ items: training.review }, now).length;
+  const due = dueOpeners(training, now, instantSoftDrop).length;
   const [puzzles] = useState(readPuzzles);
   const puzzleNow = useNow(useMemo(() => reviewItems(puzzles), [puzzles]));
   const toSolve = duePuzzles(puzzles, puzzleNow);

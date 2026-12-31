@@ -1,6 +1,6 @@
 import { DEFAULT_VOL, newGlicko, PUZZLE_RD_CAP, updateBoth } from "./glicko";
 import { openerById, openerFor, supportedSet } from "./openers";
-import { addItem, recordResult } from "./review";
+import { addItem, dueItems, recordResult } from "./review";
 import type { ReviewItem } from "./review";
 import { MAX_REVIEW, normalizeTraining } from "./training";
 import type { Training } from "./training";
@@ -22,6 +22,10 @@ export function parseItem(id: string, instant: boolean): OpenerItem | null {
   if (!supportedSet(openerFor(def, mirror), instant).has(m[2])) return null;
   return { opener: def.id, bag: m[2], mirror };
 }
+
+/** Openers to practise now. Saved reviews of other kinds have no screen. */
+export const dueOpeners = (t: Training, now: number, instant: boolean): ReviewItem[] =>
+  dueItems({ items: t.review }, now).filter((i) => i.kind === "opener" && parseItem(i.id, instant));
 
 /**
  * At capacity, drops the item that is due furthest away (then the highest box,

@@ -1,5 +1,4 @@
-import { parseItem } from "../core/openerReview";
-import { dueItems } from "../core/review";
+import { dueOpeners } from "../core/openerReview";
 import type { Training } from "../core/training";
 import { More } from "./More";
 
@@ -10,8 +9,7 @@ export function ReviewCard({ training, now, instantSoftDrop, onReviewOpener }: {
   instantSoftDrop: boolean;
   onReviewOpener: (item: string) => void;
 }) {
-  const due = dueItems({ items: training.review }, now)
-    .filter((i) => i.kind === "opener" && parseItem(i.id, instantSoftDrop));
+  const due = dueOpeners(training, now, instantSoftDrop);
   const ratings = Object.entries(training.players).sort(
     (a, b) => b[1].rating - a[1].rating || (a[0] < b[0] ? -1 : 1),
   );

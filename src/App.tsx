@@ -35,7 +35,7 @@ type View =
   | { kind: "handling" }
   | { kind: "decision" }
   | { kind: "module"; id: string; item?: string; from?: string }
-  | { kind: "drill"; id: string }
+  | { kind: "drill"; id: string; skill?: string }
   | { kind: "vision" }
   | { kind: "spin"; tier?: string }
   | { kind: "puzzle"; id: string; set?: PuzzleDef[] }
@@ -80,7 +80,7 @@ export default function App() {
   };
   const start = (to: Start, next?: Settings) => {
     adopt(next);
-    setView(to.kind === "spin" ? to : { kind: "drill", id: to.id });
+    setView(to);
   };
   /** `from`: the drill that led there, for the way back. */
   const open = (id: string, next?: Settings, from?: string) => {
@@ -125,8 +125,9 @@ export default function App() {
   if (view.kind === "drill")
     return (
       <DrillScreen
-        key={view.id}
+        key={`${view.id} ${view.skill}`}
         id={view.id}
+        skill={view.skill}
         player={player}
         settings={settings}
         onDrill={(id, next) => {
