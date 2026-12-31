@@ -10,6 +10,7 @@ import { drillAgainst } from "../core/openerDrills";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
+import { More } from "./More";
 import { SourceNote } from "./SourceNote";
 
 const KINDS = {
@@ -46,12 +47,8 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
 }) {
   const { title, ids } = KINDS[kind];
   return (
-    <section className="level-section" aria-labelledby={`foe-${kind}`}>
-      <div className="level-heading">
-        <h2 id={`foe-${kind}`}>{title}</h2>
-        <p>{text}</p>
-      </div>
-      {rounds && <p>{rounds}</p>}
+    <More id={`foe-${kind}`} title={title} note={rounds}>
+      <p>{text}</p>
       {drills && (
         <div className="data-actions">
           {ids.map((id) => (
@@ -62,7 +59,7 @@ function Section({ kind, text, rounds, drills, onStart }: Pick<Asked, "onStart">
           ))}
         </div>
       )}
-    </section>
+    </More>
   );
 }
 
@@ -77,11 +74,8 @@ export function OpenersMet({ openers: { rounds, met }, title, text, enough, onSt
   if (!cards.length) return null;
   const rest = rounds - addMet(Object.values(met)).rounds;
   return (
-    <section className="level-section" aria-labelledby="foe-openers">
-      <div className="level-heading">
-        <h2 id="foe-openers">{title}</h2>
-        <p>{text}</p>
-      </div>
+    <More id="foe-openers" title={title} note={cards.map(({ name }) => name).join(", ")}>
+      <p>{text}</p>
       <div className="opener-steps openers-met">
         {cards.map(({ id, name, steps }) => (
           <figure key={id}>
@@ -103,7 +97,7 @@ export function OpenersMet({ openers: { rounds, met }, title, text, enough, onSt
       </div>
       <SourceNote sources={[...new Map(cards.map(({ sources: [page] }) => [page.title, page])).values()]} label="Boards from" />
       {rest > 0 && <p>In the other {plural(rest, "round")} they started with a rarer opener, or with none.</p>}
-    </section>
+    </More>
   );
 }
 

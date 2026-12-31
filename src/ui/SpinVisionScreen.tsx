@@ -149,7 +149,7 @@ export function SpinVisionScreen({
           def={view.puzzle}
           onNext={() => play(tier)}
           onFinish={calmFinish}
-          actions={<button className="button" onClick={toMenu}>All tiers</button>}
+          actions={<button className="button" onClick={toMenu}>All kinds</button>}
           hud={
             <p className="spin-hud">
               {tier.title} ·{" "}

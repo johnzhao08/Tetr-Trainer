@@ -74,6 +74,7 @@ it("adds up the speed of your matches, once there are any", () => {
   expect(out).toContain("Furthest from A rank: speed while digging.");
   expect(out).toContain("Start Dig and send back");
   // The table is for who wants to know more.
-  expect(out).toContain("<summary>All numbers</summary>");
+  expect(out).toMatch(/^<details class="more"[^>]*><summary>Speed and finesse/);
+  expect(out.indexOf("</summary>")).toBeLessThan(out.indexOf("<table"));
   expect(speed(entry(1, 100, {}))).toBe("");
 });

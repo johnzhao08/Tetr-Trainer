@@ -1,23 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { plural } from "../core/coachSummary";
 import { compare, DECISION_PIECES, net, POLICIES, summarize } from "../core/decision";
 import type { Line, LineResult } from "../core/decision";
 import { decisionRecord, DECISIONS, lessonFor, opponentRows, PUBLISHED, SIMULATED_LABEL } from "../core/decisions";
 import { pendingLines } from "../core/incoming";
 import { LEAGUE_PRESSURE } from "../core/incoming";
 import { Opponent } from "../core/opponent";
-import { METRIC_INFO, recordSession } from "../core/progress";
+import { recordSession } from "../core/progress";
 import { saveSettings } from "../core/settings";
 import type { Settings } from "../core/settings";
 import { SURGE_AT, VersusInfo } from "./DrillHud";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, writeProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
 import { onControl } from "./onControl";
 
-const LABEL: Record<Line, string> = { break: "Break", keep: "Keep" };
+const NUMBERS: readonly [name: string, of: (r: LineResult) => ReactNode][] = [
+  ["Sent", (r) => r.sent],
+  ["Cancelled", (r) => r.cancelled],
+  ["Took", (r) => r.received],
+  ["Still incoming", (r) => r.pending],
+  ["Surge out", (r) => r.surge],
+  ["Ended", (r) => (r.ko ? "They topped out" : r.died ? "You topped out" : "-")],
+  ["Net", net],
+];
 const formatClock = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 
@@ -97,21 +108,14 @@ export function DecisionScreen({
   return (
     <div className="app-shell">
       <ModuleHeader
-        title="Break or keep? (simulated)"
+        title="Break or keep?"
         onHome={() => onHome(current)}
         onSettings={() => setDialog(true)}
       />
       {done ? (
-        <main className="drill-results">
-          <h2 className="verdict">Set complete</h2>
-          <p className="step-note decision-simulated">{SIMULATED_LABEL}</p>
-          <div className="headline">
-            <span className="section-label">{METRIC_INFO.accuracy.label.toUpperCase()}</span>
-            <strong>{METRIC_INFO.accuracy.format(correct / DECISIONS.length)}</strong>
-            <span className="step-note">
-              {correct} of {DECISIONS.length} chose the better line
-            </span>
-          </div>
+        <main className="drill-results single">
+          <h2 className="verdict">{correct} of {DECISIONS.length} right</h2>
+          <p className="step-note">Simulated positions, for practice in reading the situation. They are not rules.</p>
           <div className="board-actions results-actions">
             <button className="button primary" onClick={restart}>
               Play again
@@ -123,36 +127,38 @@ export function DecisionScreen({
         </main>
       ) : (
         <main className="drill-layout">
-          <section className="decision-play" aria-label="Decision">
-            <p className="step-note decision-simulated">{SIMULATED_LABEL}</p>
+          <section className="decision-play" aria-labelledby="decision-title">
+            <h2 id="decision-title">Break your B2B chain now, or keep it?</h2>
             <p className="decision-progress">
-              {scenario.title} · {index + 1} of {DECISIONS.length}
+              Position {index + 1} of {DECISIONS.length} · simulated, not a rule
             </p>
             <div className="decision-board">
               <MiniBoard rows={scenario.rows} label="Your board" className="mini-board decision-grid" />
               <div className="next-slot">
-                <div className="section-label">YOUR PIECES</div>
+                <div className="section-label">YOU</div>
                 {scenario.queue.slice(0, 6).map((type, i) => (
                   <div key={i} className="next-piece">
                     <PiecePreview type={type} />
                   </div>
                 ))}
               </div>
+              <div className="decision-opp">
+                <div className="section-label">OPPONENT</div>
+                <MiniBoard
+                  rows={opponentRows(scenario)}
+                  label={`Opponent board: ${scenario.opponent.start?.stack ?? 0} stack rows over ${scenario.opponent.start?.dirt ?? 0} garbage rows`}
+                  className="mini-board decision-opp-grid"
+                />
+                <VersusInfo state={{ b2b: scenario.b2b, opponent }} />
+              </div>
             </div>
-            <p className="decision-prompt">
-              You hold a B2B chain with Surge charged. Break it with the first piece
-              (releasing Surge), or do not break on it? After that you play on and may release
-              later.
+            <p>
+              Your B2B is {scenario.b2b}{scenario.b2b >= SURGE_AT && ", with Surge charged"}.{" "}
+              {scenario.incoming[0]
+                ? `${plural(pendingLines(scenario.incoming.map((e) => ({ ...e, readyAt: e.delayMs }))), "line")} incoming, landing in ${(scenario.incoming[0].delayMs / 1000).toFixed(1)} s.`
+                : "Nothing is incoming."}
             </p>
-            <div className="decision-choices">
-              <button className="button decision-button" disabled={answered} onClick={() => answer("break")}>
-                Break now <kbd>B</kbd>
-              </button>
-              <button className="button decision-button" disabled={answered} onClick={() => answer("keep")}>
-                Do not break <kbd>K</kbd>
-              </button>
-            </div>
-            {outcome && (
+            {outcome ? (
               <Result
                 outcome={outcome}
                 pick={picks[index]}
@@ -160,47 +166,36 @@ export function DecisionScreen({
                 last={index === DECISIONS.length - 1}
                 onNext={next}
               />
+            ) : (
+              <div className="decision-choices">
+                <button className="button decision-button" onClick={() => answer("break")}>
+                  Break now <kbd>B</kbd>
+                </button>
+                <button className="button decision-button" onClick={() => answer("keep")}>
+                  Do not break <kbd>K</kbd>
+                </button>
+              </div>
             )}
-          </section>
-          <aside className="drill-hud" aria-label="Situation">
-            <dl className="hud-stats">
-              <div>
-                <dt>B2B (Surge {scenario.b2b >= SURGE_AT ? "charged" : "off"})</dt>
-                <dd>{scenario.b2b}</dd>
-              </div>
-              <div>
-                <dt>Incoming</dt>
-                <dd>
-                  {pendingLines(scenario.incoming.map((e) => ({ ...e, readyAt: e.delayMs })))}
-                  {scenario.incoming[0] &&
-                    ` (lands ${(scenario.incoming[0].delayMs / 1000).toFixed(1)} s)`}
-                </dd>
-              </div>
-              <div>
-                <dt>Match</dt>
-                <dd>
-                  Piece {scenario.match.pieces + 1}, {formatClock(scenario.match.ms)}
-                  {scenario.match.pieces < LEAGUE_PRESSURE.openerPhase!
-                    ? " (opener phase)"
-                    : ""}
-                </dd>
-              </div>
-            </dl>
-            <section className="decision-opp" aria-label="Opponent board">
-              <div className="section-label">OPPONENT BOARD</div>
-              <MiniBoard
-                rows={opponentRows(scenario)}
-                label={`Opponent board: ${scenario.opponent.start?.stack ?? 0} stack rows over ${scenario.opponent.start?.dirt ?? 0} garbage rows`}
-                className="mini-board decision-opp-grid"
-              />
-              <p className="step-note">
-                {scenario.opponent.start?.stack ?? 0} stack rows over{" "}
-                {scenario.opponent.start?.dirt ?? 0} garbage rows. Garbage is the grey rows;
-                they dig it first.
+            <More title="How the answer is found">
+              <p>
+                Break means the first piece ends the chain and releases Surge. After either choice you play on and may
+                release later.
               </p>
-            </section>
-            <VersusInfo state={{ b2b: scenario.b2b, opponent }} />
-          </aside>
+              <p>
+                {SIMULATED_LABEL} This one is at piece {scenario.match.pieces + 1}, {formatClock(scenario.match.ms)} into the match
+                {scenario.match.pieces < LEAGUE_PRESSURE.openerPhase! && ", in the opener phase"}. The opponent digs the grey rows
+                first.
+              </p>
+              <p>
+                Net is lines sent plus lines cancelled minus lines taken. Garbage still incoming when scoring ends has not
+                landed, so it is shown apart and not counted as taken. If both lines top the opponent out, net decides, and
+                a knockout that comes sooner ends the scoring sooner. Only what happened counts: Surge you still hold when
+                the {DECISION_PIECES} pieces end is worth nothing, and a knockout beats any net. Both lines place the same
+                way after the first piece and may release Surge whenever it pays. Each answer held for 6 and 10 pieces,
+                with {POLICIES.length} play styles and opponent timings, and whether or not a cancelled line counts.
+              </p>
+            </More>
+          </section>
         </main>
       )}
       {dialog && (
@@ -237,61 +232,39 @@ export function Result({
   onNext: () => void;
 }) {
   const right = pick === outcome.answer;
-  const row = (line: Line, r: LineResult) => (
-    <tr key={line} className={line === outcome.answer ? "better" : undefined}>
-      <th scope="row">
-        {LABEL[line]}
-        {line === pick && " (you)"}
-      </th>
-      <td>{r.sent}</td>
-      <td>{r.cancelled}</td>
-      <td>{r.received}</td>
-      <td>{r.pending}</td>
-      <td>{r.surge}</td>
-      <td>{r.ko ? "They topped out" : r.died ? "You topped out" : "-"}</td>
-      <td>{net(r)}</td>
-    </tr>
-  );
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The buttons it takes the place of are gone, so it takes the focus, comes into view and is read out.
+  useEffect(() => heading.current?.focus(), []);
   return (
-    <section className="decision-result" aria-live="polite">
-      <p className="step-note">Simulated position, not a rule.</p>
-      <h3 className={right ? "right" : "wrong"}>
-        {right ? "Better line" : `${LABEL[outcome.answer]} scored better`}
+    <section className="decision-result" aria-labelledby="decision-verdict">
+      <h3 id="decision-verdict" ref={heading} tabIndex={-1} className={right ? "right" : "wrong"}>
+        {right ? "Right" : "No"}: {outcome.answer === "break" ? "break now" : "do not break"}
       </h3>
-      <p>{summarize(outcome)}</p>
       <p>{lesson}</p>
-      <table>
-        <thead>
-          <tr>
-            <th />
-            <th>Sent</th>
-            <th>Cancelled</th>
-            <th>Took</th>
-            <th>Still incoming</th>
-            <th>Surge out</th>
-            <th>Ended</th>
-            <th>Net</th>
-          </tr>
-        </thead>
-        <tbody>
-          {row("break", outcome.break)}
-          {row("keep", outcome.keep)}
-        </tbody>
-      </table>
-      <p className="step-note">
-        Net is lines sent plus lines cancelled minus lines taken. Garbage still incoming when
-        scoring ends has not landed, so it is shown apart and not counted as taken. If both
-        lines top the opponent out, net decides, and a knockout that comes sooner ends the
-        scoring sooner. Only what happened counts:
-        Surge you still hold when the {DECISION_PIECES} pieces end is worth nothing, and a
-        knockout beats any net. Both lines place the same way after the first piece and may
-        release Surge whenever it pays. This answer held for 6 and 10 pieces, with{" "}
-        {POLICIES.length} play styles and opponent timings, and whether or not a cancelled
-        line counts.
-      </p>
       <button className="button primary" onClick={onNext}>
         {last ? "Finish" : "Next"} <kbd>Enter</kbd>
       </button>
+      <More title="Both lines in numbers">
+        <p>{summarize(outcome)}</p>
+        <table>
+          <thead>
+            <tr>
+              <td />
+              <th scope="col">Break{pick === "break" && " (you)"}</th>
+              <th scope="col">Keep{pick === "keep" && " (you)"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {NUMBERS.map(([name, of]) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{of(outcome.break)}</td>
+                <td>{of(outcome.keep)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </More>
     </section>
   );
 }

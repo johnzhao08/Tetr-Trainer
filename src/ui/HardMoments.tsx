@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 import { plural } from "../core/coachSummary";
 import type { DrillSession } from "../core/drillSession";
 import { boardRows } from "../core/drillView";
@@ -10,6 +9,7 @@ import type { GoalRow } from "../core/runGoals";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
+import { More } from "./More";
 import { readMoments } from "./progressStorage";
 
 type Played = { pieces: number; attack: number; dug: number };
@@ -21,41 +21,31 @@ export const NO_MOMENTS =
   "None yet. Open a match with Review a replay, on the Train or Progress tab, and stay there until the coach has read it.";
 
 /** "3 of 9 still to beat." */
-export function LeftToBeat({ moments }: { moments: readonly HardMoment[] }) {
+export function leftToBeat(moments: readonly HardMoment[]) {
   const open = moments.filter((m) => !m.beaten).length;
-  return <>{open ? `${open} of ${moments.length} still to beat.` : "All beaten."}</>;
+  return open ? `${open} of ${moments.length} still to beat.` : "All beaten.";
 }
 
 /** Which board of which match is on screen. */
 export const momentSource = ({ round, at }: HardMoment) =>
   `From round ${round} of your match on ${new Date(at).toLocaleDateString(undefined, { dateStyle: "long" })}.`;
 
-const Play = ({ onStart }: { onStart: (start: Start) => void }) => (
-  <button className="button" onClick={() => onStart({ kind: "drill", id: HARD_MOMENTS.id })}>
+export const PlayMoments = ({ primary, onStart }: { primary?: boolean; onStart: (start: Start) => void }) => (
+  <button className={primary ? "button primary" : "button"} onClick={() => onStart({ kind: "drill", id: HARD_MOMENTS.id })}>
     Play your hard moments
     <Icon name="arrow" />
   </button>
 );
 
-const Section = ({ about, children }: { about: string; children: ReactNode }) => (
-  <section className="level-section key-moments" aria-labelledby="moments-title">
-    <div className="level-heading">
-      <h2 id="moments-title">Your hard moments</h2>
-      <p>{about}</p>
-    </div>
-    {children}
-  </section>
-);
+const TITLE = "Your hard moments";
 
-/** What one replay gave, below its review. */
-export function FoundMoments({ moments, onStart }: { moments: readonly HardMoment[]; onStart: (start: Start) => void }) {
+/** What one replay gave. The button that plays them stands above, as the main one. */
+export function FoundMoments({ moments }: { moments: readonly HardMoment[] }) {
+  if (!moments.length) return <p>The coach found no stretch that cost you much in this match.</p>;
   return (
-    <Section
-      about={moments.length
-        ? "These stretches cost you most. Play them again with the same pieces and as much garbage on its way."
-        : "The coach found no stretch that cost you much in this match."}
-    >
-      <ul>
+    <More id="moments" title={TITLE} note={moments.length === 1 ? "The stretch that cost you most." : `The ${moments.length} stretches that cost you most.`}>
+      <p>You play them with the same pieces and as much garbage on its way.</p>
+      <ul className="key-moments">
         {moments.map((moment) => (
           <li key={moment.id} className="moment">
             <MiniBoard rows={boardRows(boardFromRows(moment.rows.split("/")))} />
@@ -67,8 +57,7 @@ export function FoundMoments({ moments, onStart }: { moments: readonly HardMomen
           </li>
         ))}
       </ul>
-      {moments.length > 0 && <Play onStart={onStart} />}
-    </Section>
+    </More>
   );
 }
 
@@ -76,10 +65,10 @@ export function FoundMoments({ moments, onStart }: { moments: readonly HardMomen
 export function YourMoments({ moments, onStart }: { moments: readonly HardMoment[]; onStart: (start: Start) => void }) {
   if (!moments.length) return null;
   return (
-    <Section about="What cost you most in your matches, to play again.">
-      <p><LeftToBeat moments={moments} /></p>
-      <Play onStart={onStart} />
-    </Section>
+    <More id="moments" title={TITLE} note={leftToBeat(moments)}>
+      <p>What cost you most in your matches, to play again.</p>
+      <PlayMoments onStart={onStart} />
+    </More>
   );
 }
 
@@ -95,7 +84,7 @@ export function momentGoals({ then }: HardMoment, { game: { state } }: DrillSess
 export function StillToBeat() {
   // Read once, after the run was saved.
   const [all] = useState(readMoments);
-  return all.length > 0 && <p><LeftToBeat moments={all} /></p>;
+  return all.length > 0 && <p>{leftToBeat(all)}</p>;
 }
 
 /** The run next to what you did in the match. */

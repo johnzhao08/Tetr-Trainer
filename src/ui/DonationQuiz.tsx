@@ -123,6 +123,7 @@ export function DonationQuiz({
             <h3 id="cover-answer" ref={result} tabIndex={-1} className={answer === good ? "right" : "wrong"}>
               {answer === good ? "Right" : "No"}: {good ? "a good donation" : "a bad cover"}
             </h3>
+            <button className="button primary" onClick={next}>Next <Icon name="arrow" /></button>
             {reasons(current).map((text) => <p key={text}>{text}</p>)}
             <div className="opener-steps">
               {figures(current).map(({ rows, caption }) => (
@@ -133,7 +134,6 @@ export function DonationQuiz({
               ))}
             </div>
             <p className="step-note">{current.credit}</p>
-            <button className="button primary" onClick={next}>Next <Icon name="arrow" /></button>
           </section>
         )}
         <div className="board-actions">

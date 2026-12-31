@@ -10,7 +10,7 @@ import { levelFor } from "../core/skills";
 import type { Progress } from "../core/progress";
 import { GateBars } from "./GateBars";
 import { GuideLink } from "./GuideLink";
-import { LeftToBeat, NO_MOMENTS } from "./HardMoments";
+import { leftToBeat, NO_MOMENTS } from "./HardMoments";
 import { More } from "./More";
 import { onControl } from "./onControl";
 
@@ -75,7 +75,7 @@ export function DrillIntro({
       <h2>
         {found && level
           ? `${found.skill.title === def.title ? "Level" : `${found.skill.title}, level`} ${found.index + 1} of ${found.skill.levels.length}: ${level.title}`
-          : def.moments?.length ? <LeftToBeat moments={def.moments} /> : endText(def.end)}
+          : def.moments?.length ? leftToBeat(def.moments) : endText(def.end)}
       </h2>
       {goal && <p className="intro-goal">{goal}</p>}
       {facts.length > 0 && <p className="step-note">{facts.join(" ")}</p>}

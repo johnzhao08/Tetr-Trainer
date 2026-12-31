@@ -2,16 +2,22 @@ import type { ReactNode } from "react";
 import { MiniBoard } from "./MiniBoard";
 
 /** Detail that waits behind one click, named by what is inside. Never put one in another. */
-export function More({ title, onToggle, children }: {
+export function More({ id, title, note, onToggle, children }: {
+  id?: string;
   title: string;
+  /** One short line below the title: what the part says, so it need not be opened for that. */
+  note?: string;
   /** Called after a mouse click, e.g. to give focus back to a game board. */
   onToggle?: () => void;
   children: ReactNode;
 }) {
   return (
-    <details className="more">
+    <details className="more" id={id}>
       {/* `detail` is 0 for keys, which stay on what they opened. */}
-      <summary onClick={(e) => e.detail > 0 && onToggle?.()}>{title}</summary>
+      <summary onClick={(e) => e.detail > 0 && onToggle?.()}>
+        {title}
+        {note && <span className="step-note"> {note}</span>}
+      </summary>
       <div className="more-body">{children}</div>
     </details>
   );
