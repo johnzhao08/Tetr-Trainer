@@ -181,11 +181,11 @@ export const METRIC_INFO: Record<
       "Complete structures built and fired in the drill: the setup cue followed by its landing.",
   },
   violations: {
-    label: "Violations",
+    label: "Rule breaks",
     better: "lower",
     format: whole,
     explain:
-      "Rule breaks in this drill, such as using hold in a no-hold drill or clearing fewer than four lines in a quad-only drill.",
+      "How often you broke a rule of the drill, such as using hold in a no-hold drill or clearing fewer than four lines in a quad-only drill.",
   },
   score: {
     label: "Score",
@@ -610,21 +610,22 @@ const clamp01 = (n: number) =>
   Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
 
 /**
- * The runs a gate counts, newest first: completed ones, plus lost matches and
- * failed runs when asked.
+ * What one run gives a gate: its number, or what a failed one counts as. Null
+ * for a run the gate leaves out.
  */
+export function gateValue(gate: Gate, { completed, assisted, metrics }: Pick<SessionRecord, "completed" | "assisted" | "metrics">): number | null {
+  const { metric, failedAs, minPps, countLosses, requireZero = [] } = gate;
+  if (assisted || !requireZero.every((m) => metrics[m] === 0)) return null;
+  if (minPps !== undefined && !(metrics.pps !== undefined && metrics.pps >= minPps)) return null;
+  if (!completed && failedAs !== undefined) return failedAs;
+  return completed || (countLosses && metrics.win === 0) ? metrics[metric] ?? null : null;
+}
+
+/** What the runs give a gate, newest first. */
 export function gateValues(p: Progress, gate: Gate): number[] {
-  const { failedAs, minPps } = gate;
-  const failed = (s: SessionRecord) => failedAs !== undefined && !s.completed && !s.assisted;
-  const eligible = sessionsFor(p, gate.drillId).filter(
-    (s) =>
-      (gate.over === "best" || !s.old) &&
-      (s.completed || failed(s) || (gate.countLosses && s.metrics.win === 0)) &&
-      (minPps === undefined ||
-        (s.metrics.pps !== undefined && s.metrics.pps >= minPps)) &&
-      (gate.requireZero ?? []).every((m) => s.metrics[m] === 0),
-  );
-  return eligible.flatMap((s) => (failed(s) ? [failedAs!] : pick([s], gate.metric, false)));
+  return sessionsFor(p, gate.drillId)
+    .filter((s) => gate.over === "best" || !s.old)
+    .flatMap((s) => gateValue(gate, s) ?? []);
 }
 
 /** A recent-N gate has no value until N qualifying sessions exist. */

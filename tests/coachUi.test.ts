@@ -36,19 +36,19 @@ const coach = (r: CoachReport) => html(createElement(CoachSummary, {
   coach: r, onRetryFrom: noop, onPractise: () => "saved" as const,
 }));
 
-it("says which piece it is reading while it works", () => {
+it("says how far it is while it reads", () => {
   const out = coach(report(40, 100, []));
   expect(out).toContain(">Coach</h3>");
-  expect(out).toContain("Reading piece 41 of 100");
+  expect(out).toContain("Checking your moves: 40 of 100");
   expect(out).not.toContain("No clear mistakes");
-  expect(out).not.toContain("What you missed");
+  expect(out).not.toContain("Fix this next");
 });
 
 it("says so when there is nothing to fix", () => {
   const out = coach(report(1, 1, [{ ...verdict, loss: 0, facts: [] }]));
   expect(out).toContain("No clear mistakes in this run.");
-  expect(out).not.toContain("Reading piece");
-  expect(out).not.toContain("What you missed");
+  expect(out).not.toContain("Checking your moves");
+  expect(out).not.toContain("Fix this next");
 });
 
 it("puts the next rank's numbers beside the run", () => {
@@ -60,9 +60,15 @@ it("puts the next rank's numbers beside the run", () => {
   expect(coach(report(40, 40, list))).not.toContain("rank players");
 });
 
-it("shows leaks and moments with both boards and the three sentences", () => {
+it("sets a run without mistakes beside the next rank too", () => {
+  const list = Array.from({ length: 100 }, (_, index) => ({ ...verdict, loss: 0, facts: [], index }));
+  expect(html(createElement(CoachSummary, { coach: report(100, 100, list), rank: "B" }))).toContain("In real matches, A rank players");
+});
+
+it("shows the mistake to fix with both boards and what to do instead", () => {
   const out = coach(report(1, 1, [verdict]));
-  expect(out).toContain("What you missed");
+  expect(out).toContain("Fix this next");
+  expect(out).toContain("T pieces used without a clearing spin, 1 time.");
   expect(out).toContain("T pieces used without a clearing spin: 1 time<");
   expect(out).toContain("Hold the T");
   expect(out).toContain("Piece 1");
@@ -70,9 +76,10 @@ it("shows leaks and moments with both boards and the three sentences", () => {
   expect(out).toContain('aria-label="Better, piece 1"');
   expect(out).toMatch(/You (used|spun) the T/);
   expect(out).toMatch(/<strong>(Put|Spin|Hold)/);
-  expect(out).toContain("The best plan found gets a T-spin double 1 piece later.");
-  for (const label of ["Show the line", "Retry from here", "Practise this later"])
+  for (const label of ["Show the moves", "Retry from here", "Practise this later"])
     expect(out).toContain(label);
+  // Why it is better comes with the moves.
+  expect(out).not.toContain("The best plan found");
 });
 
 it("opens a line at its first move", () => {
@@ -92,7 +99,7 @@ const results = (stageId: string, drillId: string, play: (session: DrillSession)
     newBest: false, assisted: false, saved: true };
   return html(createElement(DrillResults, {
     session, stage, outcome, before: [], coach: report(1, 1, [verdict]),
-    onRetry: noop, onRetryFrom: noop, onPractise: () => "saved" as const, onHome: noop,
+    onRetry: noop, onRetryFrom: noop, onPractise: () => "saved" as const,
   }));
 };
 
@@ -101,7 +108,7 @@ const OLD = /Placement quality|Key moments|Blunder|Inaccuracy/;
 it("shows the coach's summary where its advice fits the rules", () => {
   for (const id of ["clean-100", "no-hold-40l"]) {
     const out = results("clean-stacking", id);
-    expect(out).toContain("What you missed");
+    expect(out).toContain("Fix this next");
     expect(out).toContain("Practise this later");
     expect(out).not.toMatch(OLD);
     expect(out).not.toContain("Rule breaks");
@@ -110,15 +117,15 @@ it("shows the coach's summary where its advice fits the rules", () => {
 
 it("lists broken rules, beside the coach or in its place", () => {
   const hold = results("clean-stacking", "no-hold-40l", (s) => s.keyDown("hold"));
-  expect(hold).toContain("What you missed");
+  expect(hold).toContain("Fix this next");
   expect(hold).toContain("Rule breaks");
   expect(hold).toContain("Used hold in a no-hold drill");
   const quads = results("clean-stacking", "quads-40l", (s) =>
     void s.violations.push({ index: 3, kind: "non-quad", reason: "Cleared 2 lines without a quad" }));
-  for (const text of ["Rule breaks", "Piece 4", "Cleared 2 lines without a quad", "Retry from here", "forbid moves it would advise"])
+  for (const text of ["Rule breaks", "Piece 4", "Cleared 2 lines without a quad", "Retry from here"])
     expect(quads).toContain(text);
   expect(quads).not.toMatch(OLD);
-  expect(quads).not.toMatch(/What you missed|Practise this later/);
+  expect(quads).not.toMatch(/Fix this next|Practise this later/);
   expect(results("clean-stacking", "quads-40l")).toContain("You broke no rule.");
 });
 

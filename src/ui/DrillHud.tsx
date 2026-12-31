@@ -57,7 +57,7 @@ export function DrillGoal({
       </p>
       {session.violations.length > 0 && (
         <p className="violations" role="status">
-          Violations: {session.violations.length}
+          Rule breaks: {session.violations.length}
           {def.failOn?.violations !== undefined && ` of ${def.failOn.violations}`}
         </p>
       )}

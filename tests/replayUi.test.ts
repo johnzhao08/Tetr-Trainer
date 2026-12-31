@@ -94,7 +94,7 @@ describe("the review", () => {
 
   it("shows the match, its rounds and the picked round", () => {
     const out = screen(open(file, threeRounds()));
-    for (const text of ["Whole match", "<progress", "0 of 70 pieces read", "Reading piece 1 of 35"])
+    for (const text of ["Whole match", "<progress", "0 of 70 pieces read", "Checking your moves: 0 of 35"])
       expect(out).toContain(text);
     expect(out).toMatch(/aria-pressed="true"[^>]*><strong>Round 1<\/strong>/);
     expect(out).toContain(`${game.won ? "Won" : "Lost"}: 2.34 pieces per second, 80 attack per minute`);

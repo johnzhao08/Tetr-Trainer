@@ -133,7 +133,7 @@ describe("rank lines", () => {
     const html = renderToString(
       createElement(DrillResults, {
         session, stage: findDrill(def.id)!.stage, outcome, before: [], rank: "A",
-        onRetry: () => {}, onRetryFrom: () => {}, onPractise: () => "none" as const, onHome: () => {},
+        onRetry: () => {}, onRetryFrom: () => {}, onPractise: () => "none" as const,
       }),
     );
     expect(html).toContain("S rank players waste 79% of their T pieces");

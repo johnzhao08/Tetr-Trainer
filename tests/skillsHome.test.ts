@@ -217,7 +217,7 @@ function results(
   session.endReason = endReason;
   if (metrics) session.metrics = () => metrics;
   return text(renderToString(createElement(DrillResults, {
-    session, stage, before: [], rank: "S", onRetry: noop, onRetryFrom: noop, onHome: noop,
+    session, stage, before: [], rank: "S", onRetry: noop, onRetryFrom: noop,
     onStart: noop, onNext: noop, onPractise: () => "none" as const,
     outcome: { progress, priorBest: null, newBest: false, assisted: false, saved: true },
   })));
@@ -226,43 +226,43 @@ function results(
 describe("skill results", () => {
   it("offers the next level after passing one", () => {
     const html = results("flat-stack", flat1(emptyProgress()));
-    expect(html).toContain("Flat stacking, level 1 of 3");
-    expect(html).toContain("Level 1 passed. Next: at speed.");
-    expect(html).toContain("Start next level");
-    expect(html).not.toContain("Gates for");
+    expect(html).toContain("Level 1 of 3: No clock");
+    expect(html).toMatch(/<h2[^>]*>Level 1 passed</);
+    expect(html).toContain("Next level: At speed");
+    expect(html).not.toContain("Goals of");
   });
   it("says once that a level is passed, not after every later run", () => {
     const bad = { lastingHoles: 9, wastedT: 1 };
     // Also once the runs that passed it are no longer saved.
     for (const later of [3, 45]) {
       const html = results("flat-stack", times(later, flat1(emptyProgress()), "flat-stack", bad));
-      expect(html).toContain("lasting holes per 100: 9.0");
+      expect(html).toContain("Average of your last 3 runs: 9 and 100%.");
       expect(html).not.toContain("Level 1 passed");
-      expect(html).toContain("Start next level");
+      expect(html).toContain("Next level: At speed");
     }
   });
   it("names every level a run passed and offers the first one left", () => {
     const run = (ms: number) => results("sprint-40", add(emptyProgress(), "sprint-40", { timeMs: ms }));
     // At S rank the two times are 36 and 29 seconds.
-    expect(run(30_000)).toContain("Level 1 passed. Next: toward");
+    expect(run(30_000)).toMatch(/<h2[^>]*>Level 1 passed<.*Next level: Toward/);
     const both = run(20_000);
-    expect(both).toContain("Levels 1 and 2 passed. 40 lines is done.");
-    expect(both).not.toContain("Start next level");
+    expect(both).toMatch(/<h2[^>]*>Levels 1 and 2 passed<.*40 lines is done\./);
+    expect(both).not.toContain("Next level");
     // Level 2 was already met, and waited for level 1.
     const fast = times(3, emptyProgress(), "flat-pace", { ...clean, lastingHoles: 0, wastedT: 0, pps: 2 });
     const flat = (p: Progress) => results("flat-stack", times(3, p, "flat-stack", { lastingHoles: 0, wastedT: 0 }));
-    expect(flat(fast)).toContain("Levels 1 and 2 passed. Next: in a match.");
-    expect(flat(times(3, fast, "spar", { lastingHoles: 0 }))).toContain("Levels 1, 2 and 3 passed. Flat stacking is done.");
+    expect(flat(fast)).toMatch(/<h2[^>]*>Levels 1 and 2 passed<.*Next level: In a match/);
+    expect(flat(times(3, fast, "spar", { lastingHoles: 0 })))
+      .toMatch(/<h2[^>]*>Levels 1, 2 and 3 passed<.*Flat stacking is done\./);
   });
   it("offers no next level before one is passed", () => {
     const html = results("flat-stack", add(emptyProgress(), "flat-stack", clean));
-    expect(html).toContain("Flat stacking, level 1 of 3");
-    expect(html).not.toContain("Start next level");
+    expect(html).toContain("Level 1 of 3: No clock");
+    expect(html).not.toContain("Next level");
   });
   it("names the weakest area after a full match", () => {
     const metrics = { lastingHoles: 0.5, wastedT: 0.81, digPerPiece: 0.2, plainClears: 0.5, best7: 14, app: 0.6, win: 1 };
     const html = results("spar", add(emptyProgress(), "spar", metrics), metrics);
-    expect(html).toContain("Full match");
     expect(html).toContain("Furthest from SS: T pieces. You wasted 81%, SS players waste 66%.");
     expect(html).toContain("Practise Spin vision");
   });

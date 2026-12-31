@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
-import type { Summary } from "../core/coachSummary";
+import type { Beside, Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, tipFor } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
 import { boardRows } from "../core/drillView";
 import type { MomentResult } from "../core/harvest";
 import type { PlayerView } from "../core/playerView";
+import { fixNext } from "../core/runGoals";
 import type { Line } from "../core/search";
 import type { Verdict } from "../core/verdict";
 import { MiniBoard } from "./MiniBoard";
+import { More } from "./More";
 
 export type CoachReport = {
   /** Placements judged so far, out of `total`. */
@@ -26,7 +28,7 @@ type Actions = {
 };
 
 const PRACTISE: Record<MomentResult, string> = {
-  saved: "Saved to Your puzzles",
+  saved: "Saved in Puzzles",
   failed: "Couldn't save, try again",
   none: "No puzzle for this one",
 };
@@ -36,17 +38,16 @@ export function MomentActions({
   kept = false,
   onRetryFrom,
   onPractise,
-}: Partial<Actions> & { index: number; kept?: boolean }) {
-  const [chosen, setResult] = useState<MomentResult>();
-  const result = kept ? "saved" : chosen;
+}: Partial<Actions> & { index: number; /** Saved already, which the summary says once for all. */ kept?: boolean }) {
+  const [result, setResult] = useState<MomentResult>();
   return (
     <>
       {onRetryFrom && (
         <button className="button" onClick={() => onRetryFrom(index)}>
           Retry from here
         </button>
-      )}{" "}
-      {onPractise && (
+      )}
+      {onPractise && !kept && (
         <button
           className="button"
           disabled={result === "saved" || result === "none"}
@@ -89,12 +90,14 @@ export function LineViewer({ view, line }: { view: PlayerView; line: Line }) {
   );
 }
 
+/** A mistake: both boards, what to do instead, and on request the moves and why. */
 function Moment({
   verdict,
   view,
   kept,
+  opened = false,
   ...actions
-}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean }) {
+}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean; /** Behind a click already, so nothing in words waits for another. */ opened?: boolean }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
   const number = verdict.index + 1;
@@ -104,8 +107,7 @@ function Moment({
   // Padded to one height, so both floors and labels line up.
   const height = Math.max(...boards.map((b) => b.rows.length));
   return (
-    <li className="coach-moment">
-      <h4>Piece {number}</h4>
+    <div className="coach-moment">
       <div className="coach-boards">
         {boards.map(({ name, rows }) => (
           <figure key={name}>
@@ -117,21 +119,32 @@ function Moment({
           </figure>
         ))}
       </div>
-      <p>{said.did}</p>
-      <p><strong>{said.instead}.</strong></p>
-      <p>{said.why}</p>
-      <button className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Hide the line" : "Show the line"}
-      </button>{" "}
-      <MomentActions index={verdict.index} kept={kept} {...actions} />
-      {open && <LineViewer view={view} line={verdict.best} />}
-    </li>
+      <div className="coach-advice">
+        <p className="step-note">Piece {number}</p>
+        <p><strong>{said.instead}.</strong></p>
+        <p>{said.did}</p>
+        {opened && <p>{said.why}</p>}
+        <div className="coach-buttons">
+          <MomentActions index={verdict.index} kept={kept} {...actions} />
+          <button className="button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Hide the moves" : "Show the moves"}
+          </button>
+        </div>
+        {open && (
+          <>
+            {!opened && <p>{said.why}</p>}
+            <LineViewer view={view} line={verdict.best} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
 /**
- * What the coach found in a run; fills in while it is still reading. Each
- * action shows only where it exists: freeplay has none, a replay no retry.
+ * What the coach found in a run, once every piece has been read: the one
+ * mistake to work on, and the rest behind a click. Each action shows only where
+ * it exists: freeplay has none, a replay no retry.
  */
 export function CoachSummary({
   coach,
@@ -147,35 +160,55 @@ export function CoachSummary({
 }) {
   const { done, total, summary, views } = coach;
   const reading = done < total;
-  const canHold = views.some((view) => view.canHold);
-  const beside = rank && besideRank(summary, rank);
+  const next = reading ? null : fixNext(summary);
   const [first, ...rest] = headline(summary, total);
-  const lines = beside?.asGood ? [first, beside.asGood, ...rest] : [first, ...rest];
+  const others = summary.moments.filter((v) => v !== next?.moment);
+  const moment = (v: Verdict, opened?: boolean) => (
+    <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} opened={opened} {...actions} />
+  );
+  const beside = rank && besideRank(summary, rank);
   return (
     <section className="coach-summary" aria-labelledby="coach-title">
-      <h3 id="coach-title">Coach</h3>
-      {reading && <p role="status">Reading piece {done + 1} of {total}</p>}
-      {/* "No clear mistakes" must wait until every piece has been read. */}
-      {(!reading || summary.moments.length > 0) &&
-        lines.map((text) => <p key={text}>{text}</p>)}
-      {summary.leaks.length > 0 && (
-        <>
-          <h4>What you missed</h4>
-          <ul className="coach-leaks">
-            {summary.leaks.map(({ kind, count }) => (
-              <li key={kind}>
-                <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {tipFor(kind, canHold)}{" "}
-                {beside?.leaks[kind]}
-              </li>
-            ))}
-          </ul>
-        </>
+      <h3 id="coach-title">{next ? "Fix this next" : "Coach"}</h3>
+      {/* Not one by one, as a mistake must not change while it is read. */}
+      {reading && (
+        <p className="coach-reading" role="status">
+          <progress value={done} max={total} aria-hidden="true" />
+          Checking your moves: {done} of {total}
+        </p>
       )}
-      <ul className="coach-moments">
-        {summary.moments.map((v) => (
-          <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} {...actions} />
+      {next ? (
+        <>
+          <p>{FACT_LABELS[next.moment.facts[0].kind]}, {plural(next.count, "time")}.{next.count > 1 && " This one cost you most:"}</p>
+          {moment(next.moment)}
+          {others.length > 0 && (
+            <More title={`${others.length} more mistake${others.length === 1 ? "" : "s"}`}>
+              <div className="coach-moments">{others.map((v) => moment(v, true))}</div>
+            </More>
+          )}
+          <Overall summary={summary} beside={beside} lines={[first, ...rest.slice(1)]} canHold={views.some((view) => view.canHold)} />
+          {kept.length > 0 && <p className="step-note">These are saved in Your puzzles, to practise later.</p>}
+        </>
+      ) : (
+        !reading && [first, ...rest, ...(beside?.asGood ? [beside.asGood] : [])].map((text) => <p key={text}>{text}</p>)
+      )}
+    </section>
+  );
+}
+
+/** How the whole run went, by kind of mistake and beside the next rank. */
+function Overall({ summary, beside, lines, canHold }: { summary: Summary; beside?: Beside; lines: string[]; canHold: boolean }) {
+  return (
+    <More title="Mistakes by type">
+      {[...lines, ...(beside?.asGood ? [beside.asGood] : [])].map((text) => <p key={text}>{text}</p>)}
+      <ul className="coach-leaks">
+        {summary.leaks.map(({ kind, count }) => (
+          <li key={kind}>
+            <strong>{FACT_LABELS[kind]}: {plural(count, "time")}</strong> {tipFor(kind, canHold)}{" "}
+            {beside?.leaks[kind]}
+          </li>
         ))}
       </ul>
-    </section>
+    </More>
   );
 }

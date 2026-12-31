@@ -346,6 +346,7 @@ function DrillRun({
           before={run.before}
           coach={coach.report}
           kept={kept}
+          restartKey={keyLabel(b.restart)}
           onRetry={() => onRetry()}
           onRepeat={() => onRetry(session.moment)}
           onRetryFrom={retryFrom}
@@ -353,7 +354,6 @@ function DrillRun({
           onNext={onNext && ((id) => onNext(id, settings))}
           onStart={onStart && ((start) => onStart(start, settings))}
           onGuide={onGuide && ((id) => onGuide(id, settings))}
-          onHome={goHome}
         />
       ) : null}
       {settingsOpen && (

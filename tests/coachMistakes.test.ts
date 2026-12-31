@@ -124,11 +124,12 @@ it("adds no puzzles by the older coach when a run is saved", () => {
   expect(loadPuzzles(store)).toEqual([]);
 });
 
-it("says when a moment is saved already", () => {
+it("offers to save a moment only while it is not saved", () => {
   const button = (kept: boolean) =>
     renderToString(createElement(MomentActions, { index: 0, kept, onRetryFrom: () => {}, onPractise: () => "saved" as const }));
-  expect(button(true)).toContain("Saved to Your puzzles");
-  expect(button(true)).not.toContain("Practise this later");
+  // The summary says once for all of them that they are saved.
+  expect(button(true)).toContain("Retry from here");
+  expect(button(true)).not.toMatch(/Practise this later|Saved/);
   expect(button(false)).toContain("Practise this later");
 });
 
