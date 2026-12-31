@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MiniBoard } from "./MiniBoard";
 
 /** Detail that waits behind one click, named by what is inside. Never put one in another. */
 export function More({ title, onToggle, children }: {
@@ -14,4 +15,34 @@ export function More({ title, onToggle, children }: {
       <div className="more-body">{children}</div>
     </details>
   );
+}
+
+/** The same for one shape of a page: its row shows the board. */
+export function ShapeCard({ id, title, rows, note, children }: {
+  id: string;
+  title: string;
+  rows: readonly string[];
+  /** One short line below the title. */
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="more shape-card" id={id}>
+      <summary>
+        <MiniBoard rows={rows} />
+        <span>
+          <strong>{title}</strong>
+          {note && <span className="step-note">{note}</span>}
+        </span>
+      </summary>
+      <div className="more-body">{children}</div>
+    </details>
+  );
+}
+
+/** Opens the shape that holds `at` and brings it into view. */
+export function showShape(at: Element | null | undefined, block: ScrollLogicalPosition = "start") {
+  const card = at?.closest("details");
+  if (card) card.open = true;
+  at?.scrollIntoView({ block });
 }

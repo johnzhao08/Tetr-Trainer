@@ -1023,6 +1023,21 @@ section.coach-summary > h3 { margin: 0; font-size: 18px; letter-spacing: -0.02em
 .more > summary { padding: 12px 0; font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
 .more > summary:hover { color: var(--text-strong); }
 .more-body { display: grid; gap: 12px; padding: 4px 0 20px; }
+.page-list { max-width: 760px; }
+.page-list h2 { margin-bottom: 12px; }
+.page-list > .more:nth-last-of-type(1) { border-bottom: 1px solid var(--border); }
+.page-list .more-body { font-size: 14px; line-height: 1.6; }
+.page-list .more-body :is(ul, ol) { margin: 0; padding-left: 18px; }
+.page-list .more-body h3 { margin: 4px 0; }
+.page-list .more-body > .button { justify-self: start; }
+.shape-card > summary { display: flex; align-items: center; gap: 16px; list-style: none; }
+.shape-card > summary::-webkit-details-marker { display: none; }
+.shape-card > summary .mini-board { width: 96px; aspect-ratio: 2 / 1; flex-shrink: 0; }
+.shape-card > summary > span { display: grid; gap: 2px; flex: 1; }
+.shape-card > summary strong { font-size: 15px; font-weight: 600; color: var(--text-strong); }
+.shape-card > summary .step-note { margin: 0; font-weight: 400; }
+.shape-card > summary::after { content: ""; width: 7px; height: 7px; margin: 0 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); flex-shrink: 0; }
+.shape-card[open] > summary::after { transform: rotate(225deg); }
 .line-viewer .mini-board { max-width: 180px; }
 .pro-replay [aria-disabled="true"] { opacity: 0.4; cursor: default; }
 @media (max-width: 700px) {

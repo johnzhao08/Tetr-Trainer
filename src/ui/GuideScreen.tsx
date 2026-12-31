@@ -1,14 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { findDrill } from "../core/drillLookup";
 import { examplePuzzle, guideExamples, inWords, leftOver, turnPictures } from "../core/guide";
-import type { Guide, GuideCard, GuideExample } from "../core/guide";
+import type { Guide, GuideCard, GuideExample, GuideTable } from "../core/guide";
 import { saveSettings } from "../core/settings";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import type { ModuleScreenProps } from "./ModuleScreen";
+import { More, ShapeCard, showShape } from "./More";
 import { PuzzleRun } from "./PuzzleScreen";
 import { SettingsDialog } from "./SettingsDialog";
-import { SourceNote } from "./SourceNote";
+import { SourceNote, WikiNote } from "./SourceNote";
 
 /** Examples show the answer first, so solving one says nothing worth saving. */
 const noHistory = () => {};
@@ -52,8 +54,7 @@ function Example({ example, turns = false, onTry }: { example: GuideExample; tur
 function Card({ card, turns, onTry }: { card: GuideCard; turns?: boolean; onTry: (id: string) => void }) {
   const { id, name, also, examples, lists } = card;
   return (
-    <section className="level-section opener-card" aria-labelledby={`guide-${id}`}>
-      <h2 id={`guide-${id}`}>{name}</h2>
+    <ShapeCard id={`guide-${id}`} title={name} rows={examples[0].steps[0].rows}>
       <p>{also}</p>
       {examples.map((e) => <Example key={e.id} example={e} turns={turns} onTry={() => onTry(e.id)} />)}
       {lists.map(({ title, items }) => (
@@ -62,44 +63,48 @@ function Card({ card, turns, onTry }: { card: GuideCard; turns?: boolean; onTry:
           <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
         </div>
       ))}
+    </ShapeCard>
+  );
+}
+
+/** The rules of the page as one line each, with the reason behind it. */
+export function Rules({ id, title, points, children }: {
+  id: string;
+  title: string;
+  points: Guide["basics"]["points"];
+  /** More to open below them, such as a table. */
+  children?: ReactNode;
+}) {
+  return (
+    <section className="level-section page-list" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {points.map(([name, text]) => <More key={name} title={name}><p>{text}</p></More>)}
+      {children}
     </section>
   );
 }
 
-function Basics({ guide: { basics, table } }: { guide: Guide }) {
-  return (
-    <>
-      <section className="level-section opener-card" aria-labelledby="guide-basics">
-        <h2 id="guide-basics">{basics.title}</h2>
-        <ol>
-          {basics.points.map(([name, text]) => <li key={name}><strong>{name}</strong> {text}</li>)}
-        </ol>
-      </section>
-      {table && (
-        <section className="level-section opener-card" aria-labelledby="guide-table">
-          <h2 id="guide-table">{table.title}</h2>
-          <table className="speed-table">
-            <thead>
-              <tr>
-                <th scope="col">In real matches</th>
-                {table.columns.map((name) => <th key={name} scope="col">{name}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map(({ label, values, unit = "" }) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  {values.map((n, i) => <td key={i}>{n}{unit}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>{table.note}</p>
-        </section>
-      )}
-    </>
-  );
-}
+const Table = ({ table: { title, columns, rows, note } }: { table: GuideTable }) => (
+  <More title={title}>
+    <table className="speed-table">
+      <thead>
+        <tr>
+          <th scope="col">In real matches</th>
+          {columns.map((name) => <th key={name} scope="col">{name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ label, values, unit = "" }) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            {values.map((n, i) => <td key={i}>{n}{unit}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p>{note}</p>
+  </More>
+);
 
 /** One technique: what it is for, the shapes, and each example to play. */
 export function GuideScreen({ guide, settings: initial, onHome, onStart, from }: ModuleScreenProps & { guide: Guide }) {
@@ -115,7 +120,7 @@ export function GuideScreen({ guide, settings: initial, onHome, onStart, from }:
   const last = useRef<string | null>(null);
   useEffect(() => {
     if (tried) last.current = tried;
-    else if (last.current) page.current?.querySelector(`[data-example="${last.current}"]`)?.scrollIntoView({ block: "center" });
+    else if (last.current) showShape(page.current?.querySelector(`[data-example="${last.current}"]`), "center");
   }, [tried]);
   if (def) {
     const next = examples[at + 1];
@@ -156,8 +161,14 @@ export function GuideScreen({ guide, settings: initial, onHome, onStart, from }:
             )}
           </div>
         </section>
-        <Basics guide={guide} />
-        {guide.cards.map((card) => <Card key={card.id} card={card} turns={guide.turns} onTry={setTried} />)}
+        <section className="level-section page-list" aria-labelledby="guide-shapes">
+          <h2 id="guide-shapes">On the board</h2>
+          {guide.cards.map((card) => <Card key={card.id} card={card} turns={guide.turns} onTry={setTried} />)}
+          <WikiNote />
+        </section>
+        <Rules id="guide-basics" title={guide.basics.title} points={guide.basics.points}>
+          {guide.table && <Table table={guide.table} />}
+        </Rules>
       </main>
       {dialog && (
         <SettingsDialog

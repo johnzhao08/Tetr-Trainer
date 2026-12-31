@@ -153,7 +153,7 @@ describe("the page", () => {
 
   it("credits the page of every board, and the licence of the wiki on each card", () => {
     for (const { sources } of OPENER_CARDS) for (const { title, url } of sources) expect(html).toContain(url ? `href="${url}"` : title);
-    expect(html.split(LICENSE.name)).toHaveLength(OPENER_CARDS.length + 1);
+    expect(html.split(LICENSE.name)).toHaveLength(OPENER_CARDS.length + 2); // and once for the boards on the rows
   });
 
   it("offers a drill on every card", () => {

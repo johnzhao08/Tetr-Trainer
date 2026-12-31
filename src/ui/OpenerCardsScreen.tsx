@@ -8,8 +8,9 @@ import { saveSettings } from "../core/settings";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
 import type { ModuleScreenProps } from "./ModuleScreen";
+import { More, ShapeCard, showShape } from "./More";
 import { SettingsDialog } from "./SettingsDialog";
-import { SourceNote } from "./SourceNote";
+import { SourceNote, WikiNote } from "./SourceNote";
 
 const SPINS = ["", "Single", "Double", "Triple"];
 const DRILLS = ["survive-opener", "versus-tspinner"];
@@ -28,15 +29,14 @@ function Shares() {
   const rest = RANKS.map((_, i) => 100 - OPENER_CARDS.reduce((sum, card) => sum + card.share[i], 0));
   const cells = (shares: readonly number[]) => shares.map((n, i) => <td key={i}>{n.toFixed(1)}%</td>);
   return (
-    <section className="level-section opener-card" aria-labelledby="opener-shares">
-      <h2 id="opener-shares">How often you meet them</h2>
+    <More title="How often you meet them">
       <table className="speed-table">
         <thead>
           <tr><th scope="col">Opener</th>{RANKS.map((rank) => <th key={rank} scope="col">{rank}</th>)}</tr>
         </thead>
         <tbody>
           {OPENER_CARDS.map(({ id, name, share }) => (
-            <tr key={id}><th scope="row"><a href={`#${id}`}>{name}</a></th>{cells(share)}</tr>
+            <tr key={id}><th scope="row"><a href={`#${id}`} onClick={() => showShape(document.getElementById(id))}>{name}</a></th>{cells(share)}</tr>
           ))}
           <tr><th scope="row">Rare ones, or no opener</th>{cells(rest)}</tr>
         </tbody>
@@ -49,14 +49,18 @@ function Shares() {
         The rare ones include Breakerspin, Sloth TSS, Tsar Cannon, Evil Cannon, Dot Cannon, Black Tea Cannon
         and BT Cannon, none in more than 2 of 100 starts at any rank, and 4-wide, in 4 of 100 from B to SS.
       </p>
-    </section>
+    </More>
   );
 }
 
 function Card({ card, onPractise }: { card: OpenerCard; onPractise: () => void }) {
   return (
-    <section className="level-section opener-card" aria-labelledby={card.id}>
-      <h2 id={card.id}>{card.name}</h2>
+    <ShapeCard
+      id={card.id}
+      title={card.name}
+      rows={card.steps[0].rows}
+      note={`${card.share[0].toFixed(1)}% of starts from B to SS, ${card.share[2].toFixed(1)}% at X+`}
+    >
       <p>{card.also}</p>
       <div className="opener-steps">
         {card.steps.map((step, i) => (
@@ -67,15 +71,19 @@ function Card({ card, onPractise }: { card: OpenerCard; onPractise: () => void }
         ))}
       </div>
       {card.bags && <p>Average lines of attack in each of the first four bags: {card.bags.join(", ")}.</p>}
-      <h3>How to spot it</h3>
-      <ul>{card.spot.map((text) => <li key={text}>{text}</li>)}</ul>
-      <h3>What to do</h3>
-      <ul>{card.answer.map((text) => <li key={text}>{text}</li>)}</ul>
+      <div>
+        <h3>How to spot it</h3>
+        <ul>{card.spot.map((text) => <li key={text}>{text}</li>)}</ul>
+      </div>
+      <div>
+        <h3>What to do</h3>
+        <ul>{card.answer.map((text) => <li key={text}>{text}</li>)}</ul>
+      </div>
       <button className="button" aria-label={`Practise against it: ${card.name}`} onClick={onPractise}>
         Practise against it
       </button>
       <SourceNote sources={card.sources} label="Boards from" />
-    </section>
+    </ShapeCard>
   );
 }
 
@@ -90,10 +98,12 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
       <main className="home-layout">
         <section className="level-section opener-card" aria-label="About these boards">
           <p>
-            Watch the other board in the first 30 pieces. The pictures show their first bag and their stack
-            just before each big attack. The outline is where the T goes in, and grey cells were stacked in an
-            earlier bag. The pictures are examples: an attack can come a few pieces earlier or later, and a
-            board can be mirrored or have other pieces in the same shape.
+            Watch the other board in the first 30 pieces. Each card shows their first bag, and their stack just
+            before each big attack.
+          </p>
+          <p className="step-note">
+            The pictures are examples: an attack can come a few pieces earlier or later, and a board can be mirrored
+            or have other pieces in the same shape. The outline is where the T goes in, grey cells are from an earlier bag.
           </p>
           <div className="data-actions">
             {DRILLS.map((id, i) => (
@@ -103,8 +113,12 @@ export function OpenerCardsScreen({ settings: initial, onHome, onStart }: Module
             ))}
           </div>
         </section>
-        <Shares />
-        {OPENER_CARDS.map((card) => <Card key={card.id} card={card} onPractise={() => start(drillAgainst(card.id))} />)}
+        <section className="level-section page-list" aria-labelledby="opener-list">
+          <h2 id="opener-list">The openers, the most common first</h2>
+          {OPENER_CARDS.map((card) => <Card key={card.id} card={card} onPractise={() => start(drillAgainst(card.id))} />)}
+          <Shares />
+          <WikiNote />
+        </section>
       </main>
       {dialog && (
         <SettingsDialog
