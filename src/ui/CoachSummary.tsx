@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { besideRank, headline, lineBoards, plural } from "../core/coachSummary";
-import type { Summary } from "../core/coachSummary";
+import type { Beside, Summary } from "../core/coachSummary";
 import { advice, FACT_LABELS, tipFor } from "../core/coachText";
 import type { Rank } from "../core/curriculum";
 import { boardRows } from "../core/drillView";
@@ -95,8 +95,9 @@ function Moment({
   verdict,
   view,
   kept,
+  opened = false,
   ...actions
-}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean }) {
+}: Partial<Actions> & { verdict: Verdict; view: PlayerView; kept?: boolean; /** Behind a click already, so nothing in words waits for another. */ opened?: boolean }) {
   const [open, setOpen] = useState(false);
   const said = advice(verdict)!; // Moments always have a fact.
   const number = verdict.index + 1;
@@ -122,6 +123,7 @@ function Moment({
         <p className="step-note">Piece {number}</p>
         <p><strong>{said.instead}.</strong></p>
         <p>{said.did}</p>
+        {opened && <p>{said.why}</p>}
         <div className="coach-buttons">
           <MomentActions index={verdict.index} kept={kept} {...actions} />
           <button className="button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -130,7 +132,7 @@ function Moment({
         </div>
         {open && (
           <>
-            <p>{said.why}</p>
+            {!opened && <p>{said.why}</p>}
             <LineViewer view={view} line={verdict.best} />
           </>
         )}
@@ -161,9 +163,10 @@ export function CoachSummary({
   const next = reading ? null : fixNext(summary);
   const [first, ...rest] = headline(summary, total);
   const others = summary.moments.filter((v) => v !== next?.moment);
-  const moment = (v: Verdict) => (
-    <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} {...actions} />
+  const moment = (v: Verdict, opened?: boolean) => (
+    <Moment key={v.index} verdict={v} view={views[v.index]} kept={kept.includes(v.index)} opened={opened} {...actions} />
   );
+  const beside = rank && besideRank(summary, rank);
   return (
     <section className="coach-summary" aria-labelledby="coach-title">
       <h3 id="coach-title">{next ? "Fix this next" : "Coach"}</h3>
@@ -180,22 +183,21 @@ export function CoachSummary({
           {moment(next.moment)}
           {others.length > 0 && (
             <More title={`${others.length} more mistake${others.length === 1 ? "" : "s"}`}>
-              <div className="coach-moments">{others.map(moment)}</div>
+              <div className="coach-moments">{others.map((v) => moment(v, true))}</div>
             </More>
           )}
-          <Overall summary={summary} rank={rank} lines={[first, ...rest.slice(1)]} canHold={views.some((view) => view.canHold)} />
+          <Overall summary={summary} beside={beside} lines={[first, ...rest.slice(1)]} canHold={views.some((view) => view.canHold)} />
           {kept.length > 0 && <p className="step-note">These are saved in Your puzzles, to practise later.</p>}
         </>
       ) : (
-        !reading && [first, ...rest].map((text) => <p key={text}>{text}</p>)
+        !reading && [first, ...rest, ...(beside?.asGood ? [beside.asGood] : [])].map((text) => <p key={text}>{text}</p>)
       )}
     </section>
   );
 }
 
 /** How the whole run went, by kind of mistake and beside the next rank. */
-function Overall({ summary, rank, lines, canHold }: { summary: Summary; rank?: Rank; lines: string[]; canHold: boolean }) {
-  const beside = rank && besideRank(summary, rank);
+function Overall({ summary, beside, lines, canHold }: { summary: Summary; beside?: Beside; lines: string[]; canHold: boolean }) {
   return (
     <More title="Mistakes by type">
       {[...lines, ...(beside?.asGood ? [beside.asGood] : [])].map((text) => <p key={text}>{text}</p>)}

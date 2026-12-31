@@ -1,7 +1,7 @@
 // What the results screen says first: this run beside its goals, and the one
 // mistake to work on. Everything else there waits behind a click.
 import type { Summary } from "./coachSummary";
-import { betterOf, evaluateGate, gateValues, METRIC_INFO } from "./progress";
+import { betterOf, evaluateGate, gateValue, gateValues, METRIC_INFO } from "./progress";
 import type { Gate, MetricId, Progress } from "./progress";
 import type { Verdict } from "./verdict";
 
@@ -11,16 +11,24 @@ export type GoalRow = { label: string; run: string; goal: string; met: boolean }
 const short = (text: string) => text.replace(/(\.\d*?)0+(?=\D*$)/, "$1").replace(/\.(?=\D*$)/, "");
 const format = (metric: MetricId, n: number) => short(METRIC_INFO[metric].format(n));
 
-type Metrics = Partial<Record<MetricId, number>>;
+export type RunResult = {
+  metrics: Partial<Record<MetricId, number>>;
+  /** Played to the end. */
+  done: boolean;
+  /** Undo or the best move was used, so it counts toward nothing. */
+  assisted: boolean;
+};
 /** The rules of the drill a goal wants kept, where this run broke one. */
-const broken = (gate: Gate, metrics: Metrics) => (gate.requireZero ?? []).filter((id) => metrics[id] !== 0);
+const broken = (gate: Gate, { metrics }: RunResult) => (gate.requireZero ?? []).filter((id) => metrics[id] !== 0);
 
-function goalRow(gate: Gate, metrics: Metrics, done: boolean): GoalRow {
-  const { metric, target, failedAs } = gate;
+function goalRow(gate: Gate, run: RunResult): GoalRow {
+  const { metric, target, minPps } = gate;
+  const { metrics, done, assisted } = run;
   const higher = betterOf(metric, gate.better) === "higher";
   const row = { label: METRIC_INFO[metric].label, goal: `${format(metric, target)} or ${higher ? "more" : "less"}` };
-  if (!done && failedAs !== undefined)
-    return { ...row, run: `failed, counts as ${format(metric, failedAs)}`, met: false };
+  const counted = gateValue(gate, { completed: done, metrics, ...(assisted && { assisted }) });
+  if (!done && counted !== null && counted === gate.failedAs)
+    return { ...row, run: `failed, counts as ${format(metric, counted)}`, met: false };
   const value = metrics[metric];
   if (value === undefined) return { ...row, run: "not measured", met: false };
   if (!done && metric === "timeMs") return { ...row, run: "not finished", met: false };
@@ -28,29 +36,28 @@ function goalRow(gate: Gate, metrics: Metrics, done: boolean): GoalRow {
   const eps = 1e-9 * Math.max(1, Math.abs(target));
   const reached = higher ? value >= target - eps : value <= target + eps;
   const text = format(metric, value);
-  const looksMet = !reached && text === format(metric, target);
-  // The same runs count here as in `gateValues`.
-  const counts = (done || !!gate.countLosses) && !broken(gate, metrics).length;
-  return { ...row, run: looksMet ? `just ${higher ? "under" : "over"} ${text}` : text, met: reached && counts };
+  const tooSlow = minPps !== undefined && !((metrics.pps ?? 0) >= minPps);
+  const says = !reached && text === format(metric, target) ? `just ${higher ? "under" : "over"} ${text}` : text;
+  return { ...row, run: tooSlow ? `${says}, too slow` : says, met: reached && counted !== null };
 }
 
 /**
- * One row for each number the goals ask for; `done` when the run was finished.
- * Whether a match was won is what the title of the screen says.
+ * One row for each number the goals ask for. Whether a match was won is what
+ * the title of the screen says.
  */
-export function goalRows(gates: readonly Gate[], metrics: Metrics, done: boolean): GoalRow[] {
+export function goalRows(gates: readonly Gate[], run: RunResult): GoalRow[] {
   const shown = gates.filter((g) => g.metric !== "win");
   const minPps = shown.find((g) => g.minPps !== undefined)?.minPps;
   return [
-    ...shown.map((gate) => goalRow(gate, metrics, done)),
-    ...[...new Set(shown.flatMap((gate) => broken(gate, metrics)))].map((id) => ({
+    ...shown.map((gate) => goalRow(gate, run)),
+    ...[...new Set(shown.flatMap((gate) => broken(gate, run)))].map((id) => ({
       label: METRIC_INFO[id].label,
-      run: metrics[id] === undefined ? "not measured" : format(id, metrics[id]),
+      run: run.metrics[id] === undefined ? "not measured" : format(id, run.metrics[id]),
       goal: "none",
       met: false,
     })),
     // Slower runs are left out of the average.
-    ...(minPps === undefined ? [] : [goalRow({ drillId: "", metric: "pps", target: minPps, over: "best" }, metrics, true)]),
+    ...(minPps === undefined ? [] : [goalRow({ drillId: "", metric: "pps", target: minPps, over: "best" }, { ...run, done: true })]),
   ];
 }
 

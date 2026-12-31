@@ -113,11 +113,13 @@ export function DrillResults({
         <h2 id="results-title" ref={heading} tabIndex={-1} className={done ? "verdict done" : "verdict failed"}>
           {title}
         </h2>
+        {/* The title of a match says who won. */}
+        {skill?.passed && title !== skill.passed && <p>{skill.passed}</p>}
         {skill?.finished && <p>{skill.finished}</p>}
         {weak && <p>{weak.text}</p>}
         <Goals
           title={skill?.level}
-          rows={moment ? momentGoals(moment, session, !!outcome.beaten) : goalRows(gates, metrics, done)}
+          rows={moment ? momentGoals(moment, session, !!outcome.beaten) : goalRows(gates, { metrics, done, assisted: outcome.assisted || !!outcome.peeked })}
         >
           {scored && (
             <li>
@@ -190,7 +192,8 @@ export function DrillResults({
               value: metrics[id] === undefined ? "–" : METRIC_INFO[id].format(metrics[id]),
             }))}
           />
-          {moment && <ThenAndNow moment={moment} session={session} />}
+          {moment ? <ThenAndNow moment={moment} session={session} />
+            : !scored && def.primary !== "win" && outcome.priorBest !== null && <p>Best before: {primary.format(outcome.priorBest)}.</p>}
           {rankLine(def, metrics, rank).map((line) => <p key={line}>{line}</p>)}
           {def.targetPps !== undefined && <PaceChart lockTimes={session.lockTimes} targetPps={def.targetPps} />}
         </More>
