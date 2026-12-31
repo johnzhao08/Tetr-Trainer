@@ -93,6 +93,28 @@ describe("the Learn tab", () => {
   });
 });
 
+describe("the Progress tab", () => {
+  const drill = recordSession(emptyProgress(), {
+    id: "a", drillId: "flat-stack", endedAt: Date.now(), durationMs: 1, completed: true, metrics: { pps: 1.3, app: 0.42 },
+  });
+  it("explains nothing it has no numbers for, and leads to a replay", () => {
+    const html = home("progress");
+    expect(html).toContain("Review a replay</button>");
+    for (const title of ["Review queue", "Your trends", "Speed and finesse", "Your hard moments"]) expect(html).not.toContain(title);
+    expect(wordCount(html)).toBeLessThan(90);
+  });
+
+  it("shows only charts that have numbers", () => {
+    const html = home("progress", { progress: drill });
+    expect(visible(html)).toContain("1.30 pieces per second and 0.42 attack per piece");
+    expect(html.match(/class="trend-chart"/g)).toHaveLength(2);
+    expect(html).not.toContain("No data yet");
+    expect(visible(html)).toContain("Turn on saving in freeplay to compare it here.");
+    // What moves a rank waits for who asks.
+    expect(closed(html)).toContain("What moves you up");
+  });
+});
+
 describe("your data", () => {
   it("is in the settings opened from home", () => {
     const dialog = (children?: ReturnType<typeof createElement>) =>

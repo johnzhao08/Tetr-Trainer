@@ -8,6 +8,7 @@ import { ATTACK_LINES, compare, DIG_ROWS, MEASURES, rankOf, sprintGoal, sprintRa
 import type { PlayTotals, Situation } from "../core/situations";
 import type { Start } from "../core/skills";
 import { Icon } from "./Icon";
+import { More } from "./More";
 import { readProgress } from "./progressStorage";
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -48,9 +49,9 @@ type Asked = {
 };
 
 /** Play by situation, next to the rank above, and a drill for what is furthest off. */
-export function SpeedSection({ play, rank, of = "this match", onStart }: Asked & {
+export function SpeedSection({ play, rank, of = "This match", onStart }: Asked & {
   play: PlayTotals;
-  /** Whose numbers these are, inside a sentence. */
+  /** Whose numbers these are, to start a sentence. */
   of?: string;
 }) {
   const [progress] = useState(readProgress);
@@ -69,30 +70,31 @@ export function SpeedSection({ play, rank, of = "this match", onStart }: Asked &
       <div className="level-heading">
         <h2 id="speed-title">Speed and finesse</h2>
         <p>
-          {rank || !groups.length ? "" : `It looks like ${own} rank. `}
-          The numbers of {of} are next to the average {next} rank player in real matches.
+          {of}, next to {next} rank players{!rank && groups.length > 0 && `, as you look like ${own} rank`}.
         </p>
       </div>
       {groups.length === 0 ? (
         <p className="step-note">Too few pieces to go by. It takes 50 of one kind of play, and more for some numbers.</p>
       ) : (
-        <>
+        <p>
+          {worst ? (
+            <strong>Furthest from {next} rank: {MEASURES.find((m) => m.id === worst.id)!.name}.</strong>
+          ) : `You reached every ${next} rank number here.`}
+        </p>
+      )}
+      {train && (
+        <button className="button" onClick={() => onStart(train.start)}>
+          Start {train.title}
+          <Icon name="arrow" />
+        </button>
+      )}
+      {groups.length > 0 && (
+        <More title="All numbers">
           <SpeedTable groups={groups} next={next} />
           {compared.length < MEASURES.length && (
             <p className="step-note">Numbers that need more pieces than there are so far are left out.</p>
           )}
-          <p>
-            {worst ? (
-              <strong>Furthest from {next} rank: {MEASURES.find((m) => m.id === worst.id)!.name}.</strong>
-            ) : `You reached every ${next} rank number here.`}
-          </p>
-        </>
-      )}
-      {train && (
-        <button className="button primary" onClick={() => onStart(train.start)}>
-          Start {train.title}
-          <Icon name="arrow" />
-        </button>
+        </More>
       )}
     </section>
   );
@@ -101,20 +103,8 @@ export function SpeedSection({ play, rank, of = "this match", onStart }: Asked &
 /** The matches of the last weeks together, since one alone says little about some numbers. */
 export function MatchSpeed({ history, now, ...asked }: Asked & { history: CoachHistory; now: number }) {
   const { matches, play } = recentPlay(history, now);
-  if (matches)
-    return <SpeedSection {...asked} play={play} of={`your ${matches === 1 ? "match" : `${matches} matches`} of the last 4 weeks`} />;
-  return (
-    <section className="level-section" aria-labelledby="speed-title">
-      <div className="level-heading">
-        <h2 id="speed-title">Speed and finesse</h2>
-        <p>How fast, how cleanly and how hard you attack in calm play, while digging and under attack.</p>
-      </div>
-      <p className="step-note">
-        Open your matches with Review a replay, at the top of this page, and stay there until the coach has read
-        them. Those of the last 4 weeks add up here.
-      </p>
-    </section>
-  );
+  if (!matches) return null;
+  return <SpeedSection {...asked} play={play} of={`Your ${matches === 1 ? "match" : `${matches} matches`} of the last 4 weeks`} />;
 }
 
 /** A 40 line run next to the typical best of the rank above. */

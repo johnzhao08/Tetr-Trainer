@@ -3,35 +3,27 @@ import type { ReactNode } from "react";
 import { REFERENCE, SIDE_TRACK, TECHNIQUES } from "../core/catalog";
 import type { ModuleInfo } from "../core/catalog";
 import { SET_SIZE } from "../core/harvest";
-import { recentPlay } from "../core/coachHistory";
 import { chosenRank } from "../core/player";
 import type { Player } from "../core/player";
-import { rankOf } from "../core/situations";
 import type { Start } from "../core/skills";
 import { dueItems } from "../core/review";
 import type { PuzzleDef } from "../core/puzzle";
 import { PUZZLES } from "../core/puzzles";
 import { duePuzzles, reviewItems, waitingText } from "../core/puzzleSchedule";
-import { RecentFoes } from "./FoeSection";
-import { YourMoments } from "./HardMoments";
 import { Icon } from "./Icon";
 import { MiniBoard } from "./MiniBoard";
 import { Glossary } from "./Glossary";
 import { HomeTabs } from "./HomeTabs";
 import type { HomeTab } from "./HomeTabs";
-import { LeaksSection } from "./LeaksSection";
-import { LevelCard } from "./LevelCard";
 import { ModuleCard } from "./ModuleCard";
 import { More } from "./More";
-import { readCoachHistory, readMoments, readProgress, readPuzzles, readTraining } from "./progressStorage";
+import { ProgressPanel } from "./ProgressPanel";
+import { readProgress, readPuzzles, readTraining } from "./progressStorage";
 import { RankPicker } from "./RankPicker";
-import { ReviewCard } from "./ReviewCard";
 import { SettingsButton } from "./SettingsButton";
 import { WikiNote } from "./SourceNote";
-import { MatchSpeed } from "./SpeedSection";
 import { StageList } from "./StageList";
 import { TrainPanel } from "./TrainPanel";
-import { TrendsSection } from "./TrendsSection";
 import { useNow } from "./useNow";
 
 export function HomeScreen({
@@ -119,31 +111,16 @@ export function HomeScreen({
             </>
           )}
           {tab === "progress" && (
-            <>
-              <ReviewCard
-                training={training}
-                now={now}
-                instantSoftDrop={instantSoftDrop}
-                onReviewOpener={onReviewOpener}
-              />
-              <LevelCard progress={progress} />
-              <LeaksSection
-                history={readCoachHistory()}
-                progress={progress}
-                rank={chosenRank(player, progress)}
-                now={now}
-                onStart={onStart}
-              />
-              <MatchSpeed history={readCoachHistory()} rank={player.rank} now={now} onStart={onStart} />
-              <RecentFoes
-                history={readCoachHistory()}
-                now={now}
-                rank={player.rank ?? rankOf(recentPlay(readCoachHistory(), now).play)}
-                onStart={onStart}
-              />
-              <YourMoments moments={readMoments()} onStart={onStart} />
-              <TrendsSection progress={progress} />
-            </>
+            <ProgressPanel
+              progress={progress}
+              training={training}
+              player={player}
+              now={now}
+              instantSoftDrop={instantSoftDrop}
+              onReviewOpener={onReviewOpener}
+              onReplay={onReplay}
+              onStart={onStart}
+            />
           )}
           {tab === "learn" && (
             <>
