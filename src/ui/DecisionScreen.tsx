@@ -15,6 +15,7 @@ import { PiecePreview } from "./PiecePreview";
 import { readProgress, writeProgress } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
 import { newSessionId } from "./sessionId";
+import { onControl } from "./onControl";
 
 const LABEL: Record<Line, string> = { break: "Break", keep: "Keep" };
 const formatClock = (ms: number) =>
@@ -77,7 +78,7 @@ export function DecisionScreen({
       const key = e.key.toLowerCase();
       if (!answered && key === "b") answer("break");
       else if (!answered && key === "k") answer("keep");
-      else if (answered && !done && (key === "enter" || key === "n")) next();
+      else if (answered && !done && (key === "n" || (key === "enter" && !onControl(e.target)))) next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

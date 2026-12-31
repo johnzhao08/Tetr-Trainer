@@ -5,6 +5,7 @@ import { FinesseDrill, type FinesseMode } from "../core/finesseDrill";
 import { keyLabel, type Settings } from "../core/settings";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import { PiecePreview } from "./PiecePreview";
 import { SettingsDialog } from "./SettingsDialog";
 import { useTrainer } from "./useTrainer";
@@ -98,10 +99,6 @@ function FinesseAttempt({
           <h2 id="finesse-goal">
             Drop each piece on the outline using the fewest presses.
           </h2>
-          <p>
-            A tap moves one cell. Holding a direction (DAS) to the wall counts
-            as one press, the same as a tap. Rotations count one each.
-          </p>
           {mode.hints && target && (
             <p className="finesse-hint">
               Optimal:{" "}
@@ -113,10 +110,6 @@ function FinesseAttempt({
               then <kbd>{keyLabel(settings.bindings.hardDrop)}</kbd>
             </p>
           )}
-          <label className="checkbox-row finesse-toggle">
-            <input type="checkbox" checked={mode.use180} onChange={onToggle180} />
-            <span>Count 180° rotation as one press (restarts)</span>
-          </label>
           <dl className="drill-stats">
             <div>
               <dt>Pieces</dt>
@@ -137,6 +130,16 @@ function FinesseAttempt({
               <dd>{seconds}s</dd>
             </div>
           </dl>
+          <More title="What counts as a press" onToggle={() => board.current?.focus()}>
+            <p>
+              A tap moves one cell. Holding a direction (DAS) to the wall counts as one press, the same as a tap.
+              Rotations count one each.
+            </p>
+            <label className="checkbox-row finesse-toggle">
+              <input type="checkbox" checked={mode.use180} onChange={onToggle180} />
+              <span>Count 180° rotation as one press (restarts)</span>
+            </label>
+          </More>
         </section>
         <section className="drill-play drill-with-queue" aria-label={title}>
           <div className="arena">

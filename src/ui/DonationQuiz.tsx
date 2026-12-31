@@ -10,6 +10,7 @@ import { MiniBoard } from "./MiniBoard";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, storage, writeProgress } from "./progressStorage";
 import { newSessionId } from "./sessionId";
+import { onControl } from "./onControl";
 
 function status(): string {
   const { tries, solved, passed } = tierStatus(readProgress(), JUDGE_ID);
@@ -71,8 +72,7 @@ export function DonationQuiz({
       if (!active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.toLowerCase();
       if (!answered && (key === "g" || key === "b")) choose(key === "g");
-      // On a button Enter already presses it.
-      else if (answered && key === "enter" && !(e.target as Element).closest?.("button,a")) next();
+      else if (answered && key === "enter" && !onControl(e.target)) next();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

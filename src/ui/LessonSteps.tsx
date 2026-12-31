@@ -2,13 +2,6 @@ import { Icon } from "./Icon";
 import type { Lesson } from "../core/lesson";
 import type { LessonStatus } from "../core/lesson";
 
-const KIND_NAMES = {
-  guided: "Guided",
-  recognize: "Recognize",
-  practice: "Practice",
-  drill: "Drill",
-} as const;
-
 /** The lesson's steps with completion; `current` is null on the overview. */
 export function LessonSteps({
   lesson,
@@ -23,10 +16,7 @@ export function LessonSteps({
 }) {
   return (
     <nav className="lesson-steps" aria-label={`${lesson.title} steps`}>
-      <h2>{lesson.title}</h2>
-      <p className="key-help">
-        {status.count} of {lesson.steps.length} steps done
-      </p>
+      <h2>{status.count} of {lesson.steps.length} steps done</h2>
       <ol>
         <li>
           <button
@@ -46,7 +36,6 @@ export function LessonSteps({
             >
               <Icon name={status.done[i] ? "check" : "circle"} />
               {step.title}
-              <span className="step-note"> {KIND_NAMES[step.kind]}</span>
               <span className="visually-hidden">{status.done[i] ? ", done" : ", not done"}</span>
             </button>
           </li>

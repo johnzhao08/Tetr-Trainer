@@ -1023,6 +1023,21 @@ section.coach-summary > h3 { margin: 0; font-size: 18px; letter-spacing: -0.02em
 .more > summary { padding: 12px 0; font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; }
 .more > summary:hover { color: var(--text-strong); }
 .more-body { display: grid; gap: 12px; padding: 4px 0 20px; }
+.page-list { max-width: 760px; }
+.page-list h2 { margin-bottom: 12px; }
+.page-list > .more:nth-last-of-type(1) { border-bottom: 1px solid var(--border); }
+.page-list .more-body { font-size: 14px; line-height: 1.6; }
+.page-list .more-body :is(ul, ol) { margin: 0; padding-left: 18px; }
+.page-list .more-body h3 { margin: 4px 0; }
+.page-list .more-body > .button { justify-self: start; }
+.shape-card > summary { display: flex; align-items: center; gap: 16px; list-style: none; }
+.shape-card > summary::-webkit-details-marker { display: none; }
+.shape-card > summary .mini-board { width: 96px; aspect-ratio: 2 / 1; flex-shrink: 0; }
+.shape-card > summary > span { display: grid; gap: 2px; flex: 1; }
+.shape-card > summary strong { font-size: 15px; font-weight: 600; color: var(--text-strong); }
+.shape-card > summary .step-note { margin: 0; font-weight: 400; }
+.shape-card > summary::after { content: ""; width: 7px; height: 7px; margin: 0 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); flex-shrink: 0; }
+.shape-card[open] > summary::after { transform: rotate(225deg); }
 .line-viewer .mini-board { max-width: 180px; }
 .pro-replay [aria-disabled="true"] { opacity: 0.4; cursor: default; }
 @media (max-width: 700px) {
@@ -1784,3 +1799,28 @@ div.skill-row strong { font-weight: 500; }
 .openers-met .mini-board { aspect-ratio: 2 / 1; }
 .openers-met .button { margin-top: 8px; }
 .opener-steps figcaption { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* Menus of the modules */
+.spin-calm { margin: 28px 0 20px; color: var(--muted); font-size: 13px; }
+.read-first { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.read-first .guide-link { min-height: 24px; font-size: 13px; }
+.skill-row.one-line { grid-template-columns: minmax(0, 1fr) auto 16px; }
+.next-up .board-actions { justify-content: flex-start; margin: 0; }
+.next-up + .level-section { margin-top: 28px; }
+.opener-picker h2, .handling-wizard h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.opener-picker .level-section { display: grid; gap: 12px; justify-items: start; }
+.opener-picker h3 { margin: 12px 0 0; font-size: 14px; }
+.opener-picker .guide-board, .opener-picker .finesse-toggle { margin-top: 0; }
+.opener-picker .more, .lesson-overview .more { width: 100%; }
+.handling-wizard { padding-top: 24px; font-size: 14px; line-height: 1.6; }
+.lesson-overview h2 { margin: 0 0 12px; font-size: 20px; line-height: 1.4; letter-spacing: -0.02em; }
+.lesson-overview .button { margin: 16px 0 24px; }
+@media (max-width: 700px) {
+  /* The steps in one or two lines, so the board is not pushed off the screen. */
+  .lesson-side { display: grid; gap: 20px; width: min(100%, 460px); max-width: none; }
+  .lesson-steps ol { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
+  .lesson-steps .button { width: auto; padding-inline: 10px; }
+}
+.drill-instructions .more-body :is(ul, p) { margin: 0; }
+.drill-instructions .more-body ul { display: grid; gap: 8px; padding-left: 18px; }
+.opener-choice .decision-result .board-actions { margin-bottom: 8px; }

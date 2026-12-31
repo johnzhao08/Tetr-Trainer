@@ -7,6 +7,7 @@ import { keyLabel } from "../core/settings";
 import { hardDrop } from "../core/sources";
 import { BoardCanvas, COLORS } from "./BoardCanvas";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import type { ModuleScreenProps } from "./ModuleScreen";
 import { PiecePreview } from "./PiecePreview";
 import { readProgress, writeProgress } from "./progressStorage";
@@ -70,29 +71,33 @@ export function ChargeScreen({ settings: initial, onHome }: ModuleScreenProps) {
       <main className="drill-layout">
         <section className="drill-instructions" aria-labelledby="charge-goal">
           <h2 id="charge-goal">Leave the direction key down when the next piece goes the same way.</h2>
-          <p>
-            A held key waits {settings.das} ms (your DAS) before it takes the piece to the wall. Do not let go
-            between two pieces: the time already waited still counts, so the second one starts for the wall
-            sooner, or at once.
-          </p>
-          <ul>
-            <li>Wall, then the same wall: hold <kbd>{keyLabel(left)}</kbd> or <kbd>{keyLabel(right)}</kbd> through the <kbd>{keyLabel(drop)}</kbd>.</li>
-            <li>Step, then the wall behind it: press for the step, drop at once and stay on the key. The wait goes on meanwhile.</li>
-            <li>The side changes, or a step comes next: let go in time.</li>
-          </ul>
           <p>{GOAL} The words under the next pieces say where each one goes.</p>
           <dl className="drill-stats">
             <div><dt>Pieces</dt><dd>{drill.results.length} / {CHARGE_PIECES}</dd></div>
             <div><dt>Chances kept</dt><dd>{drill.kept} / {drill.chances}</dd></div>
             <div><dt>Beside the outline</dt><dd>{drill.missed}</dd></div>
-            <div><dt>Best run</dt><dd>{top === null ? "None yet" : `${Math.round(top * 100)}% kept`}</dd></div>
+            {top !== null && <div><dt>Best run</dt><dd>{Math.round(top * 100)}% kept</dd></div>}
           </dl>
-          <p className="step-note">
-            In 300 TETRA LEAGUE matches, X+ players still had the key down in 42 of 100 cases where two pieces in a
-            row went to the same wall, U and X players in 27. At X+ rank a piece that DAS took to a wall was
-            dropped after 178 ms with the key down already, and after 227 ms when it was pressed first.
-          </p>
-          <SourceNote sources={[hardDrop("DAS Optimization")]} label="The idea is explained at" />
+          <More title="When to hold and when to let go" onToggle={() => board.current?.focus()}>
+            <ul>
+              <li>Wall, then the same wall: hold <kbd>{keyLabel(left)}</kbd> or <kbd>{keyLabel(right)}</kbd> through the <kbd>{keyLabel(drop)}</kbd>.</li>
+              <li>Step, then the wall behind it: press for the step, drop at once and stay on the key. The wait goes on meanwhile.</li>
+              <li>The side changes, or a step comes next: let go in time.</li>
+            </ul>
+            <p>
+              A held key waits {settings.das} ms (your DAS) before it takes the piece to the wall. Do not let go
+              between two pieces: the time already waited still counts, so the second one starts for the wall
+              sooner, or at once.
+            </p>
+          </More>
+          <More title="How the best players do it" onToggle={() => board.current?.focus()}>
+            <p>
+              In 300 TETRA LEAGUE matches, X+ players still had the key down in 42 of 100 cases where two pieces in a
+              row went to the same wall, U and X players in 27. At X+ rank a piece that DAS took to a wall was
+              dropped after 178 ms with the key down already, and after 227 ms when it was pressed first.
+            </p>
+            <SourceNote sources={[hardDrop("DAS Optimization")]} label="The idea is explained at" />
+          </More>
         </section>
         <section className="drill-play drill-with-queue" aria-label="Keep DAS charged">
           <div className="arena">

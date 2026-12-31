@@ -12,6 +12,25 @@ export function statusText({ tries, solved, passed }: TierStatus): string {
   return tries ? `${solved} of the last ${tries} on the first try` : "Not tried yet";
 }
 
+const DOUBLES = ["hand", "setup-1", "setup-2", "setup-3"];
+type Group = { id: string; title: string; tiers: readonly Tier[]; guides: readonly [id: string, title: string][] };
+/** The tiers by what is spun. A tier in no list lands among the other spins. */
+const GROUPS: readonly Group[] = [
+  {
+    id: "spin-doubles", title: "One T-spin double", tiers: TIERS.filter((t) => DOUBLES.includes(t.id)),
+    guides: [["stack-plan", "Planning your stack"]],
+  },
+  {
+    id: "spin-others", title: "Other spins and all clears",
+    tiers: TIERS.filter((t) => !DOUBLES.includes(t.id) && !isDonation(t)),
+    guides: [
+      ["t-singles", "T-spin singles and minis"], ["two-t-spins", "Two T-spins from one build"],
+      ["kicks", "Kicks that matter"], ["all-spins", "Spins of the other pieces"],
+    ],
+  },
+  { id: "spin-donations", title: "Donations", tiers: TIERS.filter(isDonation), guides: [["donations", "The kinds of donation"]] },
+];
+
 export function SpinMenu({
   progress,
   onTier,
@@ -30,62 +49,41 @@ export function SpinMenu({
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, []);
-  const grid = (tiers: readonly Tier[]) => (
-    <div className="module-grid">
-      {tiers.map((tier) => (
-        <button key={tier.id} className="module-card" onClick={() => onTier(tier.id)}>
-          <MiniBoard rows={boardRows(boardFromRows(tier.puzzles[0].position.rows))} />
-          <strong>{tier.title}</strong>
-          <span>{tier.description}</span>
-          <span>{statusText(tierStatus(progress, tier.id))}</span>
-        </button>
-      ))}
-    </div>
-  );
   return (
     <main className="home-layout">
-      <section className="level-section" aria-labelledby="spin-rush">
-        <div className="level-heading">
-          <h2 id="spin-rush" ref={heading} tabIndex={-1}>Rush</h2>
-          <p>
-            {RUSH_MS / 60_000} minutes, harder as you go, over at {RUSH_MISSES} misses.
-          </p>
-        </div>
-        <div className="drill-cards">
-          <button className="drill-card" onClick={onRush}>
-            <strong>Start rush</strong>
-            <span>No hints, undo or retry.</span>
-            <span className="drill-card-best">
-              {top === null ? "No runs yet" : `Best score: ${top}`}
-            </span>
-          </button>
-        </div>
+      <section className="next-up" aria-labelledby="spin-rush">
+        <h2 id="spin-rush" ref={heading} tabIndex={-1}>Rush</h2>
+        <p>{RUSH_MS / 60_000} minutes without hints, undo or retry. Harder as you go, over at {RUSH_MISSES} misses.</p>
+        {top !== null && <p className="step-note">Best score: {top}</p>}
+        <button className="button primary" onClick={onRush}>Start rush</button>
       </section>
-      <section className="level-section" aria-labelledby="spin-tiers">
-        <div className="level-heading">
-          <h2 id="spin-tiers">Calm practice</h2>
-          <p>No clock. A tier is passed at 8 of the last 10 on the first try.</p>
-        </div>
-        {grid(TIERS.filter((t) => !isDonation(t)))}
-        <div className="data-actions">
-          <button className="button" onClick={() => onGuide("t-singles")}>T-spin singles and minis, and when to take one</button>
-          <button className="button" onClick={() => onGuide("two-t-spins")}>Two T-spins from one build</button>
-          <button className="button" onClick={() => onGuide("all-spins")}>Spins of the other pieces, shape by shape</button>
-          <button className="button" onClick={() => onGuide("kicks")}>Kicks: how a piece gets in under a roof</button>
-          <button className="button" onClick={() => onGuide("stack-plan")}>Planning your stack, and slots seen ahead</button>
-        </div>
-      </section>
-      <section className="level-section" aria-labelledby="spin-donations">
-        <div className="level-heading">
-          <h2 id="spin-donations">Donations</h2>
-          <p>
-            Cover an open column with your own piece for a moment. The T-spin clears the whole cover, so the
-            column is open again.
-          </p>
-        </div>
-        {grid(TIERS.filter(isDonation))}
-        <button className="button" onClick={() => onGuide("donations")}>The kinds of donation, and when they are worth it</button>
-      </section>
+      <p className="spin-calm">Or practise one kind without a clock. 8 of the last 10 on the first try is a pass.</p>
+      {GROUPS.map(({ id, title, tiers, guides }) => (
+        <section key={id} className="level-section" aria-labelledby={id}>
+          <div className="level-heading">
+            <h2 id={id}>{title}</h2>
+            <p className="read-first">
+              Read first:{" "}
+              {guides.map(([guide, name]) => (
+                <button key={guide} className="text-button guide-link" onClick={() => onGuide(guide)}>{name}</button>
+              ))}
+            </p>
+          </div>
+          <div className="module-grid">
+            {tiers.map((tier) => {
+              const status = tierStatus(progress, tier.id);
+              return (
+                <button key={tier.id} className="module-card" onClick={() => onTier(tier.id)}>
+                  <MiniBoard rows={boardRows(boardFromRows(tier.puzzles[0].position.rows))} />
+                  <strong>{tier.title}</strong>
+                  <span>{tier.description}</span>
+                  {status.tries > 0 && <span>{statusText(status)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </main>
   );
 }

@@ -16,6 +16,7 @@ import { BoardCanvas, COLORS } from "./BoardCanvas";
 import { CoachSummary } from "./CoachSummary";
 import { MiniBoard } from "./MiniBoard";
 import { ModuleHeader } from "./ModuleHeader";
+import { More } from "./More";
 import { PiecePreview } from "./PiecePreview";
 import { readTraining, writeTraining } from "./progressStorage";
 import { SettingsDialog } from "./SettingsDialog";
@@ -143,15 +144,8 @@ function BagPicker({
   const pickRandom = () => ({ opener: def.id, bag: bags[Math.floor(Math.random() * bags.length)], mirror });
   return (
     <section className="level-section" aria-labelledby="opener-title">
-      <div className="level-heading">
-        <h2 id="opener-title">{def.name}: choose a first bag</h2>
-        <p>{summary}</p>
-        {def.lowPriority && <p className="card-note">All clears send 5 lines in Season 2, so this is low priority.</p>}
-        <p>
-          {bagSummary(active, bags.length)}{" "}
-          Each bag you try becomes a review item. After the build you play {CONTINUATION_PIECES} more pieces, scored with APP.
-        </p>
-      </div>
+      <h2 id="opener-title">Build this with your first bag</h2>
+      {def.lowPriority && <p className="card-note">All clears send 5 lines in Season 2, so this is low priority.</p>}
       <MiniBoard rows={active.guide.map((r) => r.replace(/G/g, "X"))} label={`${def.name} target shape`} className="mini-board guide-board" />
       <SourceNote sources={[SCENARIO_MODULES[def.id].source]} />
       {def.mirror && (
@@ -162,9 +156,13 @@ function BagPicker({
       )}
       <label className="checkbox-row finesse-toggle">
         <input type="checkbox" checked={showGuide} onChange={() => onShowGuide(!showGuide)} />
-        <span>Show the shape on the board</span>
+        <span>Show the shape while you build</span>
       </label>
-      <ul className="bag-list" aria-label="First bags">
+      <button className="button primary" onClick={() => onStart(nextDueBag(reviews, Date.now(), def.id, mirror, instant) ?? pickRandom())}>
+        {dueItem ? "Repeat the bag that is due" : "Start"}
+      </button>
+      <h3 id="opener-bags">Or choose a first bag</h3>
+      <ul className="bag-list" aria-labelledby="opener-bags">
         {[...listed.entries()].map(([key, item]) => {
           const review = reviews.find((r) => r.id === key);
           return (
@@ -179,11 +177,14 @@ function BagPicker({
           );
         })}
       </ul>
-      <div className="board-actions">
-        <button className="button primary" onClick={() => onStart(nextDueBag(reviews, Date.now(), def.id, mirror, instant) ?? pickRandom())}>
-          {dueItem ? "Next due bag" : "Random supported bag"}
-        </button>
-      </div>
+      <More title="How it works">
+        <p>{summary}</p>
+        <p>{bagSummary(active, bags.length)} Start takes one of them at random, or the one that is due.</p>
+        <p>
+          After the build you play {CONTINUATION_PIECES} more pieces and see your attack per piece (APP). Every bag you
+          try comes back later, sooner if the build failed.
+        </p>
+      </More>
     </section>
   );
 }
@@ -247,10 +248,7 @@ function OpenerAttempt({
         <div className="drill-layout">
           <section className="drill-instructions" aria-label="Opener attempt">
             <h2>First bag {item.bag}</h2>
-            <p>
-              Build the shape from this exact order, using hold when a piece arrives early. The attempt ends the moment a
-              placement stops the opener from working.
-            </p>
+            <p>Hold a piece that comes too early. The try ends when the opener can no longer work.</p>
             <ol className="goal-list" aria-label="Goals">
               {def.goals.map((goal, i) => (
                 <li key={i} className={i < run.goalsMet ? "goal-done" : undefined}>{goalLabel(goal)}</li>

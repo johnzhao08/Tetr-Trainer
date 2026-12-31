@@ -114,7 +114,7 @@ describe("the page", () => {
   });
   it("credits the page of every board, and the licence of the wiki", () => {
     for (const { source, name } of examples) expect(html, name).toContain(source.url ? `href="${source.url}"` : source.title);
-    expect(html.split(LICENSE.name)).toHaveLength(examples.filter((e) => e.source.url).length + 1);
+    expect(html.split(LICENSE.name)).toHaveLength(examples.filter((e) => e.source.url).length + 2); // and once for the boards on the rows
   });
   it("says what counts as a donation, and which covers were not counted", () => {
     expect(html).toMatch(/at least two empty cells/);
