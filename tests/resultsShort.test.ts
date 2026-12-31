@@ -97,6 +97,29 @@ describe("the results at first glance", () => {
     expect(visible(results({ marks: { saved: false } }))).toContain("progress was not saved");
   });
 
+  it("show no goal as reached by a run with help", () => {
+    const good = { lastingHoles: 1, wastedT: 0.3 };
+    expect(results({ metrics: good })).toContain(">reached<");
+    for (const marks of [{ assisted: true }, { peeked: true as const }])
+      expect(results({ metrics: good, marks })).not.toContain(">reached<");
+  });
+
+  it("say that a match passed a level, besides who won it", () => {
+    const won = recordSession(emptyProgress(), { id: "w", drillId: "spar", endedAt: 1, durationMs: 1, completed: true, metrics: { win: 1 } });
+    const text = visible(results({ id: "spar", progress: won, metrics: { win: 1 }, end: "opponentKO" }));
+    expect(text).toMatch(/^You won Level 1 passed/);
+  });
+
+  it("keep the best before this run", () => {
+    expect(results({ id: "sprint-40", metrics: { timeMs: 55_000 }, marks: { priorBest: 60_000, newBest: true } })).toContain("Best before: 1:00.00.");
+  });
+
+  it("explain the other mistakes as soon as they are opened", () => {
+    const [first, ...others] = [...results({ metrics: flat, coach }).matchAll(/class="coach-advice".*?<\/div><\/div>/gs)].map((m) => m[0].match(/<p/g)!.length);
+    expect(first).toBe(3);
+    for (const n of others) expect(n).toBe(4);
+  });
+
   it("show the key that plays again", () => {
     expect(results()).toMatch(/Retry drill<kbd>R<\/kbd>/);
   });

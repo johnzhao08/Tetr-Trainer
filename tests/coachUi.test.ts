@@ -60,6 +60,11 @@ it("puts the next rank's numbers beside the run", () => {
   expect(coach(report(40, 40, list))).not.toContain("rank players");
 });
 
+it("sets a run without mistakes beside the next rank too", () => {
+  const list = Array.from({ length: 100 }, (_, index) => ({ ...verdict, loss: 0, facts: [], index }));
+  expect(html(createElement(CoachSummary, { coach: report(100, 100, list), rank: "B" }))).toContain("In real matches, A rank players");
+});
+
 it("shows the mistake to fix with both boards and what to do instead", () => {
   const out = coach(report(1, 1, [verdict]));
   expect(out).toContain("Fix this next");

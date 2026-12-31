@@ -10,55 +10,75 @@ const wasted: Gate = { drillId: "flat-stack", metric: "wastedT", target: 0.79, o
 const add = (p: Progress, metrics: Partial<Record<MetricId, number>>, drillId = "flat-stack") =>
   recordSession(p, { id: `r${p.sessions.length}`, drillId, endedAt: p.sessions.length + 1, durationMs: 1, completed: true, metrics });
 
+const run = (metrics: Partial<Record<MetricId, number>>, done = true, assisted = false) => ({ metrics, done, assisted });
+
 describe("goalRows", () => {
   it("sets the run beside each goal", () => {
-    expect(goalRows([holes, wasted], { lastingHoles: 3.2, wastedT: 0.5 }, true)).toEqual([
+    expect(goalRows([holes, wasted], run({ lastingHoles: 3.2, wastedT: 0.5 }))).toEqual([
       { label: "Lasting holes per 100", run: "3.2", goal: "2 or less", met: false },
       { label: "Wasted T", run: "50%", goal: "79% or less", met: true },
     ]);
-    expect(goalRows([{ drillId: "x", metric: "app", target: 0.5, over: "best" }], { app: 0.61 }, true)[0])
+    expect(goalRows([{ drillId: "x", metric: "app", target: 0.5, over: "best" }], run({ app: 0.61 }))[0])
       .toMatchObject({ run: "0.61", goal: "0.5 or more", met: true });
-    expect(goalRows([{ drillId: "sprint-40", metric: "timeMs", target: 53_000, over: "best" }], { timeMs: 61_230 }, true)[0])
+    expect(goalRows([{ drillId: "sprint-40", metric: "timeMs", target: 53_000, over: "best" }], run({ timeMs: 61_230 }))[0])
       .toMatchObject({ run: "1:01.23", goal: "0:53 or less", met: false });
     // Only digits after a point may go.
-    expect(goalRows([{ drillId: "x", metric: "proAttack", target: 1, over: "best" }], { proAttack: 1 }, true)[0].goal).toBe("100% or more");
+    expect(goalRows([{ drillId: "x", metric: "proAttack", target: 1, over: "best" }], run({ proAttack: 1 }))[0].goal).toBe("100% or more");
   });
 
   it("asks for the speed too where slower runs do not count", () => {
-    expect(goalRows([{ ...holes, minPps: 1.6 }, { ...wasted, minPps: 1.6 }], { lastingHoles: 1, wastedT: 0.5, pps: 1.42 }, true).at(-1))
+    expect(goalRows([{ ...holes, minPps: 1.6 }, { ...wasted, minPps: 1.6 }], run({ lastingHoles: 1, wastedT: 0.5, pps: 1.42 })).at(-1))
       .toEqual({ label: "PPS", run: "1.42", goal: "1.6 or more", met: false });
   });
 
   it("never shows a missed goal as if it was reached", () => {
-    expect(goalRows([holes], { lastingHoles: 2.04 }, true)[0]).toMatchObject({ run: "just over 2", met: false });
-    expect(goalRows([{ drillId: "x", metric: "app", target: 0.5, over: "best" }], { app: 0.499 }, true)[0].run).toBe("just under 0.5");
+    expect(goalRows([holes], run({ lastingHoles: 2.04 }))[0]).toMatchObject({ run: "just over 2", met: false });
+    expect(goalRows([{ drillId: "x", metric: "app", target: 0.5, over: "best" }], run({ app: 0.499 }))[0].run).toBe("just under 0.5");
   });
 
   it("says so when there is no number, and what a failed run counts as", () => {
-    expect(goalRows([holes], {}, false)[0]).toMatchObject({ run: "not measured", met: false });
+    expect(goalRows([holes], run({}, false))[0]).toMatchObject({ run: "not measured", met: false });
     const pro: Gate = { drillId: "match-dig", metric: "vsPro", target: 1.5, over: { recent: 5 }, failedAs: 3 };
-    expect(goalRows([pro], {}, false)[0]).toMatchObject({ run: "failed, counts as 3x", goal: "1.5x or less", met: false });
+    expect(goalRows([pro], run({}, false))[0]).toMatchObject({ run: "failed, counts as 3x", goal: "1.5x or less", met: false });
     // A failed run can still have a number, which is not the one that counts.
-    expect(goalRows([{ ...pro, metric: "proAttack", target: 0.6, failedAs: 0 }], { proAttack: 0.7 }, false)[0])
+    expect(goalRows([{ ...pro, metric: "proAttack", target: 0.6, failedAs: 0 }], run({ proAttack: 0.7 }, false))[0])
       .toMatchObject({ run: "failed, counts as 0%", met: false });
   });
 
   it("reaches no goal with a run that does not count", () => {
     const time: Gate = { drillId: "quads-40l", metric: "timeMs", target: 90_000, over: "best", requireZero: ["violations"] };
     // Eight seconds until it failed is no time for forty lines.
-    expect(goalRows([time], { timeMs: 8_560, violations: 3 }, false)).toEqual([
+    expect(goalRows([time], run({ timeMs: 8_560, violations: 3 }, false))).toEqual([
       { label: "Time", run: "not finished", goal: "1:30 or less", met: false },
       { label: "Rule breaks", run: "3", goal: "none", met: false },
     ]);
-    expect(goalRows([time], { timeMs: 80_000, violations: 1 }, true).map((r) => r.met)).toEqual([false, false]);
-    expect(goalRows([time], { timeMs: 80_000, violations: 0 }, true)).toMatchObject([{ label: "Time", met: true }]);
-    expect(goalRows([holes], { lastingHoles: 0 }, false)[0]).toMatchObject({ run: "0", met: false });
+    expect(goalRows([time], run({ timeMs: 80_000, violations: 1 })).map((r) => r.met)).toEqual([false, false]);
+    expect(goalRows([time], run({ timeMs: 80_000, violations: 0 }))).toMatchObject([{ label: "Time", met: true }]);
+    expect(goalRows([holes], run({ lastingHoles: 0 }, false))[0]).toMatchObject({ run: "0", met: false });
     // A lost match counts where the goal says so.
-    expect(goalRows([{ ...holes, countLosses: true }], { lastingHoles: 0 }, false)[0].met).toBe(true);
+    expect(goalRows([{ ...holes, countLosses: true }], run({ lastingHoles: 0, win: 0 }, false))[0].met).toBe(true);
+  });
+
+  it("reaches no goal at a speed that leaves the run out", () => {
+    const pace: Gate = { drillId: "app-pace-16", metric: "app", target: 0.5, over: { recent: 3 }, minPps: 1.6 };
+    expect(goalRows([pace], run({ app: 0.55, pps: 1.42 })).map((r) => [r.run, r.met])).toEqual([["0.55, too slow", false], ["1.42", false]]);
+    expect(goalRows([pace], run({ app: 0.55, pps: 1.7 })).every((r) => r.met)).toBe(true);
+    // Such a failure is left out as well, so it does not count as anything.
+    const dig: Gate = { drillId: "match-dig", metric: "vsPro", target: 1.5, over: { recent: 5 }, failedAs: 3, minPps: 1.6 };
+    expect(goalRows([dig], run({ vsPro: 2, pps: 1 }, false))[0]).toMatchObject({ run: "2x, too slow", met: false });
+    expect(goalRows([dig], run({ vsPro: 2, pps: 1.7 }, false))[0].run).toBe("failed, counts as 3x");
+  });
+
+  it("reaches no goal with help, and still shows the numbers", () => {
+    const sprint: Gate = { drillId: "sprint-40", metric: "timeMs", target: 53_000, over: "best" };
+    expect(goalRows([sprint], run({ timeMs: 50_000 }, true, true))[0]).toMatchObject({ run: "0:50", met: false });
+    const pro: Gate = { drillId: "match-dig", metric: "vsPro", target: 1.5, over: { recent: 5 }, failedAs: 3 };
+    expect(goalRows([pro], run({ vsPro: 1.2 }, false, true))[0]).toMatchObject({ run: "1.2x", met: false });
+    expect(goalRows([{ ...holes, minPps: 1 }], run({ lastingHoles: 1, pps: 2 }, true, true)).some((r) => r.met)).toBe(false);
   });
 
   it("leaves a win to the title", () => {
-    expect(goalRows([{ drillId: "spar", metric: "win", target: 1, over: "best" }], { win: 1 }, true)).toEqual([]);
+    expect(goalRows([{ drillId: "spar", metric: "win", target: 1, over: "best" }], run({ win: 1 }))).toEqual([]);
   });
 });
 
